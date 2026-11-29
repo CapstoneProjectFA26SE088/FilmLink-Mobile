@@ -107,6 +107,14 @@
         "services.directory.draft-recovery",
         "services.search",
         "services.empty",
+        "services.compare.tray",
+        "services.compare.limit-alert",
+        "services.compare.clear",
+        "services.compare.open",
+        "services.compare.modal",
+        "services.compare.close",
+        "services.compare.filter-toggle",
+        "services.compare.mismatch-alert",
         "services.booking.draft-recovery",
         "services.booking.choose-lab",
         "services.booking.error",
@@ -129,6 +137,7 @@
       ],
       "invariants": [
         "Filters live public labs by search query, film process, film format, service type, and price sort",
+        "Compares 2..3 public Film Labs side by side on matched service packages, pricing, turnaround days, scan options, push/pull, and opening hours with direct booking handoff",
         "Supports 1..20 heterogeneous rolls (per-roll stock, package, scan, exposures, ISO, push/pull) and PAY_AT_LAB or ONLINE booking"
       ]
     },

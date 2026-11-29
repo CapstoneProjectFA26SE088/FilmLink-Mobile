@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
+import { View } from 'react-native';
 import {
   CATALOG_STALE_TIME_MS,
   type CatalogItemResponse,
@@ -14,6 +15,7 @@ import {
 import { authStore, type LabSelectionDraft, LabSelectionDraftSchema } from '@/shared/domain';
 import { useDraftPersistence } from '@/shared/hooks';
 import { firstRouteParam, formatVnd, type RawRouteParam, useStore } from '@/shared/lib';
+import { useTheme } from '@/shared/theme';
 import {
   Alert,
   Badge,
@@ -31,6 +33,7 @@ import {
   Text,
   VStack,
 } from '@/shared/ui';
+import { MAX_COMPARE_LABS, MIN_COMPARE_LABS, toggleCompareLab } from '../model/lab-compare';
 import {
   buildPublicLabSearchParams,
   filterPublicLabSummaries,
@@ -38,6 +41,8 @@ import {
   mapServiceApiError,
 } from '../model/services';
 import { BookingWizardSection } from './BookingWizardSection';
+import { CatalogFilterBar } from './CatalogFilterBar';
+import { LabCompareModal } from './LabCompareModal';
 
 function parsePositiveId(raw: string | undefined): number | null {
   if (!raw) {
@@ -47,14 +52,62 @@ function parsePositiveId(raw: string | undefined): number | null {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
-function buildCatalogFilterOptions(
-  allLabel: string,
-  items: readonly CatalogItemResponse[],
-): readonly { readonly value: string; readonly label: string }[] {
-  return [
-    { value: 'ALL', label: allLabel },
-    ...items.map((item) => ({ value: String(item.id), label: item.displayName })),
-  ];
+function ServicesCompareTray({
+  comparedLabs,
+  compareNotice,
+  onOpenCompare,
+  onClearCompare,
+}: {
+  readonly comparedLabs: readonly PublicFilmLabSummaryResponse[];
+  readonly compareNotice: string | null;
+  readonly onOpenCompare: () => void;
+  readonly onClearCompare: () => void;
+}) {
+  const { palette } = useTheme();
+  const canOpen = comparedLabs.length >= MIN_COMPARE_LABS;
+  const namesSummary = comparedLabs.map((lab) => lab.labName).join(' · ');
+
+  return (
+    <View
+      testID="services.compare.tray"
+      className="border-t px-4 py-3"
+      style={{ borderColor: palette.border, backgroundColor: palette.surface }}
+    >
+      <VStack gap="xs" className="w-full max-w-lg self-center">
+        {compareNotice ? (
+          <Alert testID="services.compare.limit-alert" tone="warning" message={compareNotice} />
+        ) : null}
+        <VStack gap="none">
+          <Text variant="caption" tone="muted">
+            {canOpen
+              ? `Đã chọn ${comparedLabs.length}/${MAX_COMPARE_LABS} Lab để so sánh`
+              : `Đã chọn 1/${MAX_COMPARE_LABS} Lab — Chọn thêm ít nhất 1 Lab`}
+          </Text>
+          <Text variant="secondary" numberOfLines={1}>
+            {namesSummary}
+          </Text>
+        </VStack>
+        <HStack gap="xs" align="center">
+          <Button
+            testID="services.compare.clear"
+            label="Xóa"
+            size="sm"
+            variant="ghost"
+            onPress={onClearCompare}
+          />
+          <Button
+            testID="services.compare.open"
+            label={`So sánh (${comparedLabs.length}/${MAX_COMPARE_LABS})`}
+            size="sm"
+            variant="primary"
+            className="flex-1"
+            disabled={!canOpen}
+            onPress={onOpenCompare}
+          />
+        </HStack>
+      </VStack>
+    </View>
+  );
 }
 
 function resolveSelectedPackage(
@@ -147,18 +200,22 @@ function LabDetailSection({
 function LabSummaryCard({
   lab,
   isActive,
+  isCompared,
   labDetail,
   isLoadingDetail,
   selectedPackageId,
   onInspectLab,
+  onToggleCompare,
   onSelectPackage,
 }: {
   readonly lab: PublicFilmLabSummaryResponse;
   readonly isActive: boolean;
+  readonly isCompared: boolean;
   readonly labDetail: PublicFilmLabResponse | null;
   readonly isLoadingDetail: boolean;
   readonly selectedPackageId: number | null;
   readonly onInspectLab: (labId: number) => void;
+  readonly onToggleCompare: (lab: PublicFilmLabSummaryResponse) => void;
   readonly onSelectPackage: (lab: PublicFilmLabResponse, pkg: PublicServicePackage) => void;
 }) {
   return (
@@ -177,13 +234,24 @@ function LabSummaryCard({
           <Badge label={`Từ ${formatVnd(lab.minPriceVnd)}`} tone="brand" />
         </HStack>
 
-        <Button
-          testID={`services.lab.${lab.id}`}
-          label={isActive ? 'Đang xem gói dịch vụ' : 'Xem gói dịch vụ'}
-          size="sm"
-          variant={isActive ? 'secondary' : 'outline'}
-          onPress={() => onInspectLab(lab.id)}
-        />
+        <HStack gap="xs">
+          <Button
+            testID={`services.lab.${lab.id}`}
+            label={isActive ? 'Đang xem' : 'Xem gói'}
+            size="sm"
+            variant={isActive ? 'secondary' : 'outline'}
+            className="flex-1"
+            onPress={() => onInspectLab(lab.id)}
+          />
+          <Button
+            testID={`services.compare.toggle.${lab.id}`}
+            label={isCompared ? 'Đã chọn' : 'So sánh'}
+            size="sm"
+            variant={isCompared ? 'primary' : 'outline'}
+            className="flex-1"
+            onPress={() => onToggleCompare(lab)}
+          />
+        </HStack>
 
         {isActive && isLoadingDetail ? (
           <Text variant="caption" tone="muted">
@@ -214,11 +282,12 @@ function ServicesDirectorySection({
   onChangeServiceTypeId,
   sortMode,
   onChangeSortMode,
-  processOptions,
-  formatOptions,
-  serviceTypeOptions,
+  processes,
+  formats,
+  serviceTypes,
   filteredLabs,
   activeLabId,
+  comparedLabIds,
   labDetail,
   isLoadingLabs,
   isLoadingDetail,
@@ -226,6 +295,7 @@ function ServicesDirectorySection({
   selectedPackageId,
   onResetFilters,
   onInspectLab,
+  onToggleCompare,
   onSelectPackage,
 }: {
   readonly search: string;
@@ -238,11 +308,12 @@ function ServicesDirectorySection({
   readonly onChangeServiceTypeId: (value: number | 'ALL') => void;
   readonly sortMode: 'default' | 'price';
   readonly onChangeSortMode: (value: 'default' | 'price') => void;
-  readonly processOptions: readonly { readonly value: string; readonly label: string }[];
-  readonly formatOptions: readonly { readonly value: string; readonly label: string }[];
-  readonly serviceTypeOptions: readonly { readonly value: string; readonly label: string }[];
+  readonly processes: readonly CatalogItemResponse[];
+  readonly formats: readonly CatalogItemResponse[];
+  readonly serviceTypes: readonly CatalogItemResponse[];
   readonly filteredLabs: readonly PublicFilmLabSummaryResponse[];
   readonly activeLabId: number | null;
+  readonly comparedLabIds: ReadonlySet<number>;
   readonly labDetail: PublicFilmLabResponse | null;
   readonly isLoadingLabs: boolean;
   readonly isLoadingDetail: boolean;
@@ -250,6 +321,7 @@ function ServicesDirectorySection({
   readonly selectedPackageId: number | null;
   readonly onResetFilters: () => void;
   readonly onInspectLab: (labId: number) => void;
+  readonly onToggleCompare: (lab: PublicFilmLabSummaryResponse) => void;
   readonly onSelectPackage: (lab: PublicFilmLabResponse, pkg: PublicServicePackage) => void;
 }) {
   return (
@@ -262,31 +334,17 @@ function ServicesDirectorySection({
         icon={<Icon name="search-outline" size="sm" tone="muted" />}
       />
 
-      <FilterChipGroup
-        testIDPrefix="services.service-type"
-        label="Loại dịch vụ (Service Type)"
-        options={serviceTypeOptions}
-        value={String(selectedServiceTypeId)}
-        onChange={(value) => onChangeServiceTypeId(value === 'ALL' ? 'ALL' : Number(value))}
-        scrollable
-      />
-
-      <FilterChipGroup
-        testIDPrefix="services.process"
-        label="Hóa chất tráng (Process)"
-        options={processOptions}
-        value={String(selectedProcessId)}
-        onChange={(value) => onChangeProcessId(value === 'ALL' ? 'ALL' : Number(value))}
-        scrollable
-      />
-
-      <FilterChipGroup
-        testIDPrefix="services.format"
-        label="Khổ phim (Film Format)"
-        options={formatOptions}
-        value={String(selectedFormatId)}
-        onChange={(value) => onChangeFormatId(value === 'ALL' ? 'ALL' : Number(value))}
-        scrollable
+      <CatalogFilterBar
+        testIDPrefix="services"
+        serviceTypes={serviceTypes}
+        processes={processes}
+        formats={formats}
+        selectedServiceTypeId={selectedServiceTypeId}
+        selectedProcessId={selectedProcessId}
+        selectedFormatId={selectedFormatId}
+        onChangeServiceTypeId={onChangeServiceTypeId}
+        onChangeProcessId={onChangeProcessId}
+        onChangeFormatId={onChangeFormatId}
       />
 
       <FilterChipGroup
@@ -316,10 +374,12 @@ function ServicesDirectorySection({
             key={lab.id}
             lab={lab}
             isActive={activeLabId === lab.id}
+            isCompared={comparedLabIds.has(lab.id)}
             labDetail={labDetail}
             isLoadingDetail={isLoadingDetail}
             selectedPackageId={selectedPackageId}
             onInspectLab={onInspectLab}
+            onToggleCompare={onToggleCompare}
             onSelectPackage={onSelectPackage}
           />
         ))
@@ -403,6 +463,54 @@ function refetchErroredServiceQueries(
   }
 }
 
+function resolveCompareFooter({
+  activeTab,
+  comparedLabs,
+  compareNotice,
+  onOpenCompare,
+  onClearCompare,
+}: {
+  readonly activeTab: 'directory' | 'booking';
+  readonly comparedLabs: readonly PublicFilmLabSummaryResponse[];
+  readonly compareNotice: string | null;
+  readonly onOpenCompare: () => void;
+  readonly onClearCompare: () => void;
+}) {
+  if (activeTab !== 'directory' || comparedLabs.length === 0) {
+    return null;
+  }
+  return (
+    <ServicesCompareTray
+      comparedLabs={comparedLabs}
+      compareNotice={compareNotice}
+      onOpenCompare={onOpenCompare}
+      onClearCompare={onClearCompare}
+    />
+  );
+}
+
+function useServicesCatalogQueries() {
+  const processesQuery = useQuery({
+    queryKey: filmLinkQueryKeys.catalogs.processes(),
+    queryFn: filmLinkApi.fetchFilmProcesses,
+    staleTime: CATALOG_STALE_TIME_MS,
+  });
+
+  const formatsQuery = useQuery({
+    queryKey: filmLinkQueryKeys.catalogs.formats(),
+    queryFn: filmLinkApi.fetchFilmFormats,
+    staleTime: CATALOG_STALE_TIME_MS,
+  });
+
+  const serviceTypesQuery = useQuery({
+    queryKey: filmLinkQueryKeys.catalogs.serviceTypes(),
+    queryFn: filmLinkApi.fetchServiceTypes,
+    staleTime: CATALOG_STALE_TIME_MS,
+  });
+
+  return { processesQuery, formatsQuery, serviceTypesQuery };
+}
+
 export function ServicesScreen() {
   const params = useLocalSearchParams<{ tab?: RawRouteParam; labId?: RawRouteParam }>();
   const paramLabId = parsePositiveId(firstRouteParam(params.labId));
@@ -417,6 +525,9 @@ export function ServicesScreen() {
   const [selectedFormatId, setSelectedFormatId] = useState<number | 'ALL'>('ALL');
   const [selectedServiceTypeId, setSelectedServiceTypeId] = useState<number | 'ALL'>('ALL');
   const [sortMode, setSortMode] = useState<'default' | 'price'>('default');
+  const [comparedLabs, setComparedLabs] = useState<readonly PublicFilmLabSummaryResponse[]>([]);
+  const [compareNotice, setCompareNotice] = useState<string | null>(null);
+  const [compareModalOpen, setCompareModalOpen] = useState(false);
 
   const {
     hasRecoverableDraft,
@@ -436,24 +547,7 @@ export function ServicesScreen() {
 
   const activeTab = tabOverride ?? (paramTab === 'booking' ? 'booking' : 'directory');
   const activeLabId = selectedLabIdOverride ?? paramLabId;
-
-  const processesQuery = useQuery({
-    queryKey: filmLinkQueryKeys.catalogs.processes(),
-    queryFn: filmLinkApi.fetchFilmProcesses,
-    staleTime: CATALOG_STALE_TIME_MS,
-  });
-
-  const formatsQuery = useQuery({
-    queryKey: filmLinkQueryKeys.catalogs.formats(),
-    queryFn: filmLinkApi.fetchFilmFormats,
-    staleTime: CATALOG_STALE_TIME_MS,
-  });
-
-  const serviceTypesQuery = useQuery({
-    queryKey: filmLinkQueryKeys.catalogs.serviceTypes(),
-    queryFn: filmLinkApi.fetchServiceTypes,
-    staleTime: CATALOG_STALE_TIME_MS,
-  });
+  const { processesQuery, formatsQuery, serviceTypesQuery } = useServicesCatalogQueries();
 
   const labSearchParams = buildPublicLabSearchParams({
     processId: selectedProcessId,
@@ -570,8 +664,54 @@ export function ServicesScreen() {
     router.push('/(tabs)/orders');
   };
 
+  const handleToggleCompare = (lab: PublicFilmLabSummaryResponse) => {
+    const result = toggleCompareLab(comparedLabs, lab);
+    setComparedLabs(result.labs);
+    setCompareNotice(
+      result.limitReached ? 'Chỉ chọn tối đa 3 Phòng Lab để so sánh cùng lúc.' : null,
+    );
+  };
+
+  const handleRemoveCompareLab = (labId: number) => {
+    const nextLabs = comparedLabs.filter((item) => item.id !== labId);
+    setComparedLabs(nextLabs);
+    setCompareNotice(null);
+    if (nextLabs.length < MIN_COMPARE_LABS) {
+      setCompareModalOpen(false);
+    }
+  };
+
+  const handleClearCompare = () => {
+    setComparedLabs([]);
+    setCompareNotice(null);
+    setCompareModalOpen(false);
+  };
+
+  const handleSelectPackageFromCompare = (
+    lab: PublicFilmLabResponse,
+    pkg: PublicServicePackage,
+  ) => {
+    setCompareModalOpen(false);
+    handleSelectPackage(lab, pkg);
+  };
+
+  const comparedLabIds = new Set(comparedLabs.map((lab) => lab.id));
+  const processes = processesQuery.data ?? [];
+  const formats = formatsQuery.data ?? [];
+  const serviceTypes = serviceTypesQuery.data ?? [];
+  const compareFooter = resolveCompareFooter({
+    activeTab,
+    comparedLabs,
+    compareNotice,
+    onOpenCompare: () => {
+      setCompareNotice(null);
+      setCompareModalOpen(true);
+    },
+    onClearCompare: handleClearCompare,
+  });
+
   return (
-    <Screen testID="services.screen" scroll edges="top">
+    <Screen testID="services.screen" scroll edges="top" footer={compareFooter}>
       <VStack gap="md">
         <VStack gap="none" className="pt-2">
           <Text variant="title">Dịch vụ Phòng Lab</Text>
@@ -600,7 +740,7 @@ export function ServicesScreen() {
           <VStack gap="md">
             <DraftRecoveryBanner
               testID="services.directory.draft-recovery"
-              visible={hasRecoverableDraft && activeTab === 'directory'}
+              visible={hasRecoverableDraft}
               pendingRetry={pendingRetry}
               lastErrorDetail={lastErrorDetail}
               lastSavedAt={lastSavedAt}
@@ -618,17 +758,12 @@ export function ServicesScreen() {
               onChangeServiceTypeId={handleServiceTypeChange}
               sortMode={sortMode}
               onChangeSortMode={handleSortChange}
-              processOptions={buildCatalogFilterOptions(
-                'Tất cả quy trình',
-                processesQuery.data ?? [],
-              )}
-              formatOptions={buildCatalogFilterOptions('Mọi khổ phim', formatsQuery.data ?? [])}
-              serviceTypeOptions={buildCatalogFilterOptions(
-                'Tất cả dịch vụ',
-                serviceTypesQuery.data ?? [],
-              )}
+              processes={processes}
+              formats={formats}
+              serviceTypes={serviceTypes}
               filteredLabs={filteredLabs}
               activeLabId={activeLabId}
+              comparedLabIds={comparedLabIds}
               labDetail={resolvedLab}
               isLoadingLabs={labsQuery.isLoading}
               isLoadingDetail={labDetailQuery.isLoading}
@@ -636,6 +771,7 @@ export function ServicesScreen() {
               selectedPackageId={resolvedPackage?.id ?? null}
               onResetFilters={handleResetFilters}
               onInspectLab={handleInspectLab}
+              onToggleCompare={handleToggleCompare}
               onSelectPackage={handleSelectPackage}
             />
           </VStack>
@@ -648,6 +784,22 @@ export function ServicesScreen() {
           />
         )}
       </VStack>
+
+      <LabCompareModal
+        visible={compareModalOpen}
+        labs={comparedLabs}
+        initialContext={{
+          serviceTypeId: selectedServiceTypeId,
+          processId: selectedProcessId,
+          formatId: selectedFormatId,
+        }}
+        serviceTypes={serviceTypes}
+        processes={processes}
+        formats={formats}
+        onRemoveLab={handleRemoveCompareLab}
+        onSelectPackage={handleSelectPackageFromCompare}
+        onClose={() => setCompareModalOpen(false)}
+      />
     </Screen>
   );
 }

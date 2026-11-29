@@ -196,6 +196,7 @@ const DAY_LABELS: Readonly<Record<number, string>> = {
 };
 
 const SERVICE_ERROR_MESSAGES: ReadonlyArray<readonly [ErrorCode, string]> = [
+  [ErrorCode.LAB_NOT_FOUND, 'Phòng Lab hiện không tồn tại hoặc tạm ngưng nhận đơn.'],
   [ErrorCode.ORDER_LAB_NOT_ACCEPTING, 'Phòng Lab hiện tạm ngưng tiếp nhận đơn hàng mới.'],
   [ErrorCode.ORDER_PACKAGE_NOT_ORDERABLE, 'Gói dịch vụ đã ngừng cung cấp hoặc không hợp lệ.'],
   [ErrorCode.ORDER_FILM_FORMAT_MISMATCH, 'Khổ phim không tương thích với gói dịch vụ đã chọn.'],

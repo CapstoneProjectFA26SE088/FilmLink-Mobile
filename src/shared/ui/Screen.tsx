@@ -11,6 +11,7 @@ export type ScreenProps = {
   readonly edges?: 'all' | 'top';
   readonly padded?: boolean;
   readonly header?: ReactNode;
+  readonly footer?: ReactNode;
   readonly className?: string;
   readonly centerContent?: boolean;
 };
@@ -22,6 +23,7 @@ export function Screen({
   edges = 'all',
   padded = true,
   header,
+  footer,
   className,
   centerContent = false,
 }: ScreenProps) {
@@ -77,6 +79,7 @@ export function Screen({
       >
         {innerContent}
       </KeyboardAvoidingView>
+      {footer}
     </View>
   );
 }

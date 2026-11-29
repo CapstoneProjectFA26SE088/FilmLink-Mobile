@@ -1,4 +1,22 @@
 export {
+  arePackagesAlignedOnSameSpec,
+  buildLabComparisonResult,
+  type CompareFilterContext,
+  type CompareToggleResult,
+  computeScanTotalRange,
+  filterMatchingPackages,
+  formatPushPullLabel,
+  formatScanOptionsSummary,
+  isLabOpenOnWeekend,
+  type LabCompareInput,
+  type LabComparisonColumn,
+  type LabComparisonResult,
+  MAX_COMPARE_LABS,
+  MIN_COMPARE_LABS,
+  type ScanTotalRange,
+  toggleCompareLab,
+} from './model/lab-compare';
+export {
   addBookingRoll,
   buildLiveOrderPayload,
   buildPickupWindowRange,
