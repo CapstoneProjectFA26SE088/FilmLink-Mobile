@@ -54,4 +54,9 @@ export const filmLinkQueryKeys = {
       ['orders', 'infinite', params ?? {}] as const,
     detail: (orderId: number) => ['orders', 'detail', orderId] as const,
   },
+  payments: {
+    all: ['payments'] as const,
+    byOrder: (serviceOrderId: number) => ['payments', 'by-order', serviceOrderId] as const,
+    byCode: (transactionCode: string) => ['payments', 'by-code', transactionCode] as const,
+  },
 } as const;

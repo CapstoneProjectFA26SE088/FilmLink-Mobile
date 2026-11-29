@@ -1,0 +1,87 @@
+import { z } from 'zod';
+import { IsoTimestampSchema, PositiveIdSchema } from './common';
+
+export const VnpaySandboxUrlRequestSchema = z.object({
+  amountVnd: z.number().int().min(10_000).max(50_000_000),
+  bankCode: z
+    .string()
+    .regex(/^[A-Za-z0-9]{2,20}$/)
+    .optional(),
+  locale: z.enum(['vn', 'en']).optional(),
+});
+export type VnpaySandboxUrlRequest = z.infer<typeof VnpaySandboxUrlRequestSchema>;
+
+export const VnpaySandboxUrlResponseSchema = z.object({
+  paymentUrl: z.string().min(1),
+});
+export type VnpaySandboxUrlResponse = z.infer<typeof VnpaySandboxUrlResponseSchema>;
+
+export const PAYMENT_PURPOSES = [
+  'ORDER_PAYMENT',
+  'ORDER_TOP_UP',
+  'ORDER_REFUND',
+  'SALE_PAYMENT',
+  'SALE_REFUND',
+  'DEBT_PAYMENT',
+] as const;
+export type PaymentPurpose = (typeof PAYMENT_PURPOSES)[number];
+
+export const PAYMENT_DIRECTIONS = ['IN', 'OUT'] as const;
+export type PaymentDirection = (typeof PAYMENT_DIRECTIONS)[number];
+
+export const PAYMENT_RECORD_METHODS = ['VNPAY', 'PAY_AT_LAB', 'COD', 'BANK_TRANSFER'] as const;
+export type PaymentRecordMethod = (typeof PAYMENT_RECORD_METHODS)[number];
+
+export const PAYMENT_RECORD_STATUSES = [
+  'PENDING',
+  'SUCCEEDED',
+  'FAILED',
+  'EXPIRED',
+  'CANCELLED',
+  'AWAITING_MANUAL',
+] as const;
+export type PaymentRecordStatus = (typeof PAYMENT_RECORD_STATUSES)[number];
+
+export const PAYMENT_CONFIRMATION_STATUSES = [
+  'NOT_REQUIRED',
+  'AWAITING_CONFIRMATION',
+  'CONFIRMED',
+  'DISPUTED',
+] as const;
+export type PaymentConfirmationStatus = (typeof PAYMENT_CONFIRMATION_STATUSES)[number];
+
+export const PaymentResponseSchema = z.object({
+  id: PositiveIdSchema,
+  transactionCode: z.string().min(1),
+  purpose: z.enum(PAYMENT_PURPOSES),
+  direction: z.enum(PAYMENT_DIRECTIONS),
+  method: z.enum(PAYMENT_RECORD_METHODS),
+  status: z.enum(PAYMENT_RECORD_STATUSES),
+  amountVnd: z.number().int().nonnegative(),
+  serviceOrderId: PositiveIdSchema.nullable().optional().default(null),
+  counterpartyAccountId: PositiveIdSchema.nullable().optional().default(null),
+  paymentUrl: z.string().nullable().optional().default(null),
+  paymentUrlExpiresAt: IsoTimestampSchema.nullable().optional().default(null),
+  gatewayTransactionNo: z.string().nullable().optional().default(null),
+  gatewayResponseCode: z.string().nullable().optional().default(null),
+  gatewayBankCode: z.string().nullable().optional().default(null),
+  confirmationStatus: z.enum(PAYMENT_CONFIRMATION_STATUSES).optional().default('NOT_REQUIRED'),
+  confirmedAt: IsoTimestampSchema.nullable().optional().default(null),
+  succeededAt: IsoTimestampSchema.nullable().optional().default(null),
+  failureReason: z.string().nullable().optional().default(null),
+  createdAt: IsoTimestampSchema,
+});
+export type PaymentResponse = z.infer<typeof PaymentResponseSchema>;
+
+export const PaymentReturnResponseSchema = z.object({
+  transactionCode: z.string().nullable().optional().default(null),
+  success: z.boolean(),
+  responseCode: z.string().nullable().optional().default(null),
+  message: z.string().nullable().optional().default(null),
+  amountVnd: z.number().int().nonnegative().nullable().optional().default(null),
+  serviceOrderId: PositiveIdSchema.nullable().optional().default(null),
+});
+export type PaymentReturnResponse = z.infer<typeof PaymentReturnResponseSchema>;
+
+export const VnpayReturnQueryParamsSchema = z.record(z.string(), z.string());
+export type VnpayReturnQueryParams = z.infer<typeof VnpayReturnQueryParamsSchema>;

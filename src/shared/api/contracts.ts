@@ -7,3 +7,4 @@ export * from './contracts/labs';
 export * from './contracts/negative-preview';
 export * from './contracts/notifications';
 export * from './contracts/orders';
+export * from './contracts/payments';

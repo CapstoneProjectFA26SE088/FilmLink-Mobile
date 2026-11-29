@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { openURL } from 'expo-linking';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import {
@@ -8,6 +7,7 @@ import {
   filmLinkQueryKeys,
   type OrderHandoverResponse,
   type OrderPrintLineResponse,
+  type PaymentReturnResponse,
   type ServiceOrderDetailResponse,
   type ServiceOrderSummaryResponse,
   SIGNED_URL_STALE_TIME_MS,
@@ -19,7 +19,14 @@ import {
   ServiceOrderStatus,
   ServiceOrderType,
 } from '@/shared/domain';
-import { formatDateTimeVn, formatDateVn, formatVnd } from '@/shared/lib';
+import {
+  describeVnpayResponseCode,
+  extractEmbeddedOrderPaymentUrl,
+  formatDateTimeVn,
+  formatDateVn,
+  formatVnd,
+  selectActiveOrderPaymentUrl,
+} from '@/shared/lib';
 import {
   Alert,
   Badge,
@@ -31,6 +38,7 @@ import {
   Input,
   MediaImage,
   Text,
+  VnpayCheckoutModal,
   VStack,
 } from '@/shared/ui';
 import {
@@ -299,36 +307,86 @@ function OrderDetailContent({
   );
 }
 
+type ResolvedOrderPaymentUrl = {
+  readonly url: string;
+  readonly isSandboxSpike: boolean;
+};
+
+function formatVnpayReceiptNotice(result: PaymentReturnResponse): {
+  readonly isSuccess: boolean;
+  readonly message: string;
+} {
+  const isSuccess = result.success || result.responseCode === '00';
+  const txnSuffix = result.transactionCode ? ` · Mã GD: ${result.transactionCode}` : '';
+  const amountSuffix = result.amountVnd !== null ? ` · ${formatVnd(result.amountVnd)}` : '';
+  if (isSuccess) {
+    return {
+      isSuccess: true,
+      message: `Thanh toán VNPay thành công${txnSuffix}${amountSuffix}.`,
+    };
+  }
+  const reason = result.message?.trim() || describeVnpayResponseCode(result.responseCode);
+  return {
+    isSuccess: false,
+    message: `${reason}${txnSuffix}`,
+  };
+}
+
 function OrderPaymentSection({
   orderId,
+  orderCode,
   amountVnd,
-  onPaySuccess,
+  orderDetail,
   onResetNotice,
+  onPaymentNotice,
   paymentNotice,
 }: {
   readonly orderId: number;
+  readonly orderCode: string;
   readonly amountVnd: number;
-  readonly onPaySuccess: () => void;
+  readonly orderDetail: ServiceOrderDetailResponse | undefined;
   readonly onResetNotice: () => void;
-  readonly paymentNotice: string | null;
+  readonly onPaymentNotice: (notice: {
+    readonly isSuccess: boolean;
+    readonly message: string;
+  }) => void;
+  readonly paymentNotice: { readonly isSuccess: boolean; readonly message: string } | null;
 }) {
+  const queryClient = useQueryClient();
+  const [checkoutState, setCheckoutState] = useState<ResolvedOrderPaymentUrl | null>(null);
+
   const vnpayMutation = useMutation({
-    mutationFn: (payload: Parameters<typeof filmLinkApi.createVnpaySandboxUrl>[0]) =>
-      filmLinkApi.createVnpaySandboxUrl(payload),
+    mutationFn: async (): Promise<ResolvedOrderPaymentUrl> => {
+      const embeddedUrl = extractEmbeddedOrderPaymentUrl(orderDetail?.payment);
+      if (embeddedUrl) {
+        return { url: embeddedUrl, isSandboxSpike: false };
+      }
+      const orderPayments = await filmLinkApi.fetchPaymentsByOrder(orderId).catch(() => []);
+      const linkedUrl = selectActiveOrderPaymentUrl(orderPayments);
+      if (linkedUrl) {
+        return { url: linkedUrl, isSandboxSpike: false };
+      }
+      const fallback = await filmLinkApi.createVnpaySandboxUrl({
+        amountVnd: Math.max(10_000, amountVnd),
+        locale: 'vn',
+      });
+      return { url: fallback.paymentUrl, isSandboxSpike: true };
+    },
   });
 
   const handlePayVnpay = async () => {
     onResetNotice();
     try {
-      const response = await vnpayMutation.mutateAsync({
-        amountVnd: Math.max(10_000, amountVnd),
-        locale: 'vn',
-      });
-      await openURL(response.paymentUrl).catch(() => undefined);
-      onPaySuccess();
+      const resolved = await vnpayMutation.mutateAsync();
+      setCheckoutState(resolved);
     } catch {
       onResetNotice();
     }
+  };
+
+  const refreshOrderPayments = async () => {
+    await queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.orders.all });
+    await queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.payments.byOrder(orderId) });
   };
 
   return (
@@ -349,8 +407,25 @@ function OrderPaymentSection({
         />
       ) : null}
       {paymentNotice ? (
-        <Alert testID={`orders.pay-notice.${orderId}`} tone="info" message={paymentNotice} />
+        <Alert
+          testID={`orders.pay-notice.${orderId}`}
+          tone={paymentNotice.isSuccess ? 'info' : 'danger'}
+          message={paymentNotice.message}
+        />
       ) : null}
+      <VnpayCheckoutModal
+        visible={checkoutState !== null}
+        paymentUrl={checkoutState?.url ?? null}
+        title={`Thanh toán đơn ${orderCode}`}
+        isSandboxSpike={checkoutState?.isSandboxSpike ?? true}
+        onVerifyReturn={(queryParams) => filmLinkApi.verifyVnpayReturn(queryParams)}
+        onRefreshStatus={refreshOrderPayments}
+        onCompleted={(result) => {
+          onPaymentNotice(formatVnpayReceiptNotice(result));
+          void refreshOrderPayments();
+        }}
+        onClose={() => setCheckoutState(null)}
+      />
     </VStack>
   );
 }
@@ -548,7 +623,10 @@ export function OrderCardSection({
   readonly onCancelSuccess: () => void;
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
-  const [paymentNotice, setPaymentNotice] = useState<string | null>(null);
+  const [paymentNotice, setPaymentNotice] = useState<{
+    readonly isSuccess: boolean;
+    readonly message: string;
+  } | null>(null);
 
   const detailQuery = useQuery({
     queryKey: filmLinkQueryKeys.orders.detail(order.id),
@@ -588,10 +666,12 @@ export function OrderCardSection({
         {order.status === ServiceOrderStatus.AWAITING_PAYMENT ? (
           <OrderPaymentSection
             orderId={order.id}
+            orderCode={order.orderCode}
             amountVnd={displayAmount}
+            orderDetail={detailQuery.data}
             paymentNotice={paymentNotice}
             onResetNotice={() => setPaymentNotice(null)}
-            onPaySuccess={() => setPaymentNotice('Đã mở cổng thanh toán VNPay Sandbox.')}
+            onPaymentNotice={setPaymentNotice}
           />
         ) : null}
 

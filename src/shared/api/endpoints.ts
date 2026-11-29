@@ -54,6 +54,10 @@ import {
   NotificationListParamsSchema,
   NotificationPageSchema,
   type PageResponse,
+  type PaymentResponse,
+  PaymentResponseSchema,
+  type PaymentReturnResponse,
+  PaymentReturnResponseSchema,
   PositiveIdSchema,
   type PreviewPrintOrderQuoteResponse,
   PreviewPrintOrderQuoteResponseSchema,
@@ -109,6 +113,8 @@ import {
   VerifyEmailRequestSchema,
   type VerifyPasswordResetOtpRequest,
   VerifyPasswordResetOtpRequestSchema,
+  type VnpayReturnQueryParams,
+  VnpayReturnQueryParamsSchema,
   type VnpaySandboxUrlRequest,
   VnpaySandboxUrlRequestSchema,
   type VnpaySandboxUrlResponse,
@@ -123,6 +129,7 @@ const ServiceTypeListSchema = z.array(ServiceTypeResponseSchema);
 const FilmStockListSchema = z.array(FilmStockResponseSchema);
 const PrintSizeListSchema = z.array(PrintSizeResponseSchema);
 const LabPrintPriceTierListSchema = z.array(LabPrintPriceTierResponseSchema);
+const PaymentResponseListSchema = z.array(PaymentResponseSchema);
 
 export type FilmLinkApi = {
   readonly register: (payload: RegisterRequest) => Promise<UserAccountResponse>;
@@ -180,6 +187,9 @@ export type FilmLinkApi = {
   readonly createVnpaySandboxUrl: (
     payload: VnpaySandboxUrlRequest,
   ) => Promise<VnpaySandboxUrlResponse>;
+  readonly verifyVnpayReturn: (params: VnpayReturnQueryParams) => Promise<PaymentReturnResponse>;
+  readonly fetchPaymentsByOrder: (serviceOrderId: number) => Promise<readonly PaymentResponse[]>;
+  readonly fetchPaymentByCode: (transactionCode: string) => Promise<PaymentResponse>;
   readonly fetchNotifications: (
     params?: NotificationListParams,
   ) => Promise<PageResponse<NotificationItemResponse>>;
@@ -372,6 +382,19 @@ export function createFilmLinkApi(client: HttpClient): FilmLinkApi {
         VnpaySandboxUrlRequestSchema.parse(payload),
         VnpaySandboxUrlResponseSchema,
       ),
+    verifyVnpayReturn: (params) =>
+      client.get('/payments/vnpay/return', PaymentReturnResponseSchema, {
+        auth: false,
+        query: VnpayReturnQueryParamsSchema.parse(params),
+      }),
+    fetchPaymentsByOrder: (serviceOrderId) => {
+      const id = PositiveIdSchema.parse(serviceOrderId);
+      return client.get(`/payments/by-order/${id}`, PaymentResponseListSchema);
+    },
+    fetchPaymentByCode: (transactionCode) => {
+      const code = z.string().trim().min(1).parse(transactionCode);
+      return client.get(`/payments/by-code/${encodeURIComponent(code)}`, PaymentResponseSchema);
+    },
     fetchNotifications: (params) => {
       const query = NotificationListParamsSchema.parse(params ?? {});
       return client.get('/notifications', NotificationPageSchema, { query });

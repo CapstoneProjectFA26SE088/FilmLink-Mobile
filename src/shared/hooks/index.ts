@@ -1,4 +1,9 @@
 export { raceTimeout } from './timeout';
+export {
+  type UseChatSessionHistoryOptions,
+  type UseChatSessionHistoryResult,
+  useChatSessionHistory,
+} from './useChatSessionHistory';
 export { useCountdown } from './useCountdown';
 export {
   DEFAULT_DRAFT_DEBOUNCE_MS,

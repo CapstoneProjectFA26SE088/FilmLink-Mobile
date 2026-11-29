@@ -230,21 +230,24 @@ export type WebDraftStorageLike = {
 
 const WEB_PREFIX = `${DRAFT_DIRECTORY_NAME}/`;
 
-export function createWebDraftAdapter(storage: WebDraftStorageLike): DraftFileAdapter {
+export function createWebDraftAdapter(
+  storage: WebDraftStorageLike,
+  prefix: string = WEB_PREFIX,
+): DraftFileAdapter {
   return {
-    read: async (fileName) => storage.getItem(`${WEB_PREFIX}${fileName}`),
+    read: async (fileName) => storage.getItem(`${prefix}${fileName}`),
     writeAtomic: async (fileName, content) => {
-      storage.setItem(`${WEB_PREFIX}${fileName}`, content);
+      storage.setItem(`${prefix}${fileName}`, content);
     },
     remove: async (fileName) => {
-      storage.removeItem(`${WEB_PREFIX}${fileName}`);
+      storage.removeItem(`${prefix}${fileName}`);
     },
     list: async () => {
       const names: string[] = [];
       for (let index = 0; index < storage.length; index += 1) {
         const key = storage.key(index);
-        if (key?.startsWith(WEB_PREFIX)) {
-          names.push(key.slice(WEB_PREFIX.length));
+        if (key?.startsWith(prefix)) {
+          names.push(key.slice(prefix.length));
         }
       }
       return names;
@@ -294,11 +297,14 @@ function resolveWebDraftStorage(): WebDraftStorageLike | null {
 export function createPlatformDraftAdapter(
   platform: string = Platform.OS,
   webStorage: WebDraftStorageLike | null = resolveWebDraftStorage(),
+  directoryName: string = DRAFT_DIRECTORY_NAME,
 ): DraftFileAdapter {
   if (platform !== 'web') {
-    return createExpoFileDraftAdapter();
+    return createExpoFileDraftAdapter(new Directory(Paths.document, directoryName));
   }
-  return webStorage ? createWebDraftAdapter(webStorage) : createMemoryDraftAdapter();
+  return webStorage
+    ? createWebDraftAdapter(webStorage, `${directoryName}/`)
+    : createMemoryDraftAdapter();
 }
 
 let defaultDraftStorage: DraftStorage | null = null;

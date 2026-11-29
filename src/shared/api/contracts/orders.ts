@@ -305,21 +305,6 @@ export const ScheduleChangeAnswerRequestSchema = z.object({
 });
 export type ScheduleChangeAnswerRequest = z.infer<typeof ScheduleChangeAnswerRequestSchema>;
 
-export const VnpaySandboxUrlRequestSchema = z.object({
-  amountVnd: z.number().int().min(10_000).max(50_000_000),
-  bankCode: z
-    .string()
-    .regex(/^[A-Za-z0-9]{2,20}$/)
-    .optional(),
-  locale: z.enum(['vn', 'en']).optional(),
-});
-export type VnpaySandboxUrlRequest = z.infer<typeof VnpaySandboxUrlRequestSchema>;
-
-export const VnpaySandboxUrlResponseSchema = z.object({
-  paymentUrl: z.string().min(1),
-});
-export type VnpaySandboxUrlResponse = z.infer<typeof VnpaySandboxUrlResponseSchema>;
-
 export const ServiceOrderListParamsSchema = z.object({
   status: z.enum(ServiceOrderStatus).optional(),
   page: z.number().int().nonnegative().optional(),

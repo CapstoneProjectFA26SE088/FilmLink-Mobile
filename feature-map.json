@@ -250,13 +250,16 @@
       "entry": "src/features/ai-advisor/ui/AiAdvisorScreen.tsx",
       "testIDs": [
         "ai.screen",
-        "ai.open-negative-preview",
         "ai.auth-required",
         "ai.login",
         "ai.chat.draft-recovery",
+        "ai.chat.history-toggle",
+        "ai.chat.history-panel",
+        "ai.chat.history-empty",
         "ai.chat.loading",
         "ai.chat.fallback",
         "ai.chat.error",
+        "ai.chat.composer",
         "ai.chat.input",
         "ai.chat.send",
         "ai.chat.new-session",
@@ -264,8 +267,8 @@
         "ai.back"
       ],
       "invariants": [
-        "Connects to live RAG Chatbot (/chatbot/questions & /chatbot/sessions/{id}/messages) with session recovery, citations, and fallback notice",
-        "Hosts AI Negative-to-Positive Studio launcher (/(modals)/negative-preview) and supports tab (default) vs modal presentation modes"
+        "Connects to live RAG Chatbot (/chatbot/questions & /chatbot/sessions/{id}/messages) with per-account session history, citations, and fallback notice",
+        "Split into 2 inline tabs in /(tabs)/ai (Trợ lý Chat | Quét Âm bản) with sticky bottom chat composer"
       ]
     },
     {

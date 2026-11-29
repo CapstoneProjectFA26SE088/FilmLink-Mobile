@@ -60,7 +60,10 @@ export {
   SUGGESTED_PROMPTS,
 } from './options';
 export {
+  type AiWorkspaceStoreState,
+  type AiWorkspaceTab,
   type AuthStoreState,
+  aiWorkspaceStore,
   analyzeFilmScanQuality,
   approveExpertApplicationDemo,
   authStore,
@@ -80,6 +83,7 @@ export {
   resetArticleDraft,
   resetBookingDraft,
   selectLabPackageForBooking,
+  setAiWorkspaceTab,
   setAuthHydrated,
   setAuthUser,
   submitConsignmentPriceOffer,

@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { openURL } from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Platform } from 'react-native';
 import {
   CATALOG_STALE_TIME_MS,
@@ -12,6 +11,7 @@ import {
   type MultipartFile,
   type NegativePreviewSessionResponse,
   ORDER_STALE_TIME_MS,
+  type PaymentReturnResponse,
   SIGNED_URL_STALE_TIME_MS,
   type SuggestedIntentChip,
   type UnlockNegativePreviewDownloadRequest,
@@ -20,7 +20,9 @@ import { authStore, type NegativePreviewDraft, NegativePreviewDraftSchema } from
 import { useDraftPersistence } from '@/shared/hooks';
 import {
   captureNegativeFromCamera,
+  describeVnpayResponseCode,
   firstRouteParam,
+  formatVnd,
   type MediaPickOutcome,
   pickNegativeFromLibrary,
   type RawRouteParam,
@@ -36,6 +38,7 @@ import {
   HStack,
   Screen,
   Text,
+  VnpayCheckoutModal,
   VStack,
 } from '@/shared/ui';
 import {
@@ -119,7 +122,14 @@ function NegativePreviewAuthGate() {
   );
 }
 
-function NegativePreviewHeader() {
+export type NegativePreviewMode = 'modal' | 'tab';
+
+export type NegativePreviewScreenProps = {
+  readonly mode?: NegativePreviewMode;
+  readonly tabSwitcher?: ReactNode;
+};
+
+function NegativePreviewHeader({ mode }: { readonly mode: NegativePreviewMode }) {
   return (
     <HStack justify="between" align="center" className="pt-2">
       <VStack gap="none" className="flex-1">
@@ -128,13 +138,15 @@ function NegativePreviewHeader() {
           Chuyển âm bản theo mô tả tự nhiên & đặt in Lab
         </Text>
       </VStack>
-      <Button
-        testID="neg-preview.close"
-        label="Đóng"
-        variant="ghost"
-        size="sm"
-        onPress={() => router.back()}
-      />
+      {mode === 'modal' ? (
+        <Button
+          testID="neg-preview.close"
+          label="Đóng"
+          variant="ghost"
+          size="sm"
+          onPress={() => router.back()}
+        />
+      ) : null}
     </HStack>
   );
 }
@@ -347,6 +359,7 @@ function NegativePreviewAuthenticatedBody() {
   const [selectedArchiveRollId, setSelectedArchiveRollId] = useState<number | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [noticeMessage, setNoticeMessage] = useState<string | null>(null);
+  const [vnpayCheckoutUrl, setVnpayCheckoutUrl] = useState<string | null>(null);
 
   const {
     draft,
@@ -571,14 +584,31 @@ function NegativePreviewAuthenticatedBody() {
         return;
       }
       if (result.paymentUrl) {
-        await openURL(result.paymentUrl);
-        setNoticeMessage(
-          'Đã mở cổng thanh toán VNPay. Sau khi hoàn tất, hãy nhấn "Kiểm tra trạng thái mở khóa".',
-        );
+        setVnpayCheckoutUrl(result.paymentUrl);
       }
     } catch (err) {
       setActionError(mapNegativePreviewApiError(err));
     }
+  };
+
+  const handleVnpayCompleted = (paymentResult: PaymentReturnResponse) => {
+    const isSuccess = paymentResult.success || paymentResult.responseCode === '00';
+    const txnSuffix = paymentResult.transactionCode
+      ? ` · Mã GD: ${paymentResult.transactionCode}`
+      : '';
+    const amountSuffix =
+      paymentResult.amountVnd !== null ? ` · ${formatVnd(paymentResult.amountVnd)}` : '';
+    if (isSuccess) {
+      setActionError(null);
+      setNoticeMessage(
+        `Thanh toán VNPay thành công${txnSuffix}${amountSuffix}. Đang đồng bộ quyền tải ảnh gốc.`,
+      );
+      return;
+    }
+    setNoticeMessage(null);
+    setActionError(
+      paymentResult.message?.trim() || describeVnpayResponseCode(paymentResult.responseCode),
+    );
   };
 
   const handleDownloadHighRes = async () => {
@@ -702,17 +732,33 @@ function NegativePreviewAuthenticatedBody() {
         }}
         onClosePrint={() => setPrintOpen(false)}
       />
+
+      <VnpayCheckoutModal
+        visible={vnpayCheckoutUrl !== null}
+        paymentUrl={vnpayCheckoutUrl}
+        title="Mở khóa ảnh dương bản qua VNPay"
+        onVerifyReturn={(queryParams) => filmLinkApi.verifyVnpayReturn(queryParams)}
+        onRefreshStatus={async () => {
+          await sessionQuery.refetch();
+        }}
+        onCompleted={handleVnpayCompleted}
+        onClose={() => setVnpayCheckoutUrl(null)}
+      />
     </VStack>
   );
 }
 
-export function NegativePreviewScreen() {
+export function NegativePreviewScreen({
+  mode = 'modal',
+  tabSwitcher,
+}: NegativePreviewScreenProps = {}) {
   const isAuthenticated = useStore(authStore, (state) => state.isAuthenticated);
 
   return (
-    <Screen testID="neg-preview.screen" scroll edges="top">
+    <Screen testID="neg-preview.screen" scroll edges={mode === 'modal' ? 'all' : 'top'}>
       <VStack gap="md" className="w-full max-w-lg self-center">
-        <NegativePreviewHeader />
+        <NegativePreviewHeader mode={mode} />
+        {tabSwitcher}
         {isAuthenticated ? <NegativePreviewAuthenticatedBody /> : <NegativePreviewAuthGate />}
       </VStack>
     </Screen>
