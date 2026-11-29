@@ -176,6 +176,10 @@ export function useDraftPersistence<T>({
         typeof updater === 'function' ? (updater as (prev: T) => T)(draftRef.current) : updater;
       draftRef.current = next;
       setDraft(next);
+      if (recoverablePayloadRef.current !== null) {
+        recoverablePayloadRef.current = null;
+        setRecoverablePayload(null);
+      }
 
       cancelPendingSave();
       const targetAccountKey = scopeRef.current.accountKey;

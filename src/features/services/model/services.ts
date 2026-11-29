@@ -26,6 +26,47 @@ import {
   ServiceTier,
 } from '@/shared/domain';
 import { getErrorMessage, hasErrorCode, isNetworkError } from '@/shared/lib';
+import type { CompareFilterContext } from './lab-compare';
+
+export type DirectoryFilterValues = CompareFilterContext & {
+  readonly sort: 'default' | 'price';
+};
+
+export const DEFAULT_DIRECTORY_FILTERS: DirectoryFilterValues = {
+  serviceTypeId: 'ALL',
+  processId: 'ALL',
+  formatId: 'ALL',
+  sort: 'default',
+};
+
+export function countActiveDirectoryFilters(filters: DirectoryFilterValues): number {
+  let count = 0;
+  if (filters.serviceTypeId !== 'ALL') {
+    count += 1;
+  }
+  if (filters.processId !== 'ALL') {
+    count += 1;
+  }
+  if (filters.formatId !== 'ALL') {
+    count += 1;
+  }
+  if (filters.sort !== 'default') {
+    count += 1;
+  }
+  return count;
+}
+
+export function areDirectoryFiltersEqual(
+  a: DirectoryFilterValues,
+  b: DirectoryFilterValues,
+): boolean {
+  return (
+    a.serviceTypeId === b.serviceTypeId &&
+    a.processId === b.processId &&
+    a.formatId === b.formatId &&
+    a.sort === b.sort
+  );
+}
 
 export type LabFilterCriteria = {
   readonly search: string;

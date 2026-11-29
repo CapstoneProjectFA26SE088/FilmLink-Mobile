@@ -1,0 +1,160 @@
+import { useState } from 'react';
+import type { CatalogItemResponse } from '@/shared/api';
+import {
+  Button,
+  Card,
+  FilterChipGroup,
+  HStack,
+  Icon,
+  IconButton,
+  Input,
+  VStack,
+} from '@/shared/ui';
+import {
+  countActiveDirectoryFilters,
+  DEFAULT_DIRECTORY_FILTERS,
+  type DirectoryFilterValues,
+} from '../model/services';
+import { CatalogFilterBar } from './CatalogFilterBar';
+
+export type DirectoryFilterPanelProps = {
+  readonly search: string;
+  readonly onChangeSearch: (value: string) => void;
+  readonly appliedFilters: DirectoryFilterValues;
+  readonly expanded: boolean;
+  readonly serviceTypes: readonly CatalogItemResponse[];
+  readonly processes: readonly CatalogItemResponse[];
+  readonly formats: readonly CatalogItemResponse[];
+  readonly onToggle: () => void;
+  readonly onApply: (filters: DirectoryFilterValues) => void;
+};
+
+function buildFilterToggleLabel(expanded: boolean, activeCount: number): string {
+  if (expanded) {
+    return 'Đóng bộ lọc Phòng Lab';
+  }
+  if (activeCount > 0) {
+    return `Mở bộ lọc Phòng Lab (${activeCount} đang áp dụng)`;
+  }
+  return 'Mở bộ lọc Phòng Lab';
+}
+
+function StagedFilterCard({
+  appliedFilters,
+  serviceTypes,
+  processes,
+  formats,
+  onApply,
+}: {
+  readonly appliedFilters: DirectoryFilterValues;
+  readonly serviceTypes: readonly CatalogItemResponse[];
+  readonly processes: readonly CatalogItemResponse[];
+  readonly formats: readonly CatalogItemResponse[];
+  readonly onApply: (filters: DirectoryFilterValues) => void;
+}) {
+  const [stagedFilters, setStagedFilters] = useState<DirectoryFilterValues>(appliedFilters);
+  const stagedCount = countActiveDirectoryFilters(stagedFilters);
+
+  return (
+    <Card testID="services.filter.panel" tone="muted">
+      <VStack gap="md">
+        <CatalogFilterBar
+          testIDPrefix="services"
+          serviceTypes={serviceTypes}
+          processes={processes}
+          formats={formats}
+          selectedServiceTypeId={stagedFilters.serviceTypeId}
+          selectedProcessId={stagedFilters.processId}
+          selectedFormatId={stagedFilters.formatId}
+          onChangeServiceTypeId={(serviceTypeId) =>
+            setStagedFilters((prev) => ({ ...prev, serviceTypeId }))
+          }
+          onChangeProcessId={(processId) => setStagedFilters((prev) => ({ ...prev, processId }))}
+          onChangeFormatId={(formatId) => setStagedFilters((prev) => ({ ...prev, formatId }))}
+        />
+
+        <FilterChipGroup
+          testIDPrefix="services.sort"
+          label="Sắp xếp kết quả"
+          options={[
+            { value: 'default', label: 'Mặc định' },
+            { value: 'price', label: 'Giá thấp nhất' },
+          ]}
+          value={stagedFilters.sort}
+          onChange={(value) =>
+            setStagedFilters((prev) => ({ ...prev, sort: value === 'price' ? 'price' : 'default' }))
+          }
+        />
+
+        <HStack gap="xs">
+          <Button
+            testID="services.filter.reset"
+            label="Đặt lại"
+            size="sm"
+            variant="outline"
+            disabled={stagedCount === 0}
+            onPress={() => setStagedFilters(DEFAULT_DIRECTORY_FILTERS)}
+          />
+          <Button
+            testID="services.filter.apply"
+            label="Áp dụng"
+            size="sm"
+            variant="primary"
+            className="flex-1"
+            onPress={() => onApply(stagedFilters)}
+          />
+        </HStack>
+      </VStack>
+    </Card>
+  );
+}
+
+export function DirectoryFilterPanel({
+  search,
+  onChangeSearch,
+  appliedFilters,
+  expanded,
+  serviceTypes,
+  processes,
+  formats,
+  onToggle,
+  onApply,
+}: DirectoryFilterPanelProps) {
+  const activeCount = countActiveDirectoryFilters(appliedFilters);
+
+  return (
+    <VStack gap="sm">
+      <HStack gap="xs" align="center">
+        <Input
+          testID="services.search"
+          value={search}
+          onChangeText={onChangeSearch}
+          placeholder="Tìm theo tên Phòng Lab, quận hoặc tỉnh thành..."
+          icon={<Icon name="search-outline" size="sm" tone="muted" />}
+          className="flex-1"
+        />
+        <IconButton
+          testID="services.filter.toggle"
+          icon="options-outline"
+          size="lg"
+          active={expanded || activeCount > 0}
+          expanded={expanded}
+          badgeCount={activeCount}
+          accessibilityLabel={buildFilterToggleLabel(expanded, activeCount)}
+          onPress={onToggle}
+        />
+      </HStack>
+
+      {expanded ? (
+        <StagedFilterCard
+          key="open"
+          appliedFilters={appliedFilters}
+          serviceTypes={serviceTypes}
+          processes={processes}
+          formats={formats}
+          onApply={onApply}
+        />
+      ) : null}
+    </VStack>
+  );
+}

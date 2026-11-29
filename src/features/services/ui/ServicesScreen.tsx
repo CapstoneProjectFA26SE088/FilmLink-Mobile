@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Keyboard, View } from 'react-native';
 import {
   CATALOG_STALE_TIME_MS,
   type CatalogItemResponse,
@@ -23,10 +23,8 @@ import {
   Card,
   DraftRecoveryBanner,
   EmptyState,
-  FilterChipGroup,
   HStack,
   Icon,
-  Input,
   MediaImage,
   Screen,
   SegmentedControl,
@@ -35,13 +33,16 @@ import {
 } from '@/shared/ui';
 import { MAX_COMPARE_LABS, MIN_COMPARE_LABS, toggleCompareLab } from '../model/lab-compare';
 import {
+  areDirectoryFiltersEqual,
   buildPublicLabSearchParams,
+  DEFAULT_DIRECTORY_FILTERS,
+  type DirectoryFilterValues,
   filterPublicLabSummaries,
   formatOpeningHoursSummary,
   mapServiceApiError,
 } from '../model/services';
 import { BookingWizardSection } from './BookingWizardSection';
-import { CatalogFilterBar } from './CatalogFilterBar';
+import { DirectoryFilterPanel } from './DirectoryFilterPanel';
 import { LabCompareModal } from './LabCompareModal';
 
 function parsePositiveId(raw: string | undefined): number | null {
@@ -274,14 +275,10 @@ function LabSummaryCard({
 function ServicesDirectorySection({
   search,
   onChangeSearch,
-  selectedProcessId,
-  onChangeProcessId,
-  selectedFormatId,
-  onChangeFormatId,
-  selectedServiceTypeId,
-  onChangeServiceTypeId,
-  sortMode,
-  onChangeSortMode,
+  appliedFilters,
+  filterOpen,
+  onToggleFilter,
+  onApplyFilters,
   processes,
   formats,
   serviceTypes,
@@ -300,14 +297,10 @@ function ServicesDirectorySection({
 }: {
   readonly search: string;
   readonly onChangeSearch: (value: string) => void;
-  readonly selectedProcessId: number | 'ALL';
-  readonly onChangeProcessId: (value: number | 'ALL') => void;
-  readonly selectedFormatId: number | 'ALL';
-  readonly onChangeFormatId: (value: number | 'ALL') => void;
-  readonly selectedServiceTypeId: number | 'ALL';
-  readonly onChangeServiceTypeId: (value: number | 'ALL') => void;
-  readonly sortMode: 'default' | 'price';
-  readonly onChangeSortMode: (value: 'default' | 'price') => void;
+  readonly appliedFilters: DirectoryFilterValues;
+  readonly filterOpen: boolean;
+  readonly onToggleFilter: () => void;
+  readonly onApplyFilters: (filters: DirectoryFilterValues) => void;
   readonly processes: readonly CatalogItemResponse[];
   readonly formats: readonly CatalogItemResponse[];
   readonly serviceTypes: readonly CatalogItemResponse[];
@@ -326,36 +319,16 @@ function ServicesDirectorySection({
 }) {
   return (
     <VStack gap="md">
-      <Input
-        testID="services.search"
-        value={search}
-        onChangeText={onChangeSearch}
-        placeholder="Tìm theo tên Phòng Lab, quận hoặc tỉnh thành..."
-        icon={<Icon name="search-outline" size="sm" tone="muted" />}
-      />
-
-      <CatalogFilterBar
-        testIDPrefix="services"
+      <DirectoryFilterPanel
+        search={search}
+        onChangeSearch={onChangeSearch}
+        appliedFilters={appliedFilters}
+        expanded={filterOpen}
         serviceTypes={serviceTypes}
         processes={processes}
         formats={formats}
-        selectedServiceTypeId={selectedServiceTypeId}
-        selectedProcessId={selectedProcessId}
-        selectedFormatId={selectedFormatId}
-        onChangeServiceTypeId={onChangeServiceTypeId}
-        onChangeProcessId={onChangeProcessId}
-        onChangeFormatId={onChangeFormatId}
-      />
-
-      <FilterChipGroup
-        testIDPrefix="services.sort"
-        label="Sắp xếp kết quả"
-        options={[
-          { value: 'default', label: 'Mặc định' },
-          { value: 'price', label: 'Giá thấp nhất' },
-        ]}
-        value={sortMode}
-        onChange={(value) => onChangeSortMode(value === 'price' ? 'price' : 'default')}
+        onToggle={onToggleFilter}
+        onApply={onApplyFilters}
       />
 
       {!isLoadingLabs && !hasError && filteredLabs.length === 0 ? (
@@ -426,10 +399,7 @@ function ServicesStatusBanner({
 const INITIAL_LAB_SELECTION_DRAFT: LabSelectionDraft = {
   activeTab: 'directory',
   search: '',
-  processId: 'ALL',
-  formatId: 'ALL',
-  serviceTypeId: 'ALL',
-  sort: 'default',
+  ...DEFAULT_DIRECTORY_FILTERS,
   selectedLabId: null,
 };
 
@@ -437,10 +407,7 @@ function isLabSelectionDraftEmpty(draft: LabSelectionDraft): boolean {
   return (
     draft.activeTab === INITIAL_LAB_SELECTION_DRAFT.activeTab &&
     draft.search.trim().length === 0 &&
-    draft.processId === INITIAL_LAB_SELECTION_DRAFT.processId &&
-    draft.formatId === INITIAL_LAB_SELECTION_DRAFT.formatId &&
-    draft.serviceTypeId === INITIAL_LAB_SELECTION_DRAFT.serviceTypeId &&
-    draft.sort === INITIAL_LAB_SELECTION_DRAFT.sort &&
+    areDirectoryFiltersEqual(draft, DEFAULT_DIRECTORY_FILTERS) &&
     draft.selectedLabId === INITIAL_LAB_SELECTION_DRAFT.selectedLabId
   );
 }
@@ -521,10 +488,9 @@ export function ServicesScreen() {
   const [selectedLabIdOverride, setSelectedLabIdOverride] = useState<number | null>(null);
   const [selectedPackage, setSelectedPackage] = useState<PublicServicePackage | null>(null);
   const [search, setSearch] = useState('');
-  const [selectedProcessId, setSelectedProcessId] = useState<number | 'ALL'>('ALL');
-  const [selectedFormatId, setSelectedFormatId] = useState<number | 'ALL'>('ALL');
-  const [selectedServiceTypeId, setSelectedServiceTypeId] = useState<number | 'ALL'>('ALL');
-  const [sortMode, setSortMode] = useState<'default' | 'price'>('default');
+  const [appliedFilters, setAppliedFilters] =
+    useState<DirectoryFilterValues>(DEFAULT_DIRECTORY_FILTERS);
+  const [filterOpen, setFilterOpen] = useState(false);
   const [comparedLabs, setComparedLabs] = useState<readonly PublicFilmLabSummaryResponse[]>([]);
   const [compareNotice, setCompareNotice] = useState<string | null>(null);
   const [compareModalOpen, setCompareModalOpen] = useState(false);
@@ -550,10 +516,7 @@ export function ServicesScreen() {
   const { processesQuery, formatsQuery, serviceTypesQuery } = useServicesCatalogQueries();
 
   const labSearchParams = buildPublicLabSearchParams({
-    processId: selectedProcessId,
-    formatId: selectedFormatId,
-    serviceTypeId: selectedServiceTypeId,
-    sort: sortMode,
+    ...appliedFilters,
     size: 20,
   });
 
@@ -582,6 +545,7 @@ export function ServicesScreen() {
     activeTab === 'booking' && activeLabId !== null && labDetailQuery.isLoading;
 
   const handleTabChange = (nextTab: 'directory' | 'booking') => {
+    setFilterOpen(false);
     setTabOverride(nextTab);
     updateDraft((prev) => ({ ...prev, activeTab: nextTab }));
   };
@@ -604,33 +568,32 @@ export function ServicesScreen() {
     updateDraft((prev) => ({ ...prev, search: nextSearch }));
   };
 
-  const handleProcessChange = (processId: number | 'ALL') => {
-    setSelectedProcessId(processId);
-    updateDraft((prev) => ({ ...prev, processId }));
+  const handleToggleFilterPanel = () => {
+    if (filterOpen) {
+      setFilterOpen(false);
+      return;
+    }
+    Keyboard.dismiss();
+    setFilterOpen(true);
   };
 
-  const handleFormatChange = (formatId: number | 'ALL') => {
-    setSelectedFormatId(formatId);
-    updateDraft((prev) => ({ ...prev, formatId }));
-  };
-
-  const handleServiceTypeChange = (serviceTypeId: number | 'ALL') => {
-    setSelectedServiceTypeId(serviceTypeId);
-    updateDraft((prev) => ({ ...prev, serviceTypeId }));
-  };
-
-  const handleSortChange = (sort: 'default' | 'price') => {
-    setSortMode(sort);
-    updateDraft((prev) => ({ ...prev, sort }));
+  const handleApplyFilters = (nextFilters: DirectoryFilterValues) => {
+    setFilterOpen(false);
+    if (areDirectoryFiltersEqual(nextFilters, appliedFilters)) {
+      if (labsQuery.isError) {
+        void labsQuery.refetch();
+      }
+      return;
+    }
+    setAppliedFilters(nextFilters);
+    updateDraft((prev) => ({ ...prev, ...nextFilters }));
   };
 
   const handleResetFilters = () => {
     setSearch('');
-    setSelectedProcessId('ALL');
-    setSelectedFormatId('ALL');
-    setSelectedServiceTypeId('ALL');
-    setSortMode('default');
-    void clearDraft();
+    setAppliedFilters(DEFAULT_DIRECTORY_FILTERS);
+    setFilterOpen(false);
+    updateDraft((prev) => ({ ...prev, search: '', ...DEFAULT_DIRECTORY_FILTERS }));
   };
 
   const handleRestoreDirectoryDraft = () => {
@@ -638,13 +601,16 @@ export function ServicesScreen() {
     if (!restored) {
       return;
     }
+    setFilterOpen(false);
     setTabOverride(restored.activeTab);
     setSelectedLabIdOverride(restored.selectedLabId);
     setSearch(restored.search);
-    setSelectedProcessId(restored.processId);
-    setSelectedFormatId(restored.formatId);
-    setSelectedServiceTypeId(restored.serviceTypeId);
-    setSortMode(restored.sort);
+    setAppliedFilters({
+      serviceTypeId: restored.serviceTypeId,
+      processId: restored.processId,
+      formatId: restored.formatId,
+      sort: restored.sort,
+    });
   };
 
   const handleRetry = () => {
@@ -750,14 +716,10 @@ export function ServicesScreen() {
             <ServicesDirectorySection
               search={search}
               onChangeSearch={handleSearchChange}
-              selectedProcessId={selectedProcessId}
-              onChangeProcessId={handleProcessChange}
-              selectedFormatId={selectedFormatId}
-              onChangeFormatId={handleFormatChange}
-              selectedServiceTypeId={selectedServiceTypeId}
-              onChangeServiceTypeId={handleServiceTypeChange}
-              sortMode={sortMode}
-              onChangeSortMode={handleSortChange}
+              appliedFilters={appliedFilters}
+              filterOpen={filterOpen}
+              onToggleFilter={handleToggleFilterPanel}
+              onApplyFilters={handleApplyFilters}
               processes={processes}
               formats={formats}
               serviceTypes={serviceTypes}
@@ -789,9 +751,9 @@ export function ServicesScreen() {
         visible={compareModalOpen}
         labs={comparedLabs}
         initialContext={{
-          serviceTypeId: selectedServiceTypeId,
-          processId: selectedProcessId,
-          formatId: selectedFormatId,
+          serviceTypeId: appliedFilters.serviceTypeId,
+          processId: appliedFilters.processId,
+          formatId: appliedFilters.formatId,
         }}
         serviceTypes={serviceTypes}
         processes={processes}
