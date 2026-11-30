@@ -1,19 +1,6 @@
-# FilmLink Mobile (`expo-foundation`)
+# FilmLink Mobile
 
 React Native + Expo SDK 58 + Expo Router + NativeWind v4 mobile client for FilmLink (`Mobile/` workspace, package `expo-foundation`, Expo app `FilmLink`, URL scheme `filmlink`), verified by deterministic code-level checks and generated verification reports. User-facing UI copy is in Vietnamese.
-
-## Documentation Map
-
-| Document | Purpose |
-| :--- | :--- |
-| [AGENTS.md](./AGENTS.md) | Mandatory agent instructions, SDK 58 docs policy, and workspace command summary |
-| [architecture-and-verification.md](./.agents/rules/architecture-and-verification.md) | Enforced layer boundaries, banned patterns, and verification rules |
-| [graphify-workflow.md](./.agents/rules/graphify-workflow.md) | Graph-first navigation and incremental AST refresh via `graphify-out/` |
-| [LIVE_API_INTEGRATION_PLAN.md](./LIVE_API_INTEGRATION_PLAN.md) | Active integration status, draft persistence design, and Phases 1–6 roadmap |
-| [BACKEND_API_CONTRACT.md](./BACKEND_API_CONTRACT.md) | Mobile-scoped 30-endpoint contract, backend gaps, and upstream doc errata |
-| [api-list/api/README.md](./api-list/api/README.md) | Read-only Backend REST API snapshot (89 endpoints across 22 controllers) |
-| [docker/README.md](./docker/README.md) | Local PostgreSQL 19 + pgvector + Flyway (35 migrations) + seeded test data |
-| [AI_NEGATIVE_PREVIEW_FLOW_SPEC.md](./AI_NEGATIVE_PREVIEW_FLOW_SPEC.md) | Mobile implemented (strict Live API, `negative-preview` slice); Backend handoff pending |
 
 ## Prerequisites & Quick Start
 
