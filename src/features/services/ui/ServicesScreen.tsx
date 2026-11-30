@@ -31,16 +31,15 @@ import {
   Text,
   VStack,
 } from '@/shared/ui';
-import { MAX_COMPARE_LABS, MIN_COMPARE_LABS, toggleCompareLab } from '../model/lab-compare';
 import {
   areDirectoryFiltersEqual,
   buildPublicLabSearchParams,
   DEFAULT_DIRECTORY_FILTERS,
   type DirectoryFilterValues,
   filterPublicLabSummaries,
-  formatOpeningHoursSummary,
-  mapServiceApiError,
-} from '../model/services';
+} from '../model/directory-filters';
+import { MAX_COMPARE_LABS, MIN_COMPARE_LABS, toggleCompareLab } from '../model/lab-compare';
+import { formatOpeningHoursSummary, mapServiceApiError } from '../model/services';
 import { BookingWizardSection } from './BookingWizardSection';
 import { DirectoryFilterPanel } from './DirectoryFilterPanel';
 import { LabCompareModal } from './LabCompareModal';

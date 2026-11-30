@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { PASSWORD_COMPLEXITY_REGEX, VN_PHONE_REGEX } from '@/shared/domain';
 
+export const NoContentSchema = z.unknown().transform((): undefined => undefined);
 export const PositiveIdSchema = z.number().int().positive();
 export const OtpCodeSchema = z.string().regex(/^\d{6}$/);
 export const UuidSchema = z

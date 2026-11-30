@@ -1,4 +1,10 @@
-import type { PaymentResponse } from '@/shared/api';
+export type VnpayPaymentCandidate = {
+  readonly method: string;
+  readonly status: string;
+  readonly paymentUrl: string | null;
+  readonly paymentUrlExpiresAt: string | null;
+  readonly createdAt: string;
+};
 
 const PAYMENT_URL_EXPIRY_BUFFER_MS = 30_000;
 
@@ -72,7 +78,7 @@ export function extractVnpayReturnParams(rawUrl: string): Record<string, string>
   return result;
 }
 
-function isUsableVnpayPayment(payment: PaymentResponse, nowMs: number): boolean {
+function isUsableVnpayPayment(payment: VnpayPaymentCandidate, nowMs: number): boolean {
   if (payment.method !== 'VNPAY' || payment.status !== 'PENDING' || !payment.paymentUrl) {
     return false;
   }
@@ -84,7 +90,7 @@ function isUsableVnpayPayment(payment: PaymentResponse, nowMs: number): boolean 
 }
 
 export function selectActiveOrderPaymentUrl(
-  payments: readonly PaymentResponse[] | undefined | null,
+  payments: readonly VnpayPaymentCandidate[] | undefined | null,
   nowMs: number = Date.now(),
 ): string | null {
   if (!payments || payments.length === 0) {

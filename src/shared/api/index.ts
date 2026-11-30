@@ -14,7 +14,6 @@ export {
   type HttpClient,
   type MultipartFile,
   type MultipartParts,
-  NoContentSchema,
   type QueryParams,
   type RequestConfig,
   ResponseShapeError,

@@ -48,6 +48,7 @@ import {
   NegativePreviewSessionResponseSchema,
   NegativePreviewSessionSummaryPageSchema,
   type NegativePreviewSessionSummaryResponse,
+  NoContentSchema,
   type NotificationItemResponse,
   NotificationItemResponseSchema,
   type NotificationListParams,
@@ -120,7 +121,7 @@ import {
   type VnpaySandboxUrlResponse,
   VnpaySandboxUrlResponseSchema,
 } from './contracts';
-import { type HttpClient, type MultipartFile, NoContentSchema } from './http';
+import type { HttpClient, MultipartFile } from './http';
 import { type TokenResponse, TokenResponseSchema } from './session';
 
 const FilmFormatListSchema = z.array(FilmFormatResponseSchema);

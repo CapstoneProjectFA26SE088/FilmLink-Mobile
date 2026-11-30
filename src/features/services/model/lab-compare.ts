@@ -5,16 +5,11 @@ import type {
   PublicServicePackage,
 } from '@/shared/api';
 import { formatVnd } from '@/shared/lib';
+import type { CompareFilterContext } from './directory-filters';
 import { formatOpeningHoursSummary, mapServiceApiError } from './services';
 
 export const MIN_COMPARE_LABS = 2;
 export const MAX_COMPARE_LABS = 3;
-
-export type CompareFilterContext = {
-  readonly serviceTypeId: number | 'ALL';
-  readonly processId: number | 'ALL';
-  readonly formatId: number | 'ALL';
-};
 
 export type CompareToggleResult = {
   readonly labs: readonly PublicFilmLabSummaryResponse[];

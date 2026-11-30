@@ -14,7 +14,7 @@ import {
   countActiveDirectoryFilters,
   DEFAULT_DIRECTORY_FILTERS,
   type DirectoryFilterValues,
-} from '../model/services';
+} from '../model/directory-filters';
 import { CatalogFilterBar } from './CatalogFilterBar';
 
 export type DirectoryFilterPanelProps = {

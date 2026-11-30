@@ -1,8 +1,6 @@
 import { Platform } from 'react-native';
-import { z } from 'zod';
+import type { z } from 'zod';
 import { ApiError, createNetworkProblem, toProblemDetail } from '@/shared/lib';
-
-export const NoContentSchema = z.unknown().transform((): undefined => undefined);
 
 export type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
 

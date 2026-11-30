@@ -14,9 +14,9 @@ import {
 import { formatVnd } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
 import { Alert, Badge, Button, Card, HStack, IconButton, Text, VStack } from '@/shared/ui';
+import type { CompareFilterContext } from '../model/directory-filters';
 import {
   buildLabComparisonResult,
-  type CompareFilterContext,
   formatPushPullLabel,
   formatScanOptionsSummary,
   type LabComparisonColumn,
