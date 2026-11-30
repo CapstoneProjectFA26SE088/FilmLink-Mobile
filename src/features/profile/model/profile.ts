@@ -5,9 +5,27 @@ import type { ThemePreference } from '@/shared/theme';
 export const THEME_OPTIONS: readonly { readonly value: ThemePreference; readonly label: string }[] =
   [
     { value: 'system', label: 'Hệ thống' },
-    { value: 'light', label: 'Sáng (Light)' },
-    { value: 'dark', label: 'Tối (Dark)' },
+    { value: 'light', label: 'Sáng' },
+    { value: 'dark', label: 'Tối' },
   ];
+
+export function extractProfileInitials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) {
+    return 'FL';
+  }
+  const firstWord = words[0];
+  if (!firstWord) {
+    return 'FL';
+  }
+  const firstChar = Array.from(firstWord)[0] ?? '';
+  if (words.length === 1) {
+    return firstChar.toLocaleUpperCase('vi-VN') || 'FL';
+  }
+  const lastWord = words[words.length - 1] ?? '';
+  const lastChar = Array.from(lastWord)[0] ?? '';
+  return `${firstChar}${lastChar}`.toLocaleUpperCase('vi-VN') || 'FL';
+}
 
 export function describeThemeOption(preference: ThemePreference): string {
   switch (preference) {

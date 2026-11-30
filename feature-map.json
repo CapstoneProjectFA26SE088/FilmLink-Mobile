@@ -348,20 +348,27 @@
       "testIDs": [
         "profile.screen",
         "profile.open-upgrade",
+        "profile.theme.system",
+        "profile.theme.light",
+        "profile.theme.dark",
+        "profile.personal-info.toggle",
         "profile.name",
         "profile.phone",
         "profile.bio",
+        "profile.save.notice",
         "profile.save",
-        "profile.logout",
+        "profile.password.toggle",
         "profile.password.old",
         "profile.password.new",
         "profile.password.confirm",
         "profile.password.submit",
         "profile.password.error",
-        "profile.password.success"
+        "profile.password.success",
+        "profile.logout"
       ],
       "invariants": [
-        "Supports Light, Dark, and System color mode switching across the entire app",
+        "Persists Light, Dark, and System color mode selection on-device across restarts and sign-out",
+        "Displays Profile Hero, theme swatch selector, and collapsed-by-default personal info and security accordions",
         "UC06: Enforces 2-100 char full name validation on profile save"
       ]
     }

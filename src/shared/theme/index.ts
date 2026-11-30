@@ -2,6 +2,7 @@ export {
   type ActiveTheme,
   cycleThemePreference,
   getThemePalette,
+  hydrateThemePreference,
   nextThemePreference,
   type ResolvedTheme,
   resolveThemeMode,

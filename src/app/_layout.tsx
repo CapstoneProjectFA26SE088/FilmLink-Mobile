@@ -1,12 +1,13 @@
 import '../global.css';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useSessionBootstrap } from '@/shared/hooks';
+import { useSessionBootstrap, useThemeBootstrap } from '@/shared/hooks';
 import { AppProviders } from '@/shared/providers';
 import { useTheme } from '@/shared/theme';
 
 function RootNavigator() {
   const { isDark, palette } = useTheme();
+  useThemeBootstrap();
   useSessionBootstrap();
   const modalOptions = { presentation: 'modal', animation: 'slide_from_bottom' } as const;
   const contentStyle = { backgroundColor: palette.background };

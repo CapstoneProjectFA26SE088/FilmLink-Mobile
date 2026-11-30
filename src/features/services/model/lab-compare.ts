@@ -10,6 +10,17 @@ import { formatOpeningHoursSummary, mapServiceApiError } from './services';
 
 export const MIN_COMPARE_LABS = 2;
 export const MAX_COMPARE_LABS = 3;
+export const MAX_COMPARE_FOOTER_LABEL_CHARS = 24;
+
+export function buildCompareFooterLabel(labName: string): string {
+  const prefix = 'Đặt lịch · ';
+  const cleanName = labName.trim().replace(/\s+/g, ' ');
+  const full = `${prefix}${cleanName || 'Lab'}`;
+  if (full.length <= MAX_COMPARE_FOOTER_LABEL_CHARS) {
+    return full;
+  }
+  return `${full.slice(0, MAX_COMPARE_FOOTER_LABEL_CHARS - 1).trimEnd()}…`;
+}
 
 export type CompareToggleResult = {
   readonly labs: readonly PublicFilmLabSummaryResponse[];

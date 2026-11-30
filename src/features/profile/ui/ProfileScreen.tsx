@@ -1,7 +1,14 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { filmLinkApi, filmLinkQueryKeys, ORDER_STALE_TIME_MS, sessionManager } from '@/shared/api';
+import { type ReactNode, useState } from 'react';
+import { View } from 'react-native';
+import {
+  filmLinkApi,
+  filmLinkQueryKeys,
+  ORDER_STALE_TIME_MS,
+  sessionManager,
+  type UserAccountResponse,
+} from '@/shared/api';
 import {
   authStore,
   checkRoleCapabilities,
@@ -15,20 +22,200 @@ import { raceTimeout } from '@/shared/hooks';
 import { useStore } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
 import {
+  Alert,
   Badge,
   Button,
   Card,
-  FilterChipGroup,
   HStack,
+  Icon,
+  type IconName,
+  type IconTone,
   Input,
   Screen,
   Text,
   VStack,
 } from '@/shared/ui';
-import { describeThemeOption, THEME_OPTIONS } from '../model/profile';
+import { extractProfileInitials } from '../model/profile';
 import { ChangePasswordCard } from './ChangePasswordCard';
+import { ProfileThemeSelector } from './ProfileThemeSelector';
+
+function ProfileHeroCard({
+  displayName,
+  displayEmail,
+  displayPhone,
+  displayInitials,
+  isExpert,
+}: {
+  readonly displayName: string;
+  readonly displayEmail: string;
+  readonly displayPhone: string;
+  readonly displayInitials: string;
+  readonly isExpert: boolean;
+}) {
+  const { palette } = useTheme();
+  const hasPhone = displayPhone.trim().length > 0;
+  return (
+    <Card tone="elevated">
+      <HStack gap="md" align="center">
+        <View
+          className="h-14 w-14 items-center justify-center rounded-full border"
+          style={{ backgroundColor: palette.brandSoft, borderColor: palette.brand }}
+        >
+          <Text variant="heading" tone="brand">
+            {displayInitials}
+          </Text>
+        </View>
+        <VStack gap="xs" className="flex-1">
+          <Text variant="heading" numberOfLines={1}>
+            {displayName}
+          </Text>
+          <Text variant="caption" tone="muted" numberOfLines={1}>
+            {displayEmail}
+          </Text>
+          <HStack gap="xs" align="center">
+            <Badge
+              label={isExpert ? 'Expert' : 'Photographer'}
+              tone={isExpert ? 'brand' : 'neutral'}
+            />
+            {hasPhone ? <Badge label={displayPhone} tone="surface" /> : null}
+          </HStack>
+        </VStack>
+      </HStack>
+    </Card>
+  );
+}
+
+function ProfileAccordionSection({
+  testID,
+  title,
+  subtitle,
+  iconName,
+  iconTone,
+  expanded,
+  onToggle,
+  children,
+}: {
+  readonly testID: string;
+  readonly title: string;
+  readonly subtitle: string;
+  readonly iconName: IconName;
+  readonly iconTone: IconTone;
+  readonly expanded: boolean;
+  readonly onToggle: () => void;
+  readonly children: ReactNode;
+}) {
+  return (
+    <VStack gap="xs">
+      <Card
+        testID={testID}
+        tone={expanded ? 'elevated' : 'default'}
+        accessibilityLabel={title}
+        accessibilityState={{ expanded }}
+        onPress={onToggle}
+      >
+        <HStack justify="between" align="center" gap="sm">
+          <HStack gap="sm" align="center" className="flex-1">
+            <Icon name={iconName} size="md" tone={iconTone} />
+            <VStack gap="none" className="flex-1">
+              <Text variant="heading">{title}</Text>
+              <Text variant="caption" tone="muted" numberOfLines={1}>
+                {subtitle}
+              </Text>
+            </VStack>
+          </HStack>
+          <Icon name={expanded ? 'chevron-up' : 'chevron-down'} size="sm" tone="secondary" />
+        </HStack>
+      </Card>
+      {expanded ? children : null}
+    </VStack>
+  );
+}
+
+function PersonalInfoFormCard({
+  initialFullName,
+  initialPhoneNumber,
+  initialBio,
+  onSaveProfile,
+}: {
+  readonly initialFullName: string;
+  readonly initialPhoneNumber: string;
+  readonly initialBio: string;
+  readonly onSaveProfile: (values: {
+    readonly fullName: string;
+    readonly phoneNumber: string;
+    readonly bio: string;
+  }) => void;
+}) {
+  const [fullName, setFullName] = useState(initialFullName);
+  const [phoneNumber, setPhoneNumber] = useState(initialPhoneNumber);
+  const [bio, setBio] = useState(initialBio);
+  const [error, setError] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState(false);
+
+  const handleSave = () => {
+    const trimmedName = fullName.trim();
+    const validationError = validateProfileFullName(trimmedName);
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+    setError(null);
+    onSaveProfile({
+      fullName: trimmedName,
+      phoneNumber: phoneNumber.trim(),
+      bio: bio.trim(),
+    });
+    setSavedNotice(true);
+  };
+
+  return (
+    <Card tone="muted">
+      <VStack gap="md">
+        <Input
+          testID="profile.name"
+          label="Họ và tên"
+          value={fullName}
+          onChangeText={(text) => {
+            setSavedNotice(false);
+            if (error) {
+              setError(null);
+            }
+            setFullName(text);
+          }}
+          error={error}
+        />
+        <Input
+          testID="profile.phone"
+          label="Số điện thoại"
+          value={phoneNumber}
+          onChangeText={(text) => {
+            setSavedNotice(false);
+            setPhoneNumber(text);
+          }}
+          keyboardType="phone-pad"
+        />
+        <Input
+          testID="profile.bio"
+          label="Giới thiệu (Bio)"
+          value={bio}
+          onChangeText={(text) => {
+            setSavedNotice(false);
+            setBio(text);
+          }}
+          multiline
+        />
+        {savedNotice ? (
+          <Alert testID="profile.save.notice" tone="success" message="Đã lưu thay đổi hồ sơ." />
+        ) : null}
+        <Button testID="profile.save" label="Lưu thay đổi" variant="primary" onPress={handleSave} />
+      </VStack>
+    </Card>
+  );
+}
 
 export function ProfileScreen() {
+  const queryClient = useQueryClient();
+  const { preference, resolvedTheme, setPreference } = useTheme();
   const user = useStore(authStore, (state) => state.user);
   const isAuthenticated = useStore(authStore, (state) => state.isAuthenticated);
   const { data: accountProfile } = useQuery({
@@ -40,30 +227,34 @@ export function ProfileScreen() {
 
   const activeRole = accountProfile?.role ?? user?.role ?? Role.PHOTOGRAPHER;
   const { isExpert } = checkRoleCapabilities(activeRole);
-  const { preference, resolvedTheme, setPreference } = useTheme();
+  const displayName = accountProfile?.fullName ?? user?.fullName ?? 'Chưa đăng nhập';
+  const displayEmail = accountProfile?.email ?? user?.email ?? '';
+  const displayPhone = accountProfile?.phoneNumber ?? user?.phoneNumber ?? '';
+  const personalInfoSubtitle = displayPhone.trim()
+    ? `${displayName} · ${displayPhone}`
+    : displayName;
 
-  const [fullName, setFullName] = useState(accountProfile?.fullName ?? user?.fullName ?? '');
-  const [phoneNumber, setPhoneNumber] = useState(
-    accountProfile?.phoneNumber ?? user?.phoneNumber ?? '',
-  );
-  const [bio, setBio] = useState(user?.bio ?? '');
-  const [error, setError] = useState<string | null>(null);
-  const [savedNotice, setSavedNotice] = useState(false);
+  const [personalInfoOpen, setPersonalInfoOpen] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
-  const handleSave = () => {
-    const validationError = validateProfileFullName(fullName);
-    if (validationError) {
-      setError(validationError);
-      return;
-    }
-    setError(null);
-    updateProfile({
-      fullName: fullName.trim(),
-      phoneNumber: phoneNumber.trim(),
-      bio: bio.trim(),
-    });
-    setSavedNotice(true);
+  const handleSaveProfile = (values: {
+    readonly fullName: string;
+    readonly phoneNumber: string;
+    readonly bio: string;
+  }) => {
+    updateProfile(values);
+    queryClient.setQueryData<UserAccountResponse | undefined>(
+      filmLinkQueryKeys.accounts.me(),
+      (prev) =>
+        prev
+          ? {
+              ...prev,
+              fullName: values.fullName,
+              phoneNumber: values.phoneNumber || null,
+            }
+          : prev,
+    );
   };
 
   const handleLogout = async () => {
@@ -90,88 +281,72 @@ export function ProfileScreen() {
         <VStack gap="none" className="pt-2">
           <Text variant="title">Hồ sơ & Cài đặt</Text>
           <Text variant="caption" tone="muted">
-            Quản lý thông tin cá nhân, giao diện & bảo mật
+            Quản lý tài khoản, giao diện & bảo mật thiết bị
           </Text>
         </VStack>
-        <Card>
-          <VStack gap="sm">
-            <HStack justify="between" align="center">
-              <VStack gap="none" className="flex-1">
-                <Text variant="heading">
-                  {accountProfile?.fullName ?? user?.fullName ?? 'Chưa đăng nhập'}
-                </Text>
-                <Text variant="caption" tone="muted">
-                  {accountProfile?.email ?? user?.email ?? ''}
-                </Text>
-              </VStack>
-              <Badge
-                label={isExpert ? 'Expert' : 'Photographer'}
-                tone={isExpert ? 'brand' : 'neutral'}
-              />
-            </HStack>
 
-            <FilterChipGroup
-              testIDPrefix="profile.theme"
-              label={`Chế độ màu: ${describeThemeOption(preference)} · Đang hiển thị: ${resolvedTheme === 'dark' ? 'Tối' : 'Sáng'}`}
-              options={THEME_OPTIONS}
-              value={preference}
-              onChange={setPreference}
-            />
+        <ProfileHeroCard
+          displayName={displayName}
+          displayEmail={displayEmail}
+          displayPhone={displayPhone}
+          displayInitials={extractProfileInitials(displayName)}
+          isExpert={isExpert}
+        />
 
-            {!isExpert ? (
+        {!isExpert ? (
+          <Card tone="brand">
+            <VStack gap="xs">
+              <Badge label="ĐẶC QUYỀN CHUYÊN GIA" tone="brand" />
+              <Text variant="heading">Nâng cấp tài khoản Chuyên gia</Text>
+              <Text variant="secondary" tone="secondary">
+                Mở khóa Expert Studio, đăng bài chia sẻ kỹ thuật và tổ chức workshop analog.
+              </Text>
               <Button
                 testID="profile.open-upgrade"
                 label="Nâng cấp Chuyên gia"
                 size="sm"
-                variant="secondary"
+                variant="primary"
+                icon={<Icon name="ribbon-outline" size="xs" tone="inverse" />}
                 onPress={() => router.push('/(modals)/expert-upgrade')}
               />
-            ) : null}
-          </VStack>
-        </Card>
+            </VStack>
+          </Card>
+        ) : null}
 
-        <Card>
-          <VStack gap="md">
-            <Text variant="heading">Thông tin cá nhân</Text>
-            <Input
-              testID="profile.name"
-              label="Họ và tên"
-              value={fullName}
-              onChangeText={(text) => {
-                setSavedNotice(false);
-                setFullName(text);
-              }}
-              error={error}
-            />
-            <Input
-              testID="profile.phone"
-              label="Số điện thoại"
-              value={phoneNumber}
-              onChangeText={setPhoneNumber}
-              keyboardType="phone-pad"
-            />
-            <Input
-              testID="profile.bio"
-              label="Giới thiệu (Bio)"
-              value={bio}
-              onChangeText={setBio}
-              multiline
-            />
-            {savedNotice ? (
-              <Text variant="caption" tone="success">
-                Đã lưu thay đổi hồ sơ.
-              </Text>
-            ) : null}
-            <Button
-              testID="profile.save"
-              label="Lưu thay đổi"
-              variant="primary"
-              onPress={handleSave}
-            />
-          </VStack>
-        </Card>
+        <ProfileThemeSelector
+          preference={preference}
+          resolvedTheme={resolvedTheme}
+          onSelectPreference={setPreference}
+        />
 
-        <ChangePasswordCard />
+        <ProfileAccordionSection
+          testID="profile.personal-info.toggle"
+          title="Thông tin cá nhân"
+          subtitle={personalInfoSubtitle}
+          iconName="person-circle-outline"
+          iconTone="brand"
+          expanded={personalInfoOpen}
+          onToggle={() => setPersonalInfoOpen((prev) => !prev)}
+        >
+          <PersonalInfoFormCard
+            initialFullName={accountProfile?.fullName ?? user?.fullName ?? ''}
+            initialPhoneNumber={displayPhone}
+            initialBio={user?.bio ?? ''}
+            onSaveProfile={handleSaveProfile}
+          />
+        </ProfileAccordionSection>
+
+        <ProfileAccordionSection
+          testID="profile.password.toggle"
+          title="Bảo mật & Đổi mật khẩu"
+          subtitle="Cập nhật mật khẩu định kỳ để bảo vệ tài khoản"
+          iconName="shield-checkmark-outline"
+          iconTone="secondary"
+          expanded={passwordOpen}
+          onToggle={() => setPasswordOpen((prev) => !prev)}
+        >
+          <ChangePasswordCard />
+        </ProfileAccordionSection>
 
         <Button
           testID="profile.logout"

@@ -17,3 +17,4 @@ export {
   sessionToUserAccount,
   useSessionBootstrap,
 } from './useSessionBootstrap';
+export { useThemeBootstrap } from './useThemeBootstrap';

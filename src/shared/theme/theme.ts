@@ -1,14 +1,31 @@
 import { colorScheme } from 'nativewind';
 import { useColorScheme } from 'react-native';
-import { createStore, useStore } from '@/shared/lib';
+import {
+  createStore,
+  getDefaultThemeStorage,
+  type ThemePreferenceStorage,
+  useStore,
+} from '@/shared/lib';
 import { darkPalette, lightPalette, type ThemePalette } from './tokens';
 
 export type ThemePreference = 'light' | 'dark' | 'system';
 export type ResolvedTheme = 'light' | 'dark';
 
-export const themeStore = createStore<{ readonly preference: ThemePreference }>({
+export const themeStore = createStore<{
+  readonly preference: ThemePreference;
+  readonly hasExplicitChange: boolean;
+}>({
   preference: 'system',
+  hasExplicitChange: false,
 });
+
+function applyColorScheme(preference: ThemePreference): void {
+  try {
+    colorScheme.set(preference);
+  } catch {
+    return;
+  }
+}
 
 export function resolveThemeMode(
   preference: ThemePreference,
@@ -36,12 +53,27 @@ export function getThemePalette(resolved: ResolvedTheme): ThemePalette {
 }
 
 export function setThemePreference(preference: ThemePreference): void {
-  themeStore.setState({ preference });
-  try {
-    colorScheme.set(preference);
-  } catch {
-    return;
+  themeStore.setState({ preference, hasExplicitChange: true });
+  applyColorScheme(preference);
+  void getDefaultThemeStorage()
+    .write(preference)
+    .catch(() => undefined);
+}
+
+export async function hydrateThemePreference(
+  isActive: () => boolean = () => true,
+  storage: ThemePreferenceStorage = getDefaultThemeStorage(),
+): Promise<ThemePreference> {
+  if (!isActive()) {
+    return themeStore.getState().preference;
   }
+  const stored = await storage.read().catch(() => null);
+  if (!isActive() || !stored || themeStore.getState().hasExplicitChange) {
+    return themeStore.getState().preference;
+  }
+  themeStore.setState((prev) => (prev.hasExplicitChange ? prev : { ...prev, preference: stored }));
+  applyColorScheme(stored);
+  return stored;
 }
 
 export function cycleThemePreference(): void {

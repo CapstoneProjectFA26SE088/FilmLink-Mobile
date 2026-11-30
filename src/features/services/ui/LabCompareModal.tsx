@@ -13,9 +13,10 @@ import {
 } from '@/shared/api';
 import { formatVnd } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
-import { Alert, Badge, Button, Card, HStack, IconButton, Text, VStack } from '@/shared/ui';
+import { Alert, Badge, Button, Card, HStack, Icon, IconButton, Text, VStack } from '@/shared/ui';
 import type { CompareFilterContext } from '../model/directory-filters';
 import {
+  buildCompareFooterLabel,
   buildLabComparisonResult,
   formatPushPullLabel,
   formatScanOptionsSummary,
@@ -130,6 +131,22 @@ function CompareContextFilterBar({
   );
 }
 
+function compareIndexBadgeTone(index: number): 'brand' | 'info' | 'neutral' {
+  if (index === 0) {
+    return 'brand';
+  }
+  if (index === 1) {
+    return 'info';
+  }
+  return 'neutral';
+}
+
+function buildCompareLabChipMeta(col: LabComparisonColumn): string {
+  return typeof col.summary.distanceKm === 'number'
+    ? `${col.summary.district} · ${col.summary.distanceKm} km`
+    : col.summary.district;
+}
+
 function CompareLabHeadersRow({
   columns,
   onRemoveLab,
@@ -143,30 +160,64 @@ function CompareLabHeadersRow({
       className="border-b px-4 py-2.5"
       style={{ borderColor: palette.border, backgroundColor: palette.surface }}
     >
-      <HStack gap="xs" align="start" className="w-full max-w-lg self-center">
-        {columns.map((col) => (
-          <VStack key={col.labId} gap="xs" className="flex-1">
-            <Text variant="secondary" numberOfLines={2}>
-              {col.summary.labName}
-            </Text>
-            <Text variant="caption" tone="muted" numberOfLines={1}>
-              {col.summary.district}
-            </Text>
-            {typeof col.summary.distanceKm === 'number' ? (
-              <Text variant="caption" tone="brand">
-                {col.summary.distanceKm} km
+      <View className="w-full max-w-lg flex-row flex-wrap gap-2 self-center">
+        {columns.map((col, idx) => (
+          <View
+            key={col.labId}
+            className="min-w-36 flex-1 rounded-xl border px-2.5 py-2"
+            style={{
+              backgroundColor: idx === 0 ? palette.brandSoft : palette.surfaceMuted,
+              borderColor: idx === 0 ? palette.brand : palette.borderStrong,
+            }}
+          >
+            <VStack gap="xs">
+              <HStack justify="between" align="center" gap="xs">
+                <Badge label={`#${idx + 1}`} tone={compareIndexBadgeTone(idx)} />
+                <Button
+                  testID={`services.compare.remove.${col.labId}`}
+                  label="Bỏ chọn"
+                  size="sm"
+                  variant="ghost"
+                  onPress={() => onRemoveLab(col.labId)}
+                />
+              </HStack>
+              <Text variant="secondary" numberOfLines={2}>
+                {col.summary.labName}
               </Text>
-            ) : null}
-            <Button
-              testID={`services.compare.remove.${col.labId}`}
-              label="Bỏ chọn"
-              size="sm"
-              variant="ghost"
-              onPress={() => onRemoveLab(col.labId)}
-            />
-          </VStack>
+              <Text variant="caption" tone="muted" numberOfLines={1}>
+                {buildCompareLabChipMeta(col)}
+              </Text>
+            </VStack>
+          </View>
         ))}
-      </HStack>
+      </View>
+    </View>
+  );
+}
+
+function CompareLabLane({
+  col,
+  index,
+  children,
+}: {
+  readonly col: LabComparisonColumn;
+  readonly index: number;
+  readonly children: ReactNode;
+}) {
+  const { palette } = useTheme();
+  const bgColor = index % 2 === 0 ? palette.surface : palette.surfaceMuted;
+  const borderColor = index === 0 ? palette.borderStrong : palette.border;
+  return (
+    <View className="rounded-xl border p-3" style={{ backgroundColor: bgColor, borderColor }}>
+      <VStack gap="xs">
+        <HStack justify="between" align="center" gap="xs">
+          <Badge label={`#${index + 1}`} tone={compareIndexBadgeTone(index)} />
+          <Text variant="secondary" className="flex-1" numberOfLines={1}>
+            {col.summary.labName}
+          </Text>
+        </HStack>
+        {children}
+      </VStack>
     </View>
   );
 }
@@ -186,13 +237,13 @@ function CompareMetricCard({
         <Text variant="caption" tone="muted">
           {title}
         </Text>
-        <HStack gap="xs" align="start">
-          {columns.map((col) => (
-            <View key={col.labId} className="flex-1">
+        <VStack gap="sm">
+          {columns.map((col, idx) => (
+            <CompareLabLane key={col.labId} col={col} index={idx}>
               {renderCell(col)}
-            </View>
+            </CompareLabLane>
           ))}
-        </HStack>
+        </VStack>
       </VStack>
     </Card>
   );
@@ -263,12 +314,12 @@ function ComparePriceCell({ col }: { readonly col: LabComparisonColumn }) {
     );
   }
   return (
-    <VStack gap="xs" align="start">
+    <HStack justify="between" align="center" gap="xs">
       <Text variant="secondary" tone="brand">
         {formatVnd(col.featuredPackage.priceVnd)}
       </Text>
       {col.isCheapest ? <Badge label="Rẻ nhất" tone="success" /> : null}
-    </VStack>
+    </HStack>
   );
 }
 
@@ -281,10 +332,10 @@ function CompareTurnaroundCell({ col }: { readonly col: LabComparisonColumn }) {
     );
   }
   return (
-    <VStack gap="xs" align="start">
+    <HStack justify="between" align="center" gap="xs">
       <Text variant="secondary">{col.featuredPackage.turnaroundDays} ngày</Text>
       {col.isFastest ? <Badge label="Nhanh nhất" tone="info" /> : null}
-    </VStack>
+    </HStack>
   );
 }
 
@@ -414,7 +465,7 @@ function CompareBookingFooter({
       className="border-t px-4 py-3"
       style={{ borderColor: palette.border, backgroundColor: palette.surface }}
     >
-      <HStack gap="xs" className="w-full max-w-lg self-center">
+      <View className="w-full max-w-lg flex-row flex-wrap gap-2 self-center">
         {columns.map((col) => {
           const detail = col.detail;
           const pkg = col.featuredPackage;
@@ -422,10 +473,11 @@ function CompareBookingFooter({
             <Button
               key={col.labId}
               testID={`services.compare.book.${col.labId}`}
-              label="Đặt lịch"
+              label={buildCompareFooterLabel(col.summary.labName)}
               size="sm"
               variant="primary"
-              className="flex-1"
+              icon={<Icon name="calendar-outline" size="xs" tone="inverse" />}
+              className="min-w-36 flex-1"
               disabled={!detail || !pkg || col.isLoading}
               onPress={() => {
                 if (detail && pkg) {
@@ -435,7 +487,7 @@ function CompareBookingFooter({
             />
           );
         })}
-      </HStack>
+      </View>
     </View>
   );
 }

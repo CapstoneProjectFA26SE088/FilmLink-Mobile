@@ -1,7 +1,8 @@
 import { env } from '@/shared/config';
+import { createPlatformSecureStore } from '@/shared/lib';
 import { createFilmLinkApi } from './endpoints';
 import { createHttpClient } from './http';
-import { createPlatformSecureStore, createSessionStorage } from './session';
+import { createSessionStorage } from './session';
 import { createSessionManager } from './session-manager';
 
 export * from './contracts';

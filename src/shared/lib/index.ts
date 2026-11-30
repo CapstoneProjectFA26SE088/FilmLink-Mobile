@@ -81,7 +81,26 @@ export {
 } from './problem-detail';
 export { type Err, err, type Ok, ok, type Result, unwrapOr } from './result';
 export { firstRouteParam, type RawRouteParam } from './route-params';
+export {
+  createExpoSecureStore,
+  createMemorySecureStore,
+  createPlatformSecureStore,
+  createWebSecureStore,
+  resolveWebStorage,
+  type SecureKeyValueStore,
+  type WebStorageLike,
+} from './secure-kv-storage';
 export { createStore, type Store, type StoreListener, useStore } from './store';
+export {
+  createThemePreferenceStorage,
+  getDefaultThemeStorage,
+  resetDefaultThemeStorage,
+  type StoredThemePreference,
+  StoredThemePreferenceSchema,
+  setDefaultThemeStorage,
+  THEME_PREFERENCE_STORAGE_KEY,
+  type ThemePreferenceStorage,
+} from './theme-storage';
 export {
   describeVnpayResponseCode,
   extractEmbeddedOrderPaymentUrl,

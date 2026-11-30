@@ -8,6 +8,7 @@ export {
 } from './model/directory-filters';
 export {
   arePackagesAlignedOnSameSpec,
+  buildCompareFooterLabel,
   buildLabComparisonResult,
   type CompareToggleResult,
   computeScanTotalRange,
@@ -18,6 +19,7 @@ export {
   type LabCompareInput,
   type LabComparisonColumn,
   type LabComparisonResult,
+  MAX_COMPARE_FOOTER_LABEL_CHARS,
   MAX_COMPARE_LABS,
   MIN_COMPARE_LABS,
   type ScanTotalRange,

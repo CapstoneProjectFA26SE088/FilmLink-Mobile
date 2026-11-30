@@ -1,5 +1,6 @@
 export {
   describeThemeOption,
+  extractProfileInitials,
   mapChangePasswordErrorMessage,
   THEME_OPTIONS,
   validateChangePasswordForm,

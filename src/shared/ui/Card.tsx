@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { type AccessibilityState, Pressable, View } from 'react-native';
 import { cn } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
 
@@ -16,11 +16,21 @@ export type CardProps = {
   readonly children: ReactNode;
   readonly tone?: CardTone;
   readonly onPress?: () => void;
+  readonly accessibilityLabel?: string;
+  readonly accessibilityState?: AccessibilityState;
   readonly className?: string;
   readonly testID?: string;
 };
 
-export function Card({ children, tone = 'default', onPress, className, testID }: CardProps) {
+export function Card({
+  children,
+  tone = 'default',
+  onPress,
+  accessibilityLabel,
+  accessibilityState,
+  className,
+  testID,
+}: CardProps) {
   const { palette } = useTheme();
 
   const toneMap: Record<CardTone, { readonly bg: string; readonly border: string }> = {
@@ -41,6 +51,8 @@ export function Card({ children, tone = 'default', onPress, className, testID }:
       <Pressable
         testID={testID}
         accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        accessibilityState={accessibilityState}
         onPress={onPress}
         className={cardClassName}
         style={{ backgroundColor: visual.bg, borderColor: visual.border }}
@@ -53,6 +65,8 @@ export function Card({ children, tone = 'default', onPress, className, testID }:
   return (
     <View
       testID={testID}
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={accessibilityState}
       className={cardClassName}
       style={{ backgroundColor: visual.bg, borderColor: visual.border }}
     >

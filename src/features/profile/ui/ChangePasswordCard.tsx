@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { filmLinkApi, sessionManager } from '@/shared/api';
 import { draftStore, setAuthUser } from '@/shared/domain';
-import { Button, Card, Input, Text, VStack } from '@/shared/ui';
+import { Alert, Button, Card, Input, VStack } from '@/shared/ui';
 import { mapChangePasswordErrorMessage, validateChangePasswordForm } from '../model/profile';
 
 export function ChangePasswordCard() {
@@ -38,9 +38,8 @@ export function ChangePasswordCard() {
   };
 
   return (
-    <Card>
+    <Card tone="muted">
       <VStack gap="md">
-        <Text variant="heading">Đổi mật khẩu</Text>
         <Input
           testID="profile.password.old"
           label="Mật khẩu hiện tại"
@@ -55,7 +54,8 @@ export function ChangePasswordCard() {
         />
         <Input
           testID="profile.password.new"
-          label="Mật khẩu mới (>= 8 ký tự, chữ + số)"
+          label="Mật khẩu mới"
+          helperText="Tối thiểu 8 ký tự, gồm chữ và số"
           value={newPassword}
           onChangeText={(text) => {
             setError(null);
@@ -77,15 +77,9 @@ export function ChangePasswordCard() {
           secureTextEntry
           autoCapitalize="none"
         />
-        {error ? (
-          <Text testID="profile.password.error" variant="caption" tone="danger">
-            {error}
-          </Text>
-        ) : null}
+        {error ? <Alert testID="profile.password.error" tone="danger" message={error} /> : null}
         {success ? (
-          <Text testID="profile.password.success" variant="caption" tone="success">
-            {success}
-          </Text>
+          <Alert testID="profile.password.success" tone="success" message={success} />
         ) : null}
         <Button
           testID="profile.password.submit"

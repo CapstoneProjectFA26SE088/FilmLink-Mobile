@@ -1,6 +1,12 @@
-import * as SecureStore from 'expo-secure-store';
-import { Platform } from 'react-native';
 import { z } from 'zod';
+import {
+  createExpoSecureStore,
+  createMemorySecureStore,
+  createPlatformSecureStore,
+  createWebSecureStore,
+  type SecureKeyValueStore,
+  type WebStorageLike,
+} from '@/shared/lib';
 
 export const SUPPORTED_MOBILE_ROLES = ['PHOTOGRAPHER', 'PHOTOGRAPHY_EXPERT'] as const;
 export type SupportedMobileRole = (typeof SUPPORTED_MOBILE_ROLES)[number];
@@ -34,22 +40,19 @@ const AccessTokenClaimsSchema = z.object({
 });
 export type AccessTokenClaims = z.infer<typeof AccessTokenClaimsSchema>;
 
-export type SecureKeyValueStore = {
-  readonly getItem: (key: string) => Promise<string | null>;
-  readonly setItem: (key: string, value: string) => Promise<void>;
-  readonly deleteItem: (key: string) => Promise<void>;
-};
-
 export type SessionStorage = {
   readonly read: () => Promise<AuthSession | null>;
   readonly write: (session: AuthSession) => Promise<void>;
   readonly clear: () => Promise<void>;
 };
 
-export type WebStorageLike = {
-  readonly getItem: (key: string) => string | null;
-  readonly setItem: (key: string, value: string) => void;
-  readonly removeItem: (key: string) => void;
+export {
+  createExpoSecureStore,
+  createMemorySecureStore,
+  createPlatformSecureStore,
+  createWebSecureStore,
+  type SecureKeyValueStore,
+  type WebStorageLike,
 };
 
 export function isSupportedMobileRole(role: unknown): role is SupportedMobileRole {
@@ -140,57 +143,4 @@ export function createSessionStorage(
       await store.deleteItem(key);
     },
   };
-}
-
-export function createMemorySecureStore(
-  initial: Readonly<Record<string, string>> = {},
-): SecureKeyValueStore {
-  const values = new Map(Object.entries(initial));
-  return {
-    getItem: async (key) => values.get(key) ?? null,
-    setItem: async (key, value) => {
-      values.set(key, value);
-    },
-    deleteItem: async (key) => {
-      values.delete(key);
-    },
-  };
-}
-
-export function createWebSecureStore(storage: WebStorageLike): SecureKeyValueStore {
-  return {
-    getItem: async (key) => storage.getItem(key),
-    setItem: async (key, value) => {
-      storage.setItem(key, value);
-    },
-    deleteItem: async (key) => {
-      storage.removeItem(key);
-    },
-  };
-}
-
-export function createExpoSecureStore(): SecureKeyValueStore {
-  const options: SecureStore.SecureStoreOptions = {
-    keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
-  };
-  return {
-    getItem: (key) => SecureStore.getItemAsync(key, options),
-    setItem: (key, value) => SecureStore.setItemAsync(key, value, options),
-    deleteItem: (key) => SecureStore.deleteItemAsync(key, options),
-  };
-}
-
-function resolveWebStorage(): WebStorageLike | null {
-  const candidate = (globalThis as { localStorage?: WebStorageLike }).localStorage;
-  return candidate ?? null;
-}
-
-export function createPlatformSecureStore(
-  platform: string = Platform.OS,
-  webStorage: WebStorageLike | null = resolveWebStorage(),
-): SecureKeyValueStore {
-  if (platform !== 'web') {
-    return createExpoSecureStore();
-  }
-  return webStorage ? createWebSecureStore(webStorage) : createMemorySecureStore();
 }

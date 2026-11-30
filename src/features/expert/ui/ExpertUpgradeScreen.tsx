@@ -26,18 +26,12 @@ import {
 
 const INITIAL_EXPERT_UPGRADE_DRAFT: ExpertUpgradeDraft = {
   specialization: EXPERT_SPECIALIZATIONS[0]?.value ?? 'Buồng tối Đen Trắng (B&W)',
-  experience:
-    '6 năm thực hành chụp và tự tráng phim 135/120 tại phòng tối cá nhân; đã viết nhiều bài hướng dẫn Zone System.',
-  portfolioUrl: 'https://filmlink.vn/portfolio/minhkhoi',
+  experience: '',
+  portfolioUrl: '',
 };
 
 function isExpertUpgradeDraftEmpty(draft: ExpertUpgradeDraft): boolean {
-  const matchesInitial =
-    draft.specialization === INITIAL_EXPERT_UPGRADE_DRAFT.specialization &&
-    draft.experience === INITIAL_EXPERT_UPGRADE_DRAFT.experience &&
-    draft.portfolioUrl === INITIAL_EXPERT_UPGRADE_DRAFT.portfolioUrl;
-  const textBlank = draft.experience.trim().length === 0 && draft.portfolioUrl.trim().length === 0;
-  return matchesInitial || textBlank;
+  return draft.experience.trim().length === 0 && draft.portfolioUrl.trim().length === 0;
 }
 
 export function ExpertUpgradeScreen() {
@@ -134,8 +128,14 @@ export function ExpertUpgradeScreen() {
           pendingRetry={pendingRetry}
           lastErrorDetail={lastErrorDetail}
           lastSavedAt={lastSavedAt}
-          onRestore={() => void restoreDraft()}
-          onDiscard={() => void clearDraft()}
+          onRestore={() => {
+            setError(null);
+            void restoreDraft();
+          }}
+          onDiscard={() => {
+            setError(null);
+            void clearDraft();
+          }}
         />
 
         <Card>
@@ -149,17 +149,28 @@ export function ExpertUpgradeScreen() {
             />
             <Input
               testID="expert.upgrade.experience"
-              label="Kinh nghiệm thực tế (>= 20 ký tự · BR-36)"
+              label="Kinh nghiệm thực tế"
+              required
+              helperText="Tối thiểu 20 ký tự"
+              placeholder="VD: 5 năm tự tráng rửa C-41/BW và scan phim tại phòng tối cá nhân"
               value={draft.experience}
-              onChangeText={(experience) => updateDraft((prev) => ({ ...prev, experience }))}
+              onChangeText={(experience) => {
+                if (error) {
+                  setError(null);
+                }
+                updateDraft((prev) => ({ ...prev, experience }));
+              }}
               multiline
               error={error}
             />
             <Input
               testID="expert.upgrade.portfolio"
               label="Link Portfolio"
+              placeholder="VD: https://filmlink.vn/portfolio/minhkhoi"
+              helperText="Không bắt buộc · URL trang cá nhân hoặc bộ sưu tập ảnh"
               value={draft.portfolioUrl}
               onChangeText={(portfolioUrl) => updateDraft((prev) => ({ ...prev, portfolioUrl }))}
+              keyboardType="url"
               autoCapitalize="none"
             />
             <Button
