@@ -48,9 +48,7 @@
         {
           "photosPermission": "Cho phép FilmLink lưu ảnh dương bản độ phân giải cao vào thư viện ảnh.",
           "savePhotosPermission": "Cho phép FilmLink lưu ảnh dương bản đã mở khóa vào thư viện ảnh.",
-          "granularPermissions": [
-            "photo"
-          ]
+          "granularPermissions": ["photo"]
         }
       ]
     ],
