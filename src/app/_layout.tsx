@@ -5,6 +5,8 @@ import { useSessionBootstrap, useThemeBootstrap } from '@/shared/hooks';
 import { AppProviders } from '@/shared/providers';
 import { useTheme } from '@/shared/theme';
 
+export { AppErrorFallback as ErrorBoundary } from '@/shared/ui';
+
 function RootNavigator() {
   const { isDark, palette } = useTheme();
   useThemeBootstrap();

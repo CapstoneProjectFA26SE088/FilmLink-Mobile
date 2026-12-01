@@ -2,9 +2,14 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { parseEnv, resolveRuntimeApiUrl } from './env';
 
-const parsedEnv = parseEnv({
-  EXPO_PUBLIC_API_URL: process.env.EXPO_PUBLIC_API_URL,
-});
+const isDevMode = typeof __DEV__ === 'boolean' ? __DEV__ : true;
+
+const parsedEnv = parseEnv(
+  {
+    EXPO_PUBLIC_API_URL: process.env.EXPO_PUBLIC_API_URL,
+  },
+  { allowHttp: isDevMode },
+);
 
 const devHostUri =
   Constants.expoConfig?.hostUri ??
@@ -22,6 +27,7 @@ export const env = {
 export {
   type Env,
   EnvError,
+  type ParseEnvOptions,
   parseEnv,
   type RuntimeApiUrlOptions,
   resolveRuntimeApiUrl,

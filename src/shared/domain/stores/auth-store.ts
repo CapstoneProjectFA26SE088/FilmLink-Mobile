@@ -1,4 +1,4 @@
-import { createStore } from '@/shared/lib';
+import { createStore, isRuntimeDev } from '@/shared/lib';
 import { ExpertApplicationStatus, Role } from '../enums';
 import type { ExpertUpgradeApplication, UserAccount } from '../types';
 
@@ -49,6 +49,9 @@ export function updateProfile(updates: Partial<UserAccount>): void {
 }
 
 export function switchUserRole(role: Role): void {
+  if (!isRuntimeDev()) {
+    return;
+  }
   authStore.setState((prev) => ({
     ...prev,
     user: prev.user ? { ...prev.user, role } : null,
@@ -75,6 +78,9 @@ export function submitExpertApplication(payload: {
 }
 
 export function approveExpertApplicationDemo(): void {
+  if (!isRuntimeDev()) {
+    return;
+  }
   authStore.setState((prev) => {
     const existing = prev.expertApplication;
     const approvedApp: ExpertUpgradeApplication = existing

@@ -81,17 +81,43 @@ function VerifyOtpHeader({
         </Text>
         <Badge
           testID="auth.otp.recipient"
-          label={email}
+          label={email || 'Chưa xác định địa chỉ email'}
           tone="surface"
           className="self-center px-3.5 py-1.5"
           icon={<Icon name="mail-outline" size="xs" tone="brand" />}
           trailingIcon={<Icon name="pencil-outline" size="xs" tone="muted" />}
-          accessibilityLabel={`Đổi địa chỉ email ${email}`}
+          accessibilityLabel={`Đổi địa chỉ email ${email || 'hiện tại'}`}
           onPress={() => router.back()}
         />
       </VStack>
     </VStack>
   );
+}
+
+async function completeOtpVerification(
+  isPasswordReset: boolean,
+  email: string,
+  otpCode: string,
+): Promise<void> {
+  if (isPasswordReset) {
+    const { resetToken } = await filmLinkApi.verifyPasswordResetOtp({
+      email,
+      otp: otpCode,
+    });
+    router.push({
+      pathname: '/(auth)/reset-password',
+      params: { email, resetToken },
+    });
+    return;
+  }
+  const tokens = await filmLinkApi.verifyEmail({ email, otp: otpCode });
+  const session = sessionFromTokenResponse(tokens);
+  if (session) {
+    await sessionManager.saveSession(session);
+    const profile = await filmLinkApi.getMyAccount().catch(() => null);
+    setAuthUser(profile ? userAccountFromResponse(profile) : userAccountFromSession(session));
+  }
+  router.replace('/(tabs)');
 }
 
 export function VerifyOtpScreen() {
@@ -100,7 +126,7 @@ export function VerifyOtpScreen() {
     fullName?: RawRouteParam;
     purpose?: RawRouteParam;
   }>();
-  const email = firstRouteParam(params.email) ?? 'photographer@filmlink.vn';
+  const email = firstRouteParam(params.email)?.trim() ?? '';
   const rawPurpose = firstRouteParam(params.purpose);
   const purpose =
     rawPurpose === OtpPurpose.PASSWORD_RESET
@@ -118,6 +144,11 @@ export function VerifyOtpScreen() {
   const { seconds: expirySeconds, restart: restartExpiry } = useCountdown(OTP_EXPIRY_SECONDS);
 
   const handleVerify = async () => {
+    if (!email) {
+      setNotice(null);
+      setError('Thiếu địa chỉ email xác thực. Vui lòng quay lại bước trước.');
+      return;
+    }
     const check = validateOtpCode(otp, attempts, OTP_MAX_ATTEMPTS);
     if (!check.valid) {
       setAttempts(check.nextAttempts);
@@ -129,25 +160,7 @@ export function VerifyOtpScreen() {
     setNotice(null);
     setLoading(true);
     try {
-      if (isPasswordReset) {
-        const { resetToken } = await filmLinkApi.verifyPasswordResetOtp({
-          email,
-          otp: otp.trim(),
-        });
-        router.push({
-          pathname: '/(auth)/reset-password',
-          params: { email, resetToken },
-        });
-      } else {
-        const tokens = await filmLinkApi.verifyEmail({ email, otp: otp.trim() });
-        const session = sessionFromTokenResponse(tokens);
-        if (session) {
-          await sessionManager.saveSession(session);
-          const profile = await filmLinkApi.getMyAccount().catch(() => null);
-          setAuthUser(profile ? userAccountFromResponse(profile) : userAccountFromSession(session));
-        }
-        router.replace('/(tabs)');
-      }
+      await completeOtpVerification(isPasswordReset, email, otp.trim());
     } catch (err) {
       setAttempts((prev) => prev + 1);
       setError(mapAuthErrorMessage(err));
@@ -157,6 +170,11 @@ export function VerifyOtpScreen() {
   };
 
   const handleResend = async () => {
+    if (!email) {
+      setNotice(null);
+      setError('Thiếu địa chỉ email xác thực. Vui lòng quay lại bước trước.');
+      return;
+    }
     setError(null);
     setNotice(null);
     try {

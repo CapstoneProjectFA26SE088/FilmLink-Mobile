@@ -9,6 +9,10 @@ const URL_AUTHORITY_RE =
 
 export type Env = z.infer<typeof EnvSchema>;
 
+export type ParseEnvOptions = {
+  readonly allowHttp?: boolean;
+};
+
 export type RuntimeApiUrlOptions = {
   readonly platform?: string;
   readonly hostUri?: string | null;
@@ -18,15 +22,28 @@ export class EnvError extends Error {
   override readonly name = 'EnvError';
 }
 
-export function parseEnv(raw: Record<string, string | undefined>): Env {
+export function parseEnv(
+  raw: Record<string, string | undefined>,
+  { allowHttp = true }: ParseEnvOptions = {},
+): Env {
   const parsed = EnvSchema.safeParse(raw);
-  if (parsed.success) {
-    return parsed.data;
+  if (!parsed.success) {
+    const issues = parsed.error.issues
+      .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
+      .join('; ');
+    throw new EnvError(`Invalid environment. ${issues}. Check .env against .env.example.`);
   }
-  const issues = parsed.error.issues
-    .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
-    .join('; ');
-  throw new EnvError(`Invalid environment. ${issues}. Check .env against .env.example.`);
+  const url = new URL(parsed.data.EXPO_PUBLIC_API_URL);
+  if (url.username || url.password) {
+    throw new EnvError('Invalid environment. EXPO_PUBLIC_API_URL: URL must not embed credentials.');
+  }
+  const allowedProtocol = url.protocol === 'https:' || (allowHttp && url.protocol === 'http:');
+  if (!allowedProtocol) {
+    throw new EnvError(
+      'Invalid environment. EXPO_PUBLIC_API_URL: HTTPS is required in release builds.',
+    );
+  }
+  return parsed.data;
 }
 
 function isLoopbackHost(hostname: string): boolean {

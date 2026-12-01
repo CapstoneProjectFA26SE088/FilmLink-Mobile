@@ -1,5 +1,5 @@
-import { Image } from 'react-native';
-import { cn } from '@/shared/lib';
+import { Image, View } from 'react-native';
+import { cn, isAllowedMediaUri } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
 
 export type MediaImageProps = {
@@ -18,6 +18,16 @@ export function MediaImage({
   resizeMode = 'cover',
 }: MediaImageProps) {
   const { palette } = useTheme();
+  if (!isAllowedMediaUri(uri)) {
+    return (
+      <View
+        testID={testID}
+        accessibilityLabel={accessibilityLabel}
+        className={cn('h-44 w-full rounded', className)}
+        style={{ backgroundColor: palette.surfaceMuted }}
+      />
+    );
+  }
 
   return (
     <Image

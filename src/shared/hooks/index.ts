@@ -1,4 +1,4 @@
-export { raceTimeout } from './timeout';
+export { createTimeoutFetch, DEFAULT_API_TIMEOUT_MS, raceTimeout } from './timeout';
 export {
   type UseChatSessionHistoryOptions,
   type UseChatSessionHistoryResult,

@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { filmLinkApi, sessionManager } from '@/shared/api';
-import { draftStore, setAuthUser } from '@/shared/domain';
+import { authStore, draftStore, setAuthUser } from '@/shared/domain';
+import { purgeAccountLocalData } from '@/shared/lib';
 import { Alert, Button, Card, Input, VStack } from '@/shared/ui';
 import { mapChangePasswordErrorMessage, validateChangePasswordForm } from '../model/profile';
 
@@ -23,9 +24,12 @@ export function ChangePasswordCard() {
     setError(null);
     setLoading(true);
     try {
+      const accountId =
+        authStore.getState().user?.id ?? sessionManager.getSession()?.accountId ?? null;
       await filmLinkApi.changeMyPassword({ oldPassword, newPassword });
       setSuccess('Đổi mật khẩu thành công. Vui lòng đăng nhập lại với mật khẩu mới.');
       await sessionManager.endSession('signed-out');
+      await purgeAccountLocalData(accountId);
       draftStore.reset();
       setAuthUser(null);
       router.replace('/(auth)/login');

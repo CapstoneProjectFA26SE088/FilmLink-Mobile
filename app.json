@@ -24,6 +24,7 @@
         "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
         "android.permission.READ_MEDIA_IMAGES"
       ],
+      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
       "package": "com.capstoneprojectfa26se088.filmlink"
     },
     "web": {
@@ -50,7 +51,18 @@
           "savePhotosPermission": "Cho phép FilmLink lưu ảnh dương bản đã mở khóa vào thư viện ảnh.",
           "granularPermissions": ["photo"]
         }
-      ]
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true,
+            "usesCleartextTraffic": false
+          }
+        }
+      ],
+      "./plugins/with-android-security.js"
     ],
     "experiments": {
       "typedRoutes": true

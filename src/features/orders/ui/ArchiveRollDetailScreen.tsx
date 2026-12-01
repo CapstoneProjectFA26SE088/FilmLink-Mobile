@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query';
-import { openURL } from 'expo-linking';
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import {
   type FilmArchiveRollResponse,
@@ -7,7 +6,13 @@ import {
   filmLinkQueryKeys,
   SIGNED_URL_STALE_TIME_MS,
 } from '@/shared/api';
-import { firstRouteParam, formatDateTimeVn, formatDateVn, type RawRouteParam } from '@/shared/lib';
+import {
+  firstRouteParam,
+  formatDateTimeVn,
+  formatDateVn,
+  openSafeExternalUrl,
+  type RawRouteParam,
+} from '@/shared/lib';
 import {
   Alert,
   Badge,
@@ -93,7 +98,7 @@ function ArchiveFullResolutionCard({ detail }: { readonly detail: FilmArchiveRol
               label="Mở liên kết tải Full-Res"
               variant="primary"
               onPress={() => {
-                void openURL(link).catch(() => undefined);
+                void openSafeExternalUrl(link);
               }}
             />
           </>

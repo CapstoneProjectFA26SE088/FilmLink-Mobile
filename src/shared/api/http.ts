@@ -91,8 +91,22 @@ export class ResponseShapeError extends Error {
   }
 }
 
+let defaultApiFetch: FetchFn = (input, init) => fetch(input, init);
+
+export function configureDefaultApiFetch(fetchFn?: FetchFn): void {
+  defaultApiFetch = fetchFn ?? ((input, init) => fetch(input, init));
+}
+
+export function getDefaultApiFetch(): FetchFn {
+  return defaultApiFetch;
+}
+
 export function joinUrl(baseUrl: string, path: string): string {
-  return `${baseUrl.replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}`;
+  const trimmedPath = path.trim();
+  if (/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(trimmedPath)) {
+    throw new Error('Request path must be relative to the configured API base URL.');
+  }
+  return `${baseUrl.replace(/\/+$/, '')}/${trimmedPath.replace(/^\/+/, '')}`;
 }
 
 export function buildQueryString(params: QueryParams | undefined): string {
@@ -163,7 +177,7 @@ async function readBody(response: Response): Promise<unknown> {
 
 export function createHttpClient({
   baseUrl,
-  fetchFn = (input, init) => fetch(input, init),
+  fetchFn = (input, init) => defaultApiFetch(input, init),
   tokenProvider,
   platform = Platform.OS,
 }: HttpClientOptions): HttpClient {

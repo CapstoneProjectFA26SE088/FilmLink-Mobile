@@ -10,7 +10,7 @@ import {
   validateExpertApplicationExperience,
 } from '@/shared/domain';
 import { useDraftPersistence } from '@/shared/hooks';
-import { useStore } from '@/shared/lib';
+import { isRuntimeDev, useStore } from '@/shared/lib';
 import {
   Badge,
   Button,
@@ -57,6 +57,10 @@ export function ExpertUpgradeScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = () => {
+    if (!user) {
+      setError('Vui lòng đăng nhập tài khoản trước khi nộp hồ sơ.');
+      return;
+    }
     const validationError = validateExpertApplicationExperience(draft.experience);
     if (validationError) {
       setError(validationError);
@@ -64,9 +68,9 @@ export function ExpertUpgradeScreen() {
     }
     setError(null);
     submitExpertApplication({
-      userId: user?.id ?? 'USR-1024',
-      fullName: user?.fullName ?? 'Minh Khôi Analog',
-      email: user?.email ?? 'photographer@filmlink.vn',
+      userId: user.id,
+      fullName: user.fullName,
+      email: user.email,
       specialization: draft.specialization,
       experience: draft.experience.trim(),
       portfolioUrl: draft.portfolioUrl.trim(),
@@ -75,6 +79,9 @@ export function ExpertUpgradeScreen() {
   };
 
   const handleQuickActivate = () => {
+    if (!isRuntimeDev()) {
+      return;
+    }
     approveExpertApplicationDemo();
     router.back();
     router.push('/(tabs)/expert');
@@ -179,12 +186,14 @@ export function ExpertUpgradeScreen() {
               variant="primary"
               onPress={handleSubmit}
             />
-            <Button
-              testID="expert.upgrade.quick-demo"
-              label="Kích hoạt Expert Demo ngay"
-              variant="secondary"
-              onPress={handleQuickActivate}
-            />
+            {isRuntimeDev() ? (
+              <Button
+                testID="expert.upgrade.quick-demo"
+                label="Kích hoạt Expert Demo ngay"
+                variant="secondary"
+                onPress={handleQuickActivate}
+              />
+            ) : null}
           </VStack>
         </Card>
       </VStack>

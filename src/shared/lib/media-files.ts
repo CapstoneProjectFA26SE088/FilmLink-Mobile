@@ -1,9 +1,9 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
-import { openURL } from 'expo-linking';
 import * as MediaLibrary from 'expo-media-library';
 import { Platform } from 'react-native';
 import { DRAFT_DIRECTORY_NAME } from './draft-storage';
+import { isSafeExternalUrl, openSafeExternalUrl } from './url-safety';
 
 export const NEGATIVE_MAX_FILE_BYTES = 10 * 1024 * 1024;
 export const ALLOWED_NEGATIVE_MIME_TYPES = ['image/jpeg', 'image/png'] as const;
@@ -152,6 +152,25 @@ export function removeDraftMediaFile(
   deleteFileQuietly(new File(localUri));
 }
 
+export function clearAllDraftMediaFiles(platform: string = Platform.OS): void {
+  if (platform === 'web') {
+    return;
+  }
+  const mediaDir = getDraftMediaDirectory();
+  if (!mediaDir.exists) {
+    return;
+  }
+  try {
+    for (const entry of mediaDir.list()) {
+      if (entry instanceof File) {
+        deleteFileQuietly(entry);
+      }
+    }
+  } catch {
+    return;
+  }
+}
+
 async function processPickedAsset(
   asset: ImagePicker.ImagePickerAsset,
   platform: string,
@@ -262,16 +281,14 @@ export async function saveRemotePositiveToLibrary(
   fileName: string,
   platform: string = Platform.OS,
 ): Promise<MediaSaveOutcome> {
-  if (!downloadUrl.trim()) {
+  if (!isSafeExternalUrl(downloadUrl)) {
     return { kind: 'failed', message: 'Liên kết tải ảnh dương bản không hợp lệ.' };
   }
   if (platform === 'web') {
-    try {
-      await openURL(downloadUrl);
-      return { kind: 'opened-browser' };
-    } catch {
-      return { kind: 'failed', message: 'Không thể mở liên kết tải ảnh trên trình duyệt.' };
-    }
+    const opened = await openSafeExternalUrl(downloadUrl);
+    return opened
+      ? { kind: 'opened-browser' }
+      : { kind: 'failed', message: 'Không thể mở liên kết tải ảnh trên trình duyệt.' };
   }
   return saveNativePositiveToLibrary(downloadUrl, fileName);
 }

@@ -1,4 +1,3 @@
-import { openURL } from 'expo-linking';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,7 +8,11 @@ import {
   extractVnpayReturnParams,
   formatVnd,
   getErrorMessage,
+  isAllowedVnpayNavigationUrl,
+  isRuntimeDev,
   isVnpayReturnUrl,
+  openSafeExternalUrl,
+  sanitizeVnpayCheckoutUrl,
 } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
 import { Alert } from './Alert';
@@ -246,7 +249,7 @@ function VnpayWebFallbackBody({
             testID="vnpay.open-external"
             label="Mở cổng VNPay ở tab mới"
             variant="primary"
-            onPress={() => void openURL(paymentUrl).catch(() => undefined)}
+            onPress={() => void openSafeExternalUrl(paymentUrl)}
           />
           {hasRefreshCallback ? (
             <Button
@@ -308,10 +311,20 @@ function VnpayCheckoutBody({
   if (phase.kind === 'error') {
     return <VnpayErrorBody message={phase.message} onRetry={onRetryVerify} onDone={onClose} />;
   }
+  const safePaymentUrl = sanitizeVnpayCheckoutUrl(paymentUrl);
+  if (!safePaymentUrl) {
+    return (
+      <VnpayErrorBody
+        message="Liên kết thanh toán VNPay không hợp lệ hoặc không sử dụng HTTPS."
+        onRetry={onClose}
+        onDone={onClose}
+      />
+    );
+  }
   if (Platform.OS === 'web') {
     return (
       <VnpayWebFallbackBody
-        paymentUrl={paymentUrl}
+        paymentUrl={safePaymentUrl}
         isRefreshing={isRefreshing}
         hasRefreshCallback={hasRefreshCallback}
         onRefreshStatus={onManualRefresh}
@@ -319,10 +332,18 @@ function VnpayCheckoutBody({
       />
     );
   }
+  const originWhitelist = isRuntimeDev() ? ['https://*', 'http://*'] : ['https://*'];
   return (
     <WebView
       testID="vnpay.webview"
-      source={{ uri: paymentUrl }}
+      source={{ uri: safePaymentUrl }}
+      originWhitelist={originWhitelist}
+      mixedContentMode="never"
+      allowFileAccess={false}
+      allowFileAccessFromFileURLs={false}
+      allowUniversalAccessFromFileURLs={false}
+      javaScriptCanOpenWindowsAutomatically={false}
+      setSupportMultipleWindows={false}
       startInLoadingState
       onShouldStartLoadWithRequest={(req) => onInterceptUrl(req.url)}
       onNavigationStateChange={onNavigationChange}
@@ -376,15 +397,15 @@ function VnpayCheckoutContent({
   };
 
   const handleInterceptUrl = (url: string): boolean => {
-    if (!isVnpayReturnUrl(url)) {
-      return true;
-    }
-    if (interceptedUrlRef.current === url) {
+    if (isVnpayReturnUrl(url)) {
+      if (interceptedUrlRef.current === url) {
+        return false;
+      }
+      interceptedUrlRef.current = url;
+      void runVerify(extractVnpayReturnParams(url));
       return false;
     }
-    interceptedUrlRef.current = url;
-    void runVerify(extractVnpayReturnParams(url));
-    return false;
+    return isAllowedVnpayNavigationUrl(url);
   };
 
   const handleNavigationChange = (navState: WebViewNavigation) => {

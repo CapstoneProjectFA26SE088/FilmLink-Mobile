@@ -1,3 +1,5 @@
+import { isRuntimeDev, isSafeExternalUrl, type UrlSafetyOptions } from './url-safety';
+
 export type VnpayPaymentCandidate = {
   readonly method: string;
   readonly status: string;
@@ -7,6 +9,7 @@ export type VnpayPaymentCandidate = {
 };
 
 const PAYMENT_URL_EXPIRY_BUFFER_MS = 30_000;
+const APP_RETURN_PROTOCOL = 'filmlink:';
 
 export const VNPAY_RESPONSE_CODE_MESSAGES: Readonly<Record<string, string>> = {
   '00': 'Giao dịch VNPay thành công.',
@@ -50,20 +53,46 @@ function readSearchParams(rawUrl: string): URLSearchParams | null {
   return new URLSearchParams(rawQuery);
 }
 
-export function isVnpayReturnUrl(rawUrl: string): boolean {
+export function isVnpayReturnUrl(
+  rawUrl: string,
+  { allowHttp = isRuntimeDev() }: UrlSafetyOptions = {},
+): boolean {
   const trimmed = rawUrl.trim();
   if (!trimmed) {
     return false;
   }
-  const normalizedPath = trimmed.split('?')[0]?.toLowerCase() ?? '';
-  if (normalizedPath.includes('/payments/vnpay/return')) {
-    return true;
-  }
-  const params = readSearchParams(trimmed);
-  if (!params) {
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
     return false;
   }
-  return params.has('vnp_ResponseCode') && params.has('vnp_TxnRef');
+  const hasTrustedOrigin =
+    parsed.protocol === APP_RETURN_PROTOCOL || isSafeExternalUrl(trimmed, { allowHttp });
+  if (!hasTrustedOrigin) {
+    return false;
+  }
+  if (parsed.pathname.toLowerCase().includes('/payments/vnpay/return')) {
+    return true;
+  }
+  return parsed.searchParams.has('vnp_ResponseCode') && parsed.searchParams.has('vnp_TxnRef');
+}
+
+export function isAllowedVnpayNavigationUrl(
+  rawUrl: string,
+  options: UrlSafetyOptions = {},
+): boolean {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) {
+    return false;
+  }
+  if (trimmed.toLowerCase() === 'about:blank') {
+    return true;
+  }
+  if (isVnpayReturnUrl(trimmed, options)) {
+    return true;
+  }
+  return isSafeExternalUrl(trimmed, options);
 }
 
 export function extractVnpayReturnParams(rawUrl: string): Record<string, string> {

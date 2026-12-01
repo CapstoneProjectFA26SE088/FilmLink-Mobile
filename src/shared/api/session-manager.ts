@@ -1,5 +1,5 @@
 import { ApiError, createNetworkProblem, toProblemDetail } from '@/shared/lib';
-import type { FetchFn, TokenProvider } from './http';
+import { type FetchFn, getDefaultApiFetch, type TokenProvider } from './http';
 import {
   type AuthSession,
   type SessionStorage,
@@ -48,7 +48,7 @@ async function readJson(response: Response): Promise<unknown> {
 export function createSessionManager({
   baseUrl,
   storage,
-  fetchFn = (input, init) => fetch(input, init),
+  fetchFn = (input, init) => getDefaultApiFetch()(input, init),
   now = () => Date.now(),
 }: SessionManagerOptions): SessionManager {
   let session: AuthSession | null = null;

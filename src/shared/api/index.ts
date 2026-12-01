@@ -10,8 +10,10 @@ export { createFilmLinkApi, type FilmLinkApi } from './endpoints';
 export {
   buildMultipartFormData,
   buildQueryString,
+  configureDefaultApiFetch,
   createHttpClient,
   type FetchFn,
+  getDefaultApiFetch,
   type HttpClient,
   type MultipartFile,
   type MultipartParts,

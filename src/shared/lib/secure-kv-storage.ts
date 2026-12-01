@@ -59,9 +59,25 @@ export function createExpoSecureStore(): SecureKeyValueStore {
     keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
   };
   return {
-    getItem: (key) => SecureStore.getItemAsync(key, options),
-    setItem: (key, value) => SecureStore.setItemAsync(key, value, options),
-    deleteItem: (key) => SecureStore.deleteItemAsync(key, options),
+    getItem: async (key) => {
+      try {
+        return await SecureStore.getItemAsync(key, options);
+      } catch {
+        await SecureStore.deleteItemAsync(key, options).catch(() => undefined);
+        return null;
+      }
+    },
+    setItem: async (key, value) => {
+      try {
+        await SecureStore.setItemAsync(key, value, options);
+      } catch {
+        await SecureStore.deleteItemAsync(key, options).catch(() => undefined);
+        await SecureStore.setItemAsync(key, value, options);
+      }
+    },
+    deleteItem: async (key) => {
+      await SecureStore.deleteItemAsync(key, options).catch(() => undefined);
+    },
   };
 }
 

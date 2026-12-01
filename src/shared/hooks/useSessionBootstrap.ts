@@ -3,9 +3,11 @@ import { router, useRootNavigationState, useSegments } from 'expo-router';
 import { useContext, useEffect } from 'react';
 import {
   type AuthSession,
+  configureDefaultApiFetch,
   filmLinkApi,
   isSupportedMobileRole,
   purgePrivateQueryCache,
+  type SessionEndReason,
   sessionManager,
   type UserAccountResponse,
 } from '@/shared/api';
@@ -16,7 +18,8 @@ import {
   setAuthUser,
   type UserAccount,
 } from '@/shared/domain';
-import { useStore } from '@/shared/lib';
+import { purgeAccountLocalData, useStore } from '@/shared/lib';
+import { createTimeoutFetch } from './timeout';
 
 export function sessionToUserAccount(session: AuthSession): UserAccount {
   const emailName = session.email.split('@')[0]?.trim() || 'FilmLink Member';
@@ -63,6 +66,7 @@ async function hydrateStoredSession(
   }
   if (!isSupportedMobileRole(session.role)) {
     await sessionManager.endSession('unsupported-role');
+    await purgeAccountLocalData(session.accountId).catch(() => undefined);
     if (isActive()) {
       purgePrivateQueryCache(queryClient);
       setAuthUser(null);
@@ -80,15 +84,21 @@ async function hydrateStoredSession(
 
 function applySessionChange(
   session: AuthSession | null,
+  reason: SessionEndReason | undefined,
   queryClient: QueryClient | undefined,
 ): void {
+  const previousUserId = authStore.getState().user?.id ?? null;
   if (!session) {
     purgePrivateQueryCache(queryClient);
     setAuthUser(null);
+    if (reason === 'refresh-rejected' || reason === 'unsupported-role') {
+      void purgeAccountLocalData(previousUserId);
+    }
     return;
   }
   if (!isSupportedMobileRole(session.role)) {
     void sessionManager.endSession('unsupported-role');
+    void purgeAccountLocalData(session.accountId);
     purgePrivateQueryCache(queryClient);
     setAuthUser(null);
     return;
@@ -115,11 +125,12 @@ export function useSessionBootstrap(): SessionBootstrapState {
 
   useEffect(() => {
     let active = true;
-    const unsubscribe = sessionManager.subscribe((session) => {
+    configureDefaultApiFetch(createTimeoutFetch());
+    const unsubscribe = sessionManager.subscribe((session, reason) => {
       if (!active) {
         return;
       }
-      applySessionChange(session, queryClient);
+      applySessionChange(session, reason, queryClient);
     });
 
     void hydrateStoredSession(() => active, queryClient);
@@ -127,6 +138,7 @@ export function useSessionBootstrap(): SessionBootstrapState {
     return () => {
       active = false;
       unsubscribe();
+      configureDefaultApiFetch();
     };
   }, [queryClient]);
 

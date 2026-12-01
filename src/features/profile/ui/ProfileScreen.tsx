@@ -19,7 +19,7 @@ import {
   validateProfileFullName,
 } from '@/shared/domain';
 import { raceTimeout } from '@/shared/hooks';
-import { useStore } from '@/shared/lib';
+import { purgeAccountLocalData, useStore } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
 import {
   Alert,
@@ -261,12 +261,14 @@ export function ProfileScreen() {
     setLoggingOut(true);
     try {
       const session = sessionManager.getSession();
+      const accountId = user?.id ?? session?.accountId ?? null;
       if (session?.refreshToken) {
         await raceTimeout(filmLinkApi.logout({ refreshToken: session.refreshToken }), 3_000).catch(
           () => undefined,
         );
       }
       await sessionManager.endSession('signed-out');
+      await purgeAccountLocalData(accountId);
       draftStore.reset();
       setAuthUser(null);
       router.replace('/(auth)/login');

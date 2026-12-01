@@ -23,6 +23,8 @@ export const GUEST_ACCOUNT_KEY = 'guest';
 
 const DRAFT_FILE_PATTERN = /^[a-z0-9-]+__[a-z_]+\.json$/;
 const SIGNED_URL_PATTERN = /\/files\?[^"\s]*signature=/i;
+const SENSITIVE_TOKEN_PATTERN =
+  /"(?:accessToken|refreshToken)"\s*:\s*"[^"]+"|\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/;
 
 export type DraftEnvelope<T> = {
   readonly schemaVersion: typeof DRAFT_SCHEMA_VERSION;
@@ -67,6 +69,7 @@ export type DraftStorage = {
   ) => Promise<DraftEnvelope<T> | null>;
   readonly save: <T>(input: DraftSaveInput<T>) => Promise<DraftEnvelope<T>>;
   readonly remove: (accountKey: string, flowKey: DraftFlowKey) => Promise<void>;
+  readonly purgeAccount: (accountKey: string) => Promise<number>;
   readonly purgeExpired: () => Promise<number>;
 };
 
@@ -99,6 +102,10 @@ export function isDraftFileName(fileName: string): boolean {
 
 export function containsSignedUrl(content: string): boolean {
   return SIGNED_URL_PATTERN.test(content);
+}
+
+export function containsSensitiveDraftData(content: string): boolean {
+  return containsSignedUrl(content) || SENSITIVE_TOKEN_PATTERN.test(content);
 }
 
 function randomBytes(length: number): Uint8Array {
@@ -181,13 +188,27 @@ export function createDraftStorage(
         updatedAt: new Date(now()).toISOString(),
       } satisfies DraftEnvelope<unknown>;
       const content = JSON.stringify(envelope);
-      if (containsSignedUrl(content)) {
-        throw new DraftSecretError('Signed file URLs must never be persisted inside drafts.');
+      if (containsSensitiveDraftData(content)) {
+        throw new DraftSecretError(
+          'Sensitive tokens or signed URLs must never be persisted inside drafts.',
+        );
       }
       await adapter.writeAtomic(draftFileName(input.accountKey, input.flowKey), content);
       return envelope;
     },
     remove: (accountKey, flowKey) => discard(draftFileName(accountKey, flowKey)),
+    purgeAccount: async (accountKey) => {
+      const prefix = `${toDraftAccountKey(accountKey)}__`;
+      const fileNames = (await adapter.list().catch(() => [])).filter(
+        (fileName) => isDraftFileName(fileName) && fileName.startsWith(prefix),
+      );
+      let removed = 0;
+      for (const fileName of fileNames) {
+        await discard(fileName);
+        removed += 1;
+      }
+      return removed;
+    },
     purgeExpired: async () => {
       const fileNames = (await adapter.list().catch(() => [])).filter(isDraftFileName);
       let removed = 0;
