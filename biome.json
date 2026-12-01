@@ -61,6 +61,13 @@
           }
         }
       },
+      "security": {
+        "noBlankTarget": "error",
+        "noDangerouslySetInnerHtml": "error",
+        "noDangerouslySetInnerHtmlWithChildren": "error",
+        "noGlobalEval": "error",
+        "noScriptUrl": "error"
+      },
       "nursery": {
         "noFloatingPromises": "error"
       }
@@ -87,10 +94,16 @@
                       "TouchableOpacity",
                       "Button",
                       "TextInput",
-                      "StyleSheet"
+                      "StyleSheet",
+                      "Image",
+                      "Linking"
                     ],
-                    "message": "Raw React Native UI primitives and StyleSheet are banned in features and routes. Import UI primitives from @/shared/ui and style with semantic NativeWind tokens."
-                  }
+                    "message": "Raw React Native UI primitives, Image, Linking, and StyleSheet are banned in features and routes. Compose UI from @/shared/ui (use MediaImage) and open external links via openSafeExternalUrl from @/shared/lib."
+                  },
+                  "expo-linking": "Direct expo-linking imports are banned in features and routes. Use openSafeExternalUrl or isSafeExternalUrl from @/shared/lib.",
+                  "react-native-webview": "Direct WebView imports are banned in features and routes. Encapsulate hardened WebViews inside @/shared/ui.",
+                  "expo-secure-store": "Direct expo-secure-store imports are banned in features and routes. Route sensitive persistence through @/shared/lib (secure-kv-storage) and purgeAccountLocalData.",
+                  "@react-native-async-storage/async-storage": "Unencrypted AsyncStorage is banned in features and routes. Use secure-kv-storage or draft-storage in @/shared/lib."
                 }
               }
             }

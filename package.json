@@ -20,6 +20,7 @@
     "test:scripts": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"scripts/**/*.test.ts\"",
     "check:arch": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify/architecture.ts",
     "check:features": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify/feature-map.ts",
+    "check:security": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify/security.ts",
     "check:deps": "expo install --check",
     "doctor": "pnpm dlx expo-doctor@latest",
     "export:web": "expo export --platform web --output-dir dist",
