@@ -131,8 +131,8 @@ export type NegativePreviewScreenProps = {
 
 function NegativePreviewHeader({ mode }: { readonly mode: NegativePreviewMode }) {
   return (
-    <HStack justify="between" align="center" className="pt-2">
-      <VStack gap="none" className="flex-1">
+    <HStack justify="between" align="center" gap="xs" className="pt-2">
+      <VStack gap="none" className="flex-1 min-w-0">
         <Text variant="title">Xem thử Dương bản AI</Text>
         <Text variant="caption" tone="muted">
           Chuyển âm bản theo mô tả tự nhiên & đặt in Lab

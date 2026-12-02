@@ -48,7 +48,7 @@ function ThemeOptionCard({
       onPress={onSelect}
       accessibilityLabel={`Chế độ giao diện ${label}`}
       accessibilityState={{ selected: active }}
-      className="flex-1 p-2.5"
+      className="flex-1 min-w-0 p-2.5"
     >
       <VStack gap="xs">
         <View
@@ -65,7 +65,12 @@ function ThemeOptionCard({
           </View>
         </View>
         <HStack justify="between" align="center" gap="xs">
-          <Text variant="caption" tone={active ? 'brand' : 'default'} numberOfLines={1}>
+          <Text
+            variant="caption"
+            tone={active ? 'brand' : 'default'}
+            numberOfLines={1}
+            className="min-w-0 shrink"
+          >
             {label}
           </Text>
           {active ? <Icon name="checkmark-circle" size="xs" tone="brand" /> : null}
@@ -83,8 +88,10 @@ export function ProfileThemeSelector({
   return (
     <Card tone="elevated">
       <VStack gap="sm">
-        <HStack justify="between" align="center" gap="xs">
-          <Text variant="heading">Giao diện hiển thị</Text>
+        <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+          <Text variant="heading" className="min-w-0 shrink">
+            Giao diện hiển thị
+          </Text>
           <Badge
             label={`Đang dùng: ${resolvedTheme === 'dark' ? 'Tối' : 'Sáng'}`}
             tone={resolvedTheme === 'dark' ? 'neutral' : 'brand'}

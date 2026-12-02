@@ -247,7 +247,6 @@
         "expert.upgrade.experience",
         "expert.upgrade.portfolio",
         "expert.upgrade.submit",
-        "expert.upgrade.quick-demo",
         "expert.upgrade.back"
       ],
       "invariants": [

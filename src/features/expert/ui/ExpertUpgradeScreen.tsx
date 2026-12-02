@@ -1,7 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import {
-  approveExpertApplicationDemo,
   authStore,
   EXPERT_SPECIALIZATIONS,
   type ExpertUpgradeDraft,
@@ -10,7 +9,7 @@ import {
   validateExpertApplicationExperience,
 } from '@/shared/domain';
 import { useDraftPersistence } from '@/shared/hooks';
-import { isRuntimeDev, useStore } from '@/shared/lib';
+import { useStore } from '@/shared/lib';
 import {
   Badge,
   Button,
@@ -78,20 +77,11 @@ export function ExpertUpgradeScreen() {
     void clearDraft();
   };
 
-  const handleQuickActivate = () => {
-    if (!isRuntimeDev()) {
-      return;
-    }
-    approveExpertApplicationDemo();
-    router.back();
-    router.push('/(tabs)/expert');
-  };
-
   return (
     <Screen testID="expert.upgrade.screen" scroll edges="top">
       <VStack gap="md">
-        <HStack justify="between" align="center" className="pt-2">
-          <VStack gap="none" className="flex-1">
+        <HStack justify="between" align="center" gap="xs" className="pt-2">
+          <VStack gap="none" className="flex-1 min-w-0">
             <Text variant="title">Nâng cấp Chuyên gia</Text>
             <Text variant="caption" tone="muted">
               Thẩm định hồ sơ Chuyên gia Nhiếp ảnh
@@ -186,14 +176,6 @@ export function ExpertUpgradeScreen() {
               variant="primary"
               onPress={handleSubmit}
             />
-            {isRuntimeDev() ? (
-              <Button
-                testID="expert.upgrade.quick-demo"
-                label="Kích hoạt Expert Demo ngay"
-                variant="secondary"
-                onPress={handleQuickActivate}
-              />
-            ) : null}
           </VStack>
         </Card>
       </VStack>

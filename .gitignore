@@ -40,10 +40,15 @@ yarn-error.*
 /ios
 /android
 
-# verification & test outputs
+# verification, playwright & test outputs
 coverage/
 reports/
 graphify-out/
+.playwright-cli/
+playwright-report/
+test-results/
+e2e/.auth/
+*.auth-state.json
 
 .agents/
 scripts/
@@ -56,7 +61,6 @@ LICENSE
 .env
 .github/
 skills-lock.json
-graphify-out/
 api-list/
 
 docker/

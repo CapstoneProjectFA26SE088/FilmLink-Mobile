@@ -73,7 +73,7 @@ export function Badge({
 
   const visual = toneMap[tone];
   const containerClass = cn(
-    'self-start flex-row items-center gap-1.5 rounded-full border px-2.5 py-0.5',
+    'self-start max-w-full flex-row items-center gap-1.5 rounded-full border px-2.5 py-0.5',
     onPress && 'active:opacity-80',
     className,
   );
@@ -83,7 +83,10 @@ export function Badge({
         <View className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: palette.brand }} />
       ) : null}
       {icon}
-      <NativeText className="text-xs font-semibold tracking-wide" style={{ color: visual.text }}>
+      <NativeText
+        className="shrink text-xs font-semibold"
+        style={{ color: visual.text, includeFontPadding: false }}
+      >
         {label}
       </NativeText>
       {trailingIcon}

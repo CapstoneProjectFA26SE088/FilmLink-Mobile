@@ -71,8 +71,10 @@ function DownloadActionPanel({
   return (
     <Card tone={unlocked ? 'success' : 'default'}>
       <VStack gap="sm">
-        <HStack justify="between" align="center">
-          <Text variant="heading">Tải ảnh dương bản độ phân giải cao</Text>
+        <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+          <Text variant="heading" className="min-w-0 shrink">
+            Tải ảnh dương bản độ phân giải cao
+          </Text>
           <Badge
             label={unlocked ? 'Đã mở khóa' : 'Có watermark'}
             tone={unlocked ? 'success' : 'warning'}
@@ -150,7 +152,7 @@ export function PreviewResultStep({
     <VStack gap="md">
       <Card tone="elevated">
         <VStack gap="sm">
-          <HStack justify="between" align="center">
+          <HStack justify="between" align="center" gap="xs" className="flex-wrap">
             <Badge
               label={DOWNLOAD_UNLOCK_LABELS[session.downloadUnlockType]}
               tone={unlocked ? 'success' : 'brand'}
@@ -222,8 +224,10 @@ export function PreviewResultStep({
 
       <Card>
         <VStack gap="sm">
-          <HStack justify="between" align="center">
-            <Text variant="heading">Tinh chỉnh bằng mô tả</Text>
+          <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+            <Text variant="heading" className="min-w-0 shrink">
+              Tinh chỉnh bằng mô tả
+            </Text>
             <Text variant="caption" tone="muted">
               Còn {turnsLeft} lượt
             </Text>

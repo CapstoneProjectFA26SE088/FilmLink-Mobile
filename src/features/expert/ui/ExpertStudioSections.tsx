@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
   ARTICLE_CATEGORIES,
-  authStore,
   createExpertArticle,
   createWorkshopEvent,
   draftStore,
@@ -109,7 +108,7 @@ export function ExpertArticlesSection({ expertName }: { readonly expertName: str
         return (
           <Card key={article.id}>
             <VStack gap="xs">
-              <HStack justify="between" align="center">
+              <HStack justify="between" align="center" gap="xs" className="flex-wrap">
                 <Badge label={meta.label} tone={meta.tone} />
                 <Text variant="caption" tone="muted">
                   {article.viewsCount} lượt đọc
@@ -175,7 +174,6 @@ export function ExpertMentorshipSection({ expertName }: { readonly expertName: s
 
 export function ExpertWorkshopsSection({ expertName }: { readonly expertName: string }) {
   const workshops = useStore(filmLinkStore, (state) => state.workshops);
-  const userName = useStore(authStore, (state) => state.user?.fullName ?? expertName);
   const [showCreator, setShowCreator] = useState(false);
   const [title, setTitle] = useState('Photowalk Phố Cổ & Đo sáng C-41 nâng cao');
   const [date, setDate] = useState('2026-11-28');
@@ -189,7 +187,7 @@ export function ExpertWorkshopsSection({ expertName }: { readonly expertName: st
     }
     createWorkshopEvent({
       title: title.trim(),
-      hostExpertName: userName,
+      hostExpertName: expertName,
       date: date.trim() || '2026-11-28',
       timeRange: '08:30 – 11:30',
       location: location.trim() || 'Mộc Film Lab Studio',
@@ -258,7 +256,7 @@ export function ExpertWorkshopsSection({ expertName }: { readonly expertName: st
       {workshops.map((ws) => (
         <Card key={ws.id}>
           <VStack gap="sm">
-            <HStack justify="between" align="center">
+            <HStack justify="between" align="center" gap="xs" className="flex-wrap">
               <Badge label={`${ws.date} · ${ws.timeRange}`} tone="brand" />
               <Badge
                 label={`${countCheckedInAttendees(ws.attendees)}/${ws.attendees.length} check-in`}
@@ -270,8 +268,10 @@ export function ExpertWorkshopsSection({ expertName }: { readonly expertName: st
               {ws.location} · Phí {formatVnd(ws.feeVnd)}
             </Text>
             {ws.attendees.map((att) => (
-              <HStack key={att.id} justify="between" align="center">
-                <Text variant="caption">{att.fullName}</Text>
+              <HStack key={att.id} justify="between" align="center" gap="xs" className="flex-wrap">
+                <Text variant="caption" className="min-w-0 shrink">
+                  {att.fullName}
+                </Text>
                 <Button
                   testID={`expert.checkin.${ws.id}.${att.id}`}
                   label={att.checkedIn ? 'Đã Check-in' : 'Check-in'}

@@ -65,7 +65,7 @@ function SelectedSourceCard({
   return (
     <Card tone="elevated">
       <VStack gap="sm">
-        <HStack justify="between" align="center">
+        <HStack justify="between" align="center" gap="xs" className="flex-wrap">
           <Badge
             label={hasArchiveFile ? `Lưu trữ số · Khung #${activeScanFileId}` : 'Âm bản vừa chọn'}
             tone="brand"
@@ -171,8 +171,8 @@ function ArchivePickerCard({
             onPress={() => onSelectArchiveRoll(roll.archiveRollId)}
           >
             <VStack gap="xs">
-              <HStack justify="between" align="center">
-                <Text variant="secondary">
+              <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+                <Text variant="secondary" className="min-w-0 shrink">
                   {roll.orderCode} · Cuộn #{roll.rollSequence}
                 </Text>
                 <Badge label={`${roll.previewCount} khung`} tone="neutral" />
@@ -198,7 +198,7 @@ function ArchivePickerCard({
             {frames.map((frame) => (
               <Card key={frame.id} tone="default">
                 <VStack gap="xs">
-                  <HStack justify="between" align="center">
+                  <HStack justify="between" align="center" gap="xs" className="flex-wrap">
                     <Badge label={`Khung #${frame.frameNumber}`} tone="neutral" />
                     <Text variant="caption" tone="muted">
                       {frame.widthPx} × {frame.heightPx} px
@@ -265,8 +265,10 @@ function SessionHistoryCard({
             onPress={() => onSelectHistorySession(item.id)}
           >
             <VStack gap="xs">
-              <HStack justify="between" align="center">
-                <Text variant="secondary">{item.sessionCode}</Text>
+              <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+                <Text variant="secondary" className="min-w-0 shrink">
+                  {item.sessionCode}
+                </Text>
                 <Badge
                   label={PREVIEW_STATUS_LABELS[item.status]}
                   tone={item.status === 'READY' ? 'success' : 'neutral'}

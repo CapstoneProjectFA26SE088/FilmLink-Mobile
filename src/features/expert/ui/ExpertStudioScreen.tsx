@@ -14,7 +14,7 @@ export function ExpertStudioScreen() {
   const user = useStore(authStore, (state) => state.user);
   const role = user?.role ?? Role.PHOTOGRAPHER;
   const hasAccess = canAccessExpertStudio(role);
-  const expertName = user?.fullName ?? 'Đặng Quốc Bảo (Expert)';
+  const expertName = user?.fullName.trim() || 'Chuyên gia FilmLink';
   const [studioTab, setStudioTab] = useState<StudioTab>('articles');
 
   return (

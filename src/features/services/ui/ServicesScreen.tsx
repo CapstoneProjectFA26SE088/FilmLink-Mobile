@@ -135,7 +135,7 @@ function LabPackageRow({
   return (
     <Card tone={isSelected ? 'brand' : 'muted'} className="p-3">
       <HStack justify="between" align="center" gap="sm">
-        <VStack gap="none" className="flex-1">
+        <VStack gap="none" className="flex-1 min-w-0">
           <Text variant="secondary">{pkg.packageName}</Text>
           <Text variant="caption" tone="muted">
             {pkg.filmProcess.displayName} · {pkg.filmFormat.displayName} · {pkg.turnaroundDays} ngày
@@ -221,10 +221,12 @@ function LabSummaryCard({
   return (
     <Card>
       <VStack gap="sm">
-        <HStack justify="between" align="start">
-          <VStack gap="none" className="flex-1 pr-2">
-            <HStack gap="xs" align="center">
-              <Text variant="heading">{lab.labName}</Text>
+        <HStack justify="between" align="start" gap="xs">
+          <VStack gap="none" className="flex-1 min-w-0 pr-2">
+            <HStack gap="xs" align="center" className="min-w-0">
+              <Text variant="heading" className="min-w-0 shrink">
+                {lab.labName}
+              </Text>
               <Icon name="checkmark-circle" size="xs" tone="brand" />
             </HStack>
             <Text variant="caption" tone="muted">

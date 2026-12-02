@@ -31,7 +31,7 @@ export function IntentPromptStep({
     <VStack gap="md">
       <Card tone="brand">
         <VStack gap="sm">
-          <HStack justify="between" align="center">
+          <HStack justify="between" align="center" gap="xs" className="flex-wrap">
             <Badge label="Bước 2 · Mô tả phong cách" tone="brand" />
             <Badge label={DETECTED_BASE_TYPE_LABELS[session.detectedBaseType]} tone="neutral" />
           </HStack>

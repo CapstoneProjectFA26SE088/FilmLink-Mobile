@@ -1,6 +1,7 @@
 module.exports = {
   preset: 'jest-expo',
   roots: ['<rootDir>/test'],
+  testPathIgnorePatterns: ['/node_modules/', '<rootDir>/e2e/'],
   setupFiles: ['<rootDir>/test/setup.ts'],
   testTimeout: 15000,
   maxWorkers: '50%',

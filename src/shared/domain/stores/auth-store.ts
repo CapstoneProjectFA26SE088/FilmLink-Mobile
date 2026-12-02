@@ -1,5 +1,5 @@
-import { createStore, isRuntimeDev } from '@/shared/lib';
-import { ExpertApplicationStatus, Role } from '../enums';
+import { createStore } from '@/shared/lib';
+import { ExpertApplicationStatus } from '../enums';
 import type { ExpertUpgradeApplication, UserAccount } from '../types';
 
 export type AuthStoreState = {
@@ -48,16 +48,6 @@ export function updateProfile(updates: Partial<UserAccount>): void {
   }));
 }
 
-export function switchUserRole(role: Role): void {
-  if (!isRuntimeDev()) {
-    return;
-  }
-  authStore.setState((prev) => ({
-    ...prev,
-    user: prev.user ? { ...prev.user, role } : null,
-  }));
-}
-
 export function submitExpertApplication(payload: {
   readonly userId: string;
   readonly fullName: string;
@@ -75,30 +65,4 @@ export function submitExpertApplication(payload: {
       submittedAt: new Date().toISOString(),
     },
   }));
-}
-
-export function approveExpertApplicationDemo(): void {
-  if (!isRuntimeDev()) {
-    return;
-  }
-  authStore.setState((prev) => {
-    const existing = prev.expertApplication;
-    const approvedApp: ExpertUpgradeApplication = existing
-      ? { ...existing, status: ExpertApplicationStatus.APPROVED }
-      : {
-          id: 'EXP-8899',
-          userId: prev.user?.id ?? 'USR-1024',
-          fullName: prev.user?.fullName ?? 'Minh Khôi Analog',
-          email: prev.user?.email ?? 'photographer@filmlink.vn',
-          experience: '8 năm chụp và tự tráng phim Đen Trắng, C-41 tại buồng tối cá nhân.',
-          specialization: 'Buồng tối B&W & Máy ảnh cơ học',
-          status: ExpertApplicationStatus.APPROVED,
-          submittedAt: new Date().toISOString(),
-        };
-    return {
-      ...prev,
-      expertApplication: approvedApp,
-      user: prev.user ? { ...prev.user, role: Role.PHOTOGRAPHY_EXPERT } : null,
-    };
-  });
 }

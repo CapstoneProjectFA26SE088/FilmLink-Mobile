@@ -55,22 +55,64 @@ function buildContainerStyle(
   };
 }
 
+const INLINE_HELPER_MAX_LENGTH = 28;
+
+function resolveInputHelpers(helperText?: string): {
+  readonly inline?: string;
+  readonly stacked?: string;
+} {
+  if (!helperText) {
+    return {};
+  }
+  if (helperText.length <= INLINE_HELPER_MAX_LENGTH) {
+    return { inline: helperText };
+  }
+  return { stacked: helperText };
+}
+
+function InputStackedHelper({
+  helperText,
+  testID,
+}: {
+  readonly helperText?: string;
+  readonly testID: string;
+}) {
+  if (!helperText) {
+    return null;
+  }
+  return (
+    <Text
+      testID={`${testID}.helper`}
+      variant="caption"
+      tone="secondary"
+      className="font-normal tracking-normal"
+    >
+      {helperText}
+    </Text>
+  );
+}
+
 function InputLabelRow({
   label,
   required,
   helperText,
+  testID,
 }: {
   readonly label?: string;
   readonly required?: boolean;
   readonly helperText?: string;
+  readonly testID: string;
 }) {
   if (!label && !helperText) {
     return null;
   }
   return (
-    <View className="flex-row items-baseline justify-between gap-2">
+    <View
+      testID={`${testID}.label-row`}
+      className="flex-row flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5"
+    >
       {label ? (
-        <Text variant="caption" tone="default">
+        <Text variant="caption" tone="default" className="min-w-0 shrink">
           {label}
           {required ? (
             <Text variant="caption" tone="brand">
@@ -82,7 +124,12 @@ function InputLabelRow({
         <View />
       )}
       {helperText ? (
-        <Text variant="caption" tone="secondary" className="font-normal">
+        <Text
+          testID={`${testID}.inline-helper`}
+          variant="caption"
+          tone="secondary"
+          className="min-w-0 shrink font-normal tracking-normal"
+        >
           {helperText}
         </Text>
       ) : null}
@@ -136,11 +183,17 @@ export function Input({
   const isPassword = secureTextEntry;
   const isHidden = isPassword && !showPassword;
 
+  const { inline: inlineHelperText, stacked: stackedHelperText } = resolveInputHelpers(helperText);
   const borderColor = error ? palette.status.errorText : isFocused ? palette.brand : palette.border;
 
   return (
     <View className={cn('gap-2', className)}>
-      <InputLabelRow label={label} required={required} helperText={helperText} />
+      <InputLabelRow
+        label={label}
+        required={required}
+        helperText={inlineHelperText}
+        testID={testID}
+      />
       <View
         className={cn(
           'flex-row rounded border px-3',
@@ -178,6 +231,7 @@ export function Input({
           </Pressable>
         ) : null}
       </View>
+      <InputStackedHelper helperText={stackedHelperText} testID={testID} />
       {error ? (
         <Text variant="caption" tone="danger">
           {error}

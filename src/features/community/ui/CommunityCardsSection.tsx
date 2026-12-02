@@ -18,8 +18,8 @@ export function PhotoPostCardSection({ post }: { readonly post: PhotoFeedPost })
   return (
     <Card>
       <VStack gap="sm">
-        <HStack justify="between" align="center">
-          <VStack gap="none">
+        <HStack justify="between" align="center" gap="xs">
+          <VStack gap="none" className="flex-1 min-w-0">
             <Text variant="heading">{post.authorName}</Text>
             <Text variant="caption" tone="muted">
               {formatDateVn(post.createdAt)}
@@ -38,7 +38,7 @@ export function PhotoPostCardSection({ post }: { readonly post: PhotoFeedPost })
         </Text>
         <Text variant="body">{post.caption}</Text>
 
-        <HStack justify="between" align="center">
+        <HStack justify="between" align="center" gap="xs" className="flex-wrap">
           <Button
             testID={`community.like.${post.id}`}
             label={`${post.isLiked ? '♥' : '♡'} ${post.likesCount}`}
@@ -86,7 +86,7 @@ export function ForumThreadCardSection({
   return (
     <Card>
       <VStack gap="sm">
-        <HStack justify="between" align="center">
+        <HStack justify="between" align="center" gap="xs" className="flex-wrap">
           <Badge label={thread.tag} tone="info" />
           <Text variant="caption" tone="muted">
             {thread.viewsCount} lượt xem
@@ -100,8 +100,10 @@ export function ForumThreadCardSection({
         {thread.answers.map((ans) => (
           <Card key={ans.id} tone={ans.isEndorsedByExpert ? 'brand' : 'muted'}>
             <VStack gap="xs">
-              <HStack justify="between" align="center">
-                <Text variant="secondary">{ans.authorName}</Text>
+              <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+                <Text variant="secondary" className="min-w-0 shrink">
+                  {ans.authorName}
+                </Text>
                 {ans.isEndorsedByExpert ? <Badge label="Expert Endorsed" tone="success" /> : null}
               </HStack>
               <Text variant="caption">{ans.content}</Text>
@@ -133,7 +135,7 @@ export function ExpertArticleCardSection({ article }: { readonly article: Expert
   return (
     <Card>
       <VStack gap="xs">
-        <HStack justify="between" align="center">
+        <HStack justify="between" align="center" gap="xs" className="flex-wrap">
           <Badge label={meta.label} tone={meta.tone} />
           <Text variant="caption" tone="muted">
             {article.readTimeMinutes} phút đọc

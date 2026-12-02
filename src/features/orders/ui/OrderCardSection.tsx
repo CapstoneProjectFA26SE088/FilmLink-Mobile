@@ -93,9 +93,9 @@ function OrderTimelineSection({
         const tone = step.isCurrent ? 'brand' : step.isDone ? 'success' : 'muted';
         return (
           <HStack key={step.stage} justify="between" align="center" gap="sm">
-            <HStack gap="xs" align="center" className="flex-1">
+            <HStack gap="xs" align="center" className="flex-1 min-w-0">
               <Icon name={iconName} size="xs" tone={tone} />
-              <VStack gap="none" className="flex-1">
+              <VStack gap="none" className="flex-1 min-w-0">
                 <Text variant="caption" tone={tone}>
                   {step.label}
                 </Text>
@@ -134,7 +134,7 @@ function OrderRollsSection({ rolls }: { readonly rolls: readonly FilmRollRespons
           return (
             <VStack key={roll.id} gap="xs">
               <HStack justify="between" align="center" gap="sm">
-                <VStack gap="none" className="flex-1">
+                <VStack gap="none" className="flex-1 min-w-0">
                   <Text variant="caption">
                     Cuộn #{roll.rollSequence} · {stockLabel}
                   </Text>
@@ -182,7 +182,7 @@ function OrderPrintLinesSection({
         {printLines.map((line) => (
           <VStack key={line.id} gap="none">
             <HStack justify="between" align="center" gap="sm">
-              <VStack gap="none" className="flex-1">
+              <VStack gap="none" className="flex-1 min-w-0">
                 <Text variant="caption">
                   Khổ {line.printSizeCode} · {line.printSizeName}
                 </Text>
@@ -221,8 +221,10 @@ function OrderHandoversSection({
   return (
     <Card tone="muted">
       <VStack gap="sm">
-        <HStack justify="between" align="center">
-          <Text variant="secondary">Biên bản & Ảnh bàn giao ({handovers.length})</Text>
+        <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+          <Text variant="secondary" className="min-w-0 shrink">
+            Biên bản & Ảnh bàn giao ({handovers.length})
+          </Text>
           {hasPhotos ? (
             <Button
               testID={`orders.refresh-photos.${orderId}`}
@@ -277,8 +279,10 @@ function OrderDetailContent({
 
   return (
     <VStack gap="sm">
-      <HStack justify="between" align="center">
-        <Text variant="secondary">Tiến độ xử lý</Text>
+      <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+        <Text variant="secondary" className="min-w-0 shrink">
+          Tiến độ xử lý
+        </Text>
         <Badge label={`${progressPct}%`} tone={progressPct === 100 ? 'success' : 'info'} />
       </HStack>
       {detail.keepNegativesAtLab ? (
@@ -642,7 +646,7 @@ export function OrderCardSection({
     <Card>
       <VStack gap="sm">
         <HStack justify="between" align="center" gap="sm">
-          <VStack gap="none" className="flex-1">
+          <VStack gap="none" className="flex-1 min-w-0">
             <Text variant="heading">{order.orderCode}</Text>
             <Text variant="caption" tone="muted">
               {order.labName ?? 'Phòng Lab đối tác'} · {formatOrderItemsSummary(order)}
@@ -654,8 +658,8 @@ export function OrderCardSection({
           />
         </HStack>
 
-        <HStack justify="between" align="center">
-          <Text variant="caption" tone="secondary">
+        <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+          <Text variant="caption" tone="secondary" className="min-w-0 shrink">
             {returnAt ? `Hẹn trả ${formatDateVn(returnAt)}` : 'Chờ lịch hẹn trả'}
           </Text>
           <Text variant="secondary" tone="brand">

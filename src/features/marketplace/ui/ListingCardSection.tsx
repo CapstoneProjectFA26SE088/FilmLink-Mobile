@@ -39,7 +39,7 @@ export function ListingCardSection({ item }: { readonly item: ConsignmentListing
       <VStack gap="sm">
         <MediaImage uri={item.imageUrl} accessibilityLabel={item.title} />
 
-        <HStack justify="between" align="center" gap="sm">
+        <HStack justify="between" align="center" gap="sm" className="flex-wrap">
           <Badge label={item.conditionReport.overallGrade} tone="success" />
           <Badge label={`Ký gửi: ${item.holdingLabName}`} tone="info" />
         </HStack>
@@ -92,8 +92,14 @@ export function ListingCardSection({ item }: { readonly item: ConsignmentListing
             <VStack gap="sm">
               <Text variant="secondary">Thương lượng giá · Còn {roundsRemaining} vòng</Text>
               {item.offers.map((off) => (
-                <HStack key={off.id} justify="between">
-                  <Text variant="caption">
+                <HStack
+                  key={off.id}
+                  justify="between"
+                  align="center"
+                  gap="xs"
+                  className="flex-wrap"
+                >
+                  <Text variant="caption" className="min-w-0 shrink">
                     Vòng {off.round}: {formatVnd(off.offeredPriceVnd)}
                   </Text>
                   <Badge label={off.status} tone="info" />

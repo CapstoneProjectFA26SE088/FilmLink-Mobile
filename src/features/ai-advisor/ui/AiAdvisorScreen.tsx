@@ -60,7 +60,7 @@ function MessageBubbleCard({ message }: { readonly message: ChatbotDisplayMessag
   return (
     <Card tone={isAssistant ? 'brand' : 'default'}>
       <VStack gap="xs">
-        <HStack justify="between" align="center">
+        <HStack justify="between" align="center" gap="xs" className="flex-wrap">
           <Badge
             label={isAssistant ? 'FilmLink AI' : 'Bạn'}
             tone={isAssistant ? 'brand' : 'neutral'}
@@ -108,7 +108,7 @@ function AiAdvisorHeader({
 }) {
   return (
     <HStack justify="between" align="center" gap="xs">
-      <VStack gap="none" className="flex-1">
+      <VStack gap="none" className="flex-1 min-w-0">
         <Text variant="title">Trợ lý AI FilmLink</Text>
         <Text variant="caption" tone="muted">
           Hỏi đáp Cẩm nang Chuyên gia theo phiên
@@ -186,12 +186,12 @@ function ChatHistoryPanel({
                     onPress={() => onSelectSession(item.sessionId)}
                   >
                     <HStack justify="between" align="center" gap="xs">
-                      <VStack gap="none" className="flex-1">
+                      <VStack gap="none" className="flex-1 min-w-0">
                         <HStack gap="xs" align="center">
                           <Text
                             testID={`ai.chat.session.${item.sessionId}`}
                             variant="secondary"
-                            className="flex-1"
+                            className="flex-1 min-w-0"
                           >
                             {item.title}
                           </Text>

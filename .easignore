@@ -30,6 +30,11 @@ yarn-error.*
 coverage/
 reports/
 graphify-out/
+.playwright-cli/
+playwright-report/
+test-results/
+e2e/
+*.auth-state.json
 
 .agents/
 scripts/

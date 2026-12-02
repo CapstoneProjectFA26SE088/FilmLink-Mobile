@@ -27,8 +27,8 @@ function HomeHeader({
   readonly isExpert: boolean;
 }) {
   return (
-    <HStack justify="between" align="center" className="pt-2">
-      <VStack gap="none">
+    <HStack justify="between" align="center" gap="xs" className="flex-wrap pt-2">
+      <VStack gap="none" className="min-w-0 shrink">
         <Text variant="title">Chào {firstName}</Text>
         <Text variant="caption" tone="muted">
           Không gian nhiếp ảnh phim FilmLink
@@ -94,10 +94,10 @@ function HomeOrderMetricsRow({
 }) {
   return (
     <HStack gap="sm">
-      <Card className="flex-1">
+      <Card className="flex-1 min-w-0">
         <VStack gap="xs">
-          <HStack justify="between" align="center">
-            <Text variant="caption" tone="muted">
+          <HStack justify="between" align="center" gap="xs">
+            <Text variant="caption" tone="muted" className="min-w-0 shrink">
               Đơn đang xử lý
             </Text>
             <Icon name="time-outline" size="xs" tone="brand" />
@@ -107,10 +107,10 @@ function HomeOrderMetricsRow({
           </Text>
         </VStack>
       </Card>
-      <Card className="flex-1">
+      <Card className="flex-1 min-w-0">
         <VStack gap="xs">
-          <HStack justify="between" align="center">
-            <Text variant="caption" tone="muted">
+          <HStack justify="between" align="center" gap="xs">
+            <Text variant="caption" tone="muted" className="min-w-0 shrink">
               Lưu trữ số trọn đời
             </Text>
             <Icon name="cloud-done-outline" size="xs" tone="success" />
@@ -139,18 +139,18 @@ function HomeActiveOrderCard({ order }: { readonly order: ServiceOrderSummaryRes
   return (
     <Card tone="elevated">
       <VStack gap="sm">
-        <HStack justify="between" align="center">
-          <HStack gap="xs" align="center">
+        <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+          <HStack gap="xs" align="center" className="min-w-0 shrink">
             <Icon name="sync-outline" size="sm" tone="brand" />
-            <Text variant="secondary" tone="brand">
+            <Text variant="secondary" tone="brand" className="min-w-0 shrink">
               Đơn đang xử lý: {order.orderCode}
             </Text>
           </HStack>
           <Badge label={SERVICE_ORDER_STATUS_LABELS[order.status]} tone="info" />
         </HStack>
         <Text variant="heading">{order.labName ?? 'Phòng Lab đối tác'}</Text>
-        <HStack justify="between" align="center">
-          <Text variant="caption" tone="secondary">
+        <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+          <Text variant="caption" tone="secondary" className="min-w-0 shrink">
             {formatActiveOrderSummary(order)}
           </Text>
           <Text variant="secondary" tone="brand">
@@ -179,9 +179,11 @@ function HomeFeaturedLabCard({
   return (
     <Card>
       <VStack gap="xs">
-        <HStack justify="between" align="center">
-          <HStack gap="xs" align="center" className="flex-1 pr-2">
-            <Text variant="heading">{lab.labName}</Text>
+        <HStack justify="between" align="center" gap="xs">
+          <HStack gap="xs" align="center" className="flex-1 min-w-0 pr-2">
+            <Text variant="heading" className="min-w-0 shrink">
+              {lab.labName}
+            </Text>
             <Icon name="checkmark-circle" size="xs" tone="brand" />
           </HStack>
           {lab.distanceKm != null ? (
@@ -191,8 +193,8 @@ function HomeFeaturedLabCard({
         <Text variant="caption" tone="secondary">
           {lab.district}, {lab.province}
         </Text>
-        <HStack justify="between" align="center" className="pt-2">
-          <Text variant="secondary" tone="brand">
+        <HStack justify="between" align="center" gap="xs" className="flex-wrap pt-2">
+          <Text variant="secondary" tone="brand" className="min-w-0 shrink">
             Từ {formatVnd(lab.minPriceVnd)}
           </Text>
           <Button
@@ -268,15 +270,17 @@ export function HomeScreen() {
             icon={<Icon name="sparkles" size="xs" tone="brand" />}
             onPress={() => router.push('/(tabs)/ai')}
           />
-          <Button
-            testID="home.open-expert"
-            label="Expert Studio"
-            variant="outline"
-            size="sm"
-            className="flex-1"
-            icon={<Icon name="calendar-outline" size="xs" tone="default" />}
-            onPress={() => router.push('/(tabs)/expert')}
-          />
+          {isExpert ? (
+            <Button
+              testID="home.open-expert"
+              label="Expert Studio"
+              variant="outline"
+              size="sm"
+              className="flex-1"
+              icon={<Icon name="calendar-outline" size="xs" tone="default" />}
+              onPress={() => router.push('/(tabs)/expert')}
+            />
+          ) : null}
         </HStack>
 
         {activeError ? (
@@ -302,8 +306,10 @@ export function HomeScreen() {
 
         {primaryActiveOrder ? <HomeActiveOrderCard order={primaryActiveOrder} /> : null}
 
-        <HStack justify="between" align="center" className="pt-1">
-          <Text variant="section">Phòng Lab xác minh ({labs.length})</Text>
+        <HStack justify="between" align="center" gap="xs" className="flex-wrap pt-1">
+          <Text variant="section" className="min-w-0 shrink">
+            Phòng Lab xác minh ({labs.length})
+          </Text>
           <Button
             testID="home.open-services"
             label="Xem tất cả"

@@ -42,7 +42,7 @@ function ArchiveMetadataCard({ detail }: { readonly detail: FilmArchiveRollRespo
   return (
     <Card tone="brand">
       <VStack gap="xs">
-        <HStack justify="between" align="center">
+        <HStack justify="between" align="center" gap="xs" className="flex-wrap">
           <Badge label={`${detail.orderCode} · Cuộn #${detail.rollSequence}`} tone="brand" />
           <Badge label={`${detail.exposureCount} kiểu`} tone="neutral" />
         </HStack>
@@ -131,14 +131,14 @@ export function ArchiveRollDetailScreen() {
     <Screen testID="orders.archive-detail.screen" scroll edges="top">
       <VStack gap="md">
         <HStack align="center" justify="between" className="pt-2">
-          <HStack gap="sm" align="center" className="flex-1">
+          <HStack gap="sm" align="center" className="flex-1 min-w-0">
             <IconButton
               testID="orders.archive-detail.back"
               icon="chevron-back"
               accessibilityLabel="Quay lại"
               onPress={() => router.back()}
             />
-            <VStack gap="none" className="flex-1">
+            <VStack gap="none" className="flex-1 min-w-0">
               <Text variant="title">Lưu trữ số cuộn phim</Text>
               <Text variant="caption" tone="muted">
                 Ảnh xem trước JPEG & Liên kết tải gốc
@@ -206,7 +206,7 @@ export function ArchiveRollDetailScreen() {
               sortedPreviews.map((frame) => (
                 <Card key={frame.id} tone="muted">
                   <VStack gap="xs">
-                    <HStack justify="between" align="center">
+                    <HStack justify="between" align="center" gap="xs" className="flex-wrap">
                       <Badge label={`Khung #${frame.frameNumber}`} tone="neutral" />
                       <Text variant="caption" tone="muted">
                         {frame.widthPx} × {frame.heightPx} px

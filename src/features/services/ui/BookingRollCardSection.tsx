@@ -88,8 +88,8 @@ function RollQuantitySummaryBar({
 }) {
   return (
     <VStack gap="sm">
-      <HStack justify="between" align="center">
-        <VStack gap="none">
+      <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+        <VStack gap="none" className="min-w-0 shrink">
           <Text variant="heading">Danh sách cuộn phim ({rolls.length}/20)</Text>
           <Text variant="caption" tone="muted">
             Mỗi cuộn có thể chọn gói dịch vụ & thông số riêng
@@ -116,7 +116,7 @@ function RollQuantitySummaryBar({
           <Card key={roll.id} tone={isActive ? 'brand' : 'muted'} className="p-3">
             <VStack gap="xs">
               <HStack justify="between" align="center" gap="xs">
-                <VStack gap="none" className="flex-1">
+                <VStack gap="none" className="flex-1 min-w-0">
                   <Text variant="secondary">
                     Cuộn #{idx + 1} · {stockText}
                   </Text>
@@ -288,8 +288,8 @@ export function BookingRollEditorCard({
           />
         ) : null}
 
-        <HStack justify="between" align="center" className="py-1">
-          <VStack gap="none">
+        <HStack justify="between" align="center" gap="xs" className="flex-wrap py-1">
+          <VStack gap="none" className="min-w-0 shrink">
             <Text variant="secondary">Số kiểu chụp / cuộn</Text>
             <Text variant="caption" tone="muted">
               Từ 1 đến 40 kiểu
@@ -343,7 +343,7 @@ export function BookingRollEditorCard({
         />
 
         <HStack justify="between" align="center" className="py-1">
-          <VStack gap="none" className="flex-1 pr-2">
+          <VStack gap="none" className="flex-1 min-w-0 pr-2">
             <Text variant="secondary">Push / Pull (Stops)</Text>
             <Text variant="caption" tone="muted">
               {activePackage.pushPullAvailable

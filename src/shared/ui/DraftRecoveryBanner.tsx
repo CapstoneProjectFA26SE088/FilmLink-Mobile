@@ -53,14 +53,25 @@ export function DraftRecoveryBanner({
   return (
     <Card testID={testID} tone={pendingRetry ? 'warning' : 'brand'}>
       <VStack gap="sm">
-        <HStack justify="between" align="center" gap="sm">
+        <HStack
+          testID={`${testID}.header`}
+          justify="between"
+          align="center"
+          gap="sm"
+          className="flex-wrap"
+        >
           <Badge
             testID={`${testID}.badge`}
             label={badgeLabel}
             tone={pendingRetry ? 'warning' : 'brand'}
           />
           {formattedSavedAt ? (
-            <Text testID={`${testID}.saved-at`} variant="caption" tone="muted">
+            <Text
+              testID={`${testID}.saved-at`}
+              variant="caption"
+              tone="muted"
+              className="min-w-0 shrink"
+            >
               {`Lưu lúc ${formattedSavedAt}`}
             </Text>
           ) : null}

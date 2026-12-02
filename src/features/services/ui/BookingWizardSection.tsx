@@ -264,20 +264,27 @@ function QuoteSummaryCard({ quote }: { readonly quote: ServiceOrderQuoteResponse
   return (
     <Card testID="services.booking.quote-summary" tone="muted">
       <VStack gap="xs">
-        <HStack justify="between">
-          <Text variant="caption" tone="secondary">
+        <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+          <Text variant="caption" tone="secondary" className="min-w-0 shrink">
             Tạm tính ({quote.rolls.length} cuộn)
           </Text>
           <Text variant="caption">{formatVnd(quote.subtotalVnd)}</Text>
         </HStack>
-        <HStack justify="between">
-          <Text variant="caption" tone="secondary">
+        <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+          <Text variant="caption" tone="secondary" className="min-w-0 shrink">
             Phí giao nhận
           </Text>
           <Text variant="caption">{formatVnd(quote.deliveryFeeVnd)}</Text>
         </HStack>
-        <HStack justify="between" align="center" className="pt-1 border-t border-border">
-          <Text variant="heading">Tổng ước tính</Text>
+        <HStack
+          justify="between"
+          align="center"
+          gap="xs"
+          className="flex-wrap pt-1 border-t border-border"
+        >
+          <Text variant="heading" className="min-w-0 shrink">
+            Tổng ước tính
+          </Text>
           <Text variant="title" tone="brand">
             {formatVnd(quote.estimatedTotalVnd)}
           </Text>

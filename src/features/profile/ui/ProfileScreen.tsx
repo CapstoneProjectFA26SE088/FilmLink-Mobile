@@ -65,14 +65,14 @@ function ProfileHeroCard({
             {displayInitials}
           </Text>
         </View>
-        <VStack gap="xs" className="flex-1">
+        <VStack gap="xs" className="flex-1 min-w-0">
           <Text variant="heading" numberOfLines={1}>
             {displayName}
           </Text>
           <Text variant="caption" tone="muted" numberOfLines={1}>
             {displayEmail}
           </Text>
-          <HStack gap="xs" align="center">
+          <HStack gap="xs" align="center" className="flex-wrap">
             <Badge
               label={isExpert ? 'Expert' : 'Photographer'}
               tone={isExpert ? 'brand' : 'neutral'}
@@ -114,9 +114,9 @@ function ProfileAccordionSection({
         onPress={onToggle}
       >
         <HStack justify="between" align="center" gap="sm">
-          <HStack gap="sm" align="center" className="flex-1">
+          <HStack gap="sm" align="center" className="flex-1 min-w-0">
             <Icon name={iconName} size="md" tone={iconTone} />
-            <VStack gap="none" className="flex-1">
+            <VStack gap="none" className="flex-1 min-w-0">
               <Text variant="heading">{title}</Text>
               <Text variant="caption" tone="muted" numberOfLines={1}>
                 {subtitle}

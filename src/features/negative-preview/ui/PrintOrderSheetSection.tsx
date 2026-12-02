@@ -187,8 +187,8 @@ function PrintQuantityAndOptionsCard({
   return (
     <Card>
       <VStack gap="sm">
-        <HStack justify="between" align="center">
-          <Text variant="heading">
+        <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+          <Text variant="heading" className="min-w-0 shrink">
             3. Số lượng ảnh ({PRINT_QUANTITY_MIN}–{PRINT_QUANTITY_MAX})
           </Text>
           <HStack gap="xs" align="center">
@@ -258,26 +258,33 @@ function PrintQuoteSummaryCard({ quote }: { readonly quote: PreviewPrintOrderQuo
     <Card testID="neg-preview.print-quote-summary" tone="muted">
       <VStack gap="xs">
         <Text variant="heading">Báo giá đơn in ảnh</Text>
-        <HStack justify="between">
-          <Text variant="caption" tone="secondary">
+        <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+          <Text variant="caption" tone="secondary" className="min-w-0 shrink">
             Khổ {quote.printSizeCode} ({quote.printSizeName}) × {quote.quantity}
           </Text>
           <Text variant="caption">{formatVnd(quote.unitPriceVnd)}/tấm</Text>
         </HStack>
-        <HStack justify="between">
-          <Text variant="caption" tone="secondary">
+        <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+          <Text variant="caption" tone="secondary" className="min-w-0 shrink">
             Tiền in ảnh
           </Text>
           <Text variant="caption">{formatVnd(quote.printSubtotalVnd)}</Text>
         </HStack>
-        <HStack justify="between">
-          <Text variant="caption" tone="secondary">
+        <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+          <Text variant="caption" tone="secondary" className="min-w-0 shrink">
             Phí giao nhận
           </Text>
           <Text variant="caption">{formatVnd(quote.deliveryFeeVnd)}</Text>
         </HStack>
-        <HStack justify="between" align="center" className="pt-1 border-t border-border">
-          <Text variant="heading">Tổng ước tính</Text>
+        <HStack
+          justify="between"
+          align="center"
+          gap="xs"
+          className="flex-wrap pt-1 border-t border-border"
+        >
+          <Text variant="heading" className="min-w-0 shrink">
+            Tổng ước tính
+          </Text>
           <Text variant="title" tone="brand">
             {formatVnd(quote.estimatedTotalVnd)}
           </Text>
@@ -454,8 +461,8 @@ export function PrintOrderSheetSection({ sessionId, onClose }: PrintOrderSheetSe
   return (
     <VStack gap="md">
       <Card tone="brand">
-        <HStack justify="between" align="center">
-          <VStack gap="none" className="flex-1">
+        <HStack justify="between" align="center" gap="xs">
+          <VStack gap="none" className="flex-1 min-w-0">
             <Badge label="Bước 4B · Đặt in ảnh tại Lab" tone="brand" />
             <Text variant="heading">Thông số in ảnh dương bản</Text>
           </VStack>

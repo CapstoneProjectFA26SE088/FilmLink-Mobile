@@ -23,7 +23,7 @@ function ArchiveRollSummaryCard({ roll }: { readonly roll: FilmArchiveRollSummar
     <Card>
       <VStack gap="sm">
         <HStack justify="between" align="center" gap="sm">
-          <VStack gap="none" className="flex-1">
+          <VStack gap="none" className="flex-1 min-w-0">
             <Text variant="heading">{stockTitle}</Text>
             <Text variant="caption" tone="muted">
               {roll.orderCode} · Cuộn #{roll.rollSequence} · {roll.labName}
@@ -39,8 +39,8 @@ function ArchiveRollSummaryCard({ roll }: { readonly roll: FilmArchiveRollSummar
           />
         ) : null}
 
-        <HStack justify="between" align="center">
-          <Text variant="caption" tone="secondary">
+        <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+          <Text variant="caption" tone="secondary" className="min-w-0 shrink">
             {formatTitle} · Giao {formatDateVn(roll.deliveredAt)}
           </Text>
           <Button
