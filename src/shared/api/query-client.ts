@@ -10,6 +10,7 @@ export const PRIVATE_QUERY_ROOTS = [
   filmLinkQueryKeys.negativePreview.all,
   filmLinkQueryKeys.notifications.all,
   filmLinkQueryKeys.payments.all,
+  filmLinkQueryKeys.payoutAccount.all,
 ] as const;
 
 export function purgePrivateQueryCache(queryClient: QueryClient | undefined): void {

@@ -17,6 +17,18 @@ export {
 } from './chat-history-storage';
 export { type ClassValue, cn } from './cn';
 export {
+  CONSIGNMENT_HISTORY_DIRECTORY_NAME,
+  CONSIGNMENT_HISTORY_MAX_ITEMS,
+  type ConsignmentHistorySnapshot,
+  type ConsignmentHistoryStorage,
+  createConsignmentHistoryStorage,
+  getDefaultConsignmentHistoryStorage,
+  type SavedConsignmentBooking,
+  SavedConsignmentBookingSchema,
+  type SavedConsignmentPurchase,
+  SavedConsignmentPurchaseSchema,
+} from './consignment-history-storage';
+export {
   containsSensitiveDraftData,
   containsSignedUrl,
   createDraftStorage,

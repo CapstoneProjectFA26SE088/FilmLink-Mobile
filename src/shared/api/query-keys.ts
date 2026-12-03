@@ -1,5 +1,6 @@
 import type {
   ChatbotMessagesParams,
+  ConsignmentListingListParams,
   NegativePreviewSessionListParams,
   PublicFilmLabSearchParams,
   SearchFilmArchiveParams,
@@ -41,6 +42,15 @@ export const filmLinkQueryKeys = {
     detail: (labId: number) => ['labs', 'detail', labId] as const,
     printPrices: (labId: number) => ['labs', 'print-prices', labId] as const,
   },
+  marketplace: {
+    all: ['marketplace'] as const,
+    listings: (params?: ConsignmentListingListParams) =>
+      ['marketplace', 'listings', params ?? {}] as const,
+    infiniteListings: (params?: Omit<ConsignmentListingListParams, 'page'>) =>
+      ['marketplace', 'listings', 'infinite', params ?? {}] as const,
+    detail: (listingId: number) => ['marketplace', 'detail', listingId] as const,
+    slots: (labId: number, date: string) => ['marketplace', 'slots', labId, date] as const,
+  },
   negativePreview: {
     all: ['negative-preview'] as const,
     sessions: (params?: NegativePreviewSessionListParams) =>
@@ -62,5 +72,9 @@ export const filmLinkQueryKeys = {
     all: ['payments'] as const,
     byOrder: (serviceOrderId: number) => ['payments', 'by-order', serviceOrderId] as const,
     byCode: (transactionCode: string) => ['payments', 'by-code', transactionCode] as const,
+  },
+  payoutAccount: {
+    all: ['payout-account'] as const,
+    me: () => ['payout-account', 'me'] as const,
   },
 } as const;

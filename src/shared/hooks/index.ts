@@ -4,6 +4,11 @@ export {
   type UseChatSessionHistoryResult,
   useChatSessionHistory,
 } from './useChatSessionHistory';
+export {
+  type UseConsignmentHistoryOptions,
+  type UseConsignmentHistoryResult,
+  useConsignmentHistory,
+} from './useConsignmentHistory';
 export { useCountdown } from './useCountdown';
 export {
   DEFAULT_DRAFT_DEBOUNCE_MS,
