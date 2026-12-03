@@ -147,12 +147,16 @@ export function extractEmbeddedOrderPaymentUrl(
   if (status !== 'PENDING') {
     return null;
   }
-  const expiresAt =
-    typeof record.paymentUrlExpiresAt === 'string' ? record.paymentUrlExpiresAt : null;
-  if (!expiresAt) {
+  const rawExpiresAt =
+    typeof record.paymentUrlExpiresAt === 'string'
+      ? record.paymentUrlExpiresAt
+      : typeof record.expiresAt === 'string'
+        ? record.expiresAt
+        : null;
+  if (!rawExpiresAt) {
     return paymentUrl;
   }
-  const expiresMs = Date.parse(expiresAt);
+  const expiresMs = Date.parse(rawExpiresAt);
   return Number.isNaN(expiresMs) || expiresMs > nowMs + PAYMENT_URL_EXPIRY_BUFFER_MS
     ? paymentUrl
     : null;

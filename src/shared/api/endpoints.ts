@@ -2,6 +2,8 @@ import { z } from 'zod';
 import {
   type AskChatbotQuestionRequest,
   AskChatbotQuestionRequestSchema,
+  type CancellationQuoteResponse,
+  CancellationQuoteResponseSchema,
   type CancelServiceOrderRequest,
   CancelServiceOrderRequestSchema,
   type ChangePasswordRequest,
@@ -55,6 +57,8 @@ import {
   NotificationListParamsSchema,
   NotificationPageSchema,
   type PageResponse,
+  type PaymentLink,
+  PaymentLinkSchema,
   type PaymentResponse,
   PaymentResponseSchema,
   type PaymentReturnResponse,
@@ -170,6 +174,7 @@ export type FilmLinkApi = {
     payload: ScheduleChangeAnswerRequest,
   ) => Promise<undefined>;
   readonly confirmServiceOrderReceipt: (orderId: number) => Promise<ServiceOrderDetailResponse>;
+  readonly fetchOrderCancellationQuote: (orderId: number) => Promise<CancellationQuoteResponse>;
   readonly cancelServiceOrder: (
     orderId: number,
     payload: CancelServiceOrderRequest,
@@ -188,6 +193,7 @@ export type FilmLinkApi = {
   readonly createVnpaySandboxUrl: (
     payload: VnpaySandboxUrlRequest,
   ) => Promise<VnpaySandboxUrlResponse>;
+  readonly createOrderPaymentUrl: (serviceOrderId: number) => Promise<PaymentLink>;
   readonly verifyVnpayReturn: (params: VnpayReturnQueryParams) => Promise<PaymentReturnResponse>;
   readonly fetchPaymentsByOrder: (serviceOrderId: number) => Promise<readonly PaymentResponse[]>;
   readonly fetchPaymentByCode: (transactionCode: string) => Promise<PaymentResponse>;
@@ -350,6 +356,10 @@ export function createFilmLinkApi(client: HttpClient): FilmLinkApi {
       const id = PositiveIdSchema.parse(orderId);
       return client.post(`/orders/${id}/confirm-receipt`, {}, ServiceOrderDetailResponseSchema);
     },
+    fetchOrderCancellationQuote: (orderId) => {
+      const id = PositiveIdSchema.parse(orderId);
+      return client.get(`/orders/${id}/cancellation-quote`, CancellationQuoteResponseSchema);
+    },
     cancelServiceOrder: (orderId, payload) => {
       const id = PositiveIdSchema.parse(orderId);
       return client.post(
@@ -383,6 +393,10 @@ export function createFilmLinkApi(client: HttpClient): FilmLinkApi {
         VnpaySandboxUrlRequestSchema.parse(payload),
         VnpaySandboxUrlResponseSchema,
       ),
+    createOrderPaymentUrl: (serviceOrderId) => {
+      const id = PositiveIdSchema.parse(serviceOrderId);
+      return client.post(`/payments/by-order/${id}/payment-url`, {}, PaymentLinkSchema);
+    },
     verifyVnpayReturn: (params) =>
       client.get('/payments/vnpay/return', PaymentReturnResponseSchema, {
         auth: false,

@@ -50,6 +50,28 @@ export const PAYMENT_CONFIRMATION_STATUSES = [
 ] as const;
 export type PaymentConfirmationStatus = (typeof PAYMENT_CONFIRMATION_STATUSES)[number];
 
+export const PaymentLinkSchema = z.object({
+  paymentId: PositiveIdSchema,
+  transactionCode: z.string().min(1),
+  paymentUrl: z.string().min(1),
+  expiresAt: IsoTimestampSchema,
+});
+export type PaymentLink = z.infer<typeof PaymentLinkSchema>;
+
+export const OrderPaymentSummaryResponseSchema = z.object({
+  paymentId: PositiveIdSchema,
+  transactionCode: z.string().min(1),
+  purpose: z.enum(PAYMENT_PURPOSES),
+  method: z.enum(PAYMENT_RECORD_METHODS),
+  status: z.enum(PAYMENT_RECORD_STATUSES),
+  amountVnd: z.number().int().nonnegative(),
+  netPaidVnd: z.number().int().nonnegative(),
+  paymentUrl: z.string().nullable().optional().default(null),
+  expiresAt: IsoTimestampSchema.nullable().optional().default(null),
+  succeededAt: IsoTimestampSchema.nullable().optional().default(null),
+});
+export type OrderPaymentSummaryResponse = z.infer<typeof OrderPaymentSummaryResponseSchema>;
+
 export const PaymentResponseSchema = z.object({
   id: PositiveIdSchema,
   transactionCode: z.string().min(1),
@@ -80,6 +102,8 @@ export const PaymentReturnResponseSchema = z.object({
   message: z.string().nullable().optional().default(null),
   amountVnd: z.number().int().nonnegative().nullable().optional().default(null),
   serviceOrderId: PositiveIdSchema.nullable().optional().default(null),
+  consignmentSaleId: PositiveIdSchema.nullable().optional().default(null),
+  paymentStatus: z.enum(PAYMENT_RECORD_STATUSES).nullable().optional().default(null),
 });
 export type PaymentReturnResponse = z.infer<typeof PaymentReturnResponseSchema>;
 

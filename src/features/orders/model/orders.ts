@@ -1,4 +1,4 @@
-import type { OrderStageRecord, PageResponse } from '@/shared/api';
+import type { CancellationQuoteResponse, OrderStageRecord, PageResponse } from '@/shared/api';
 import {
   ErrorCode,
   PROCESSING_STAGE_LABELS,
@@ -7,7 +7,7 @@ import {
   type ServiceOrder,
   ServiceOrderStatus,
 } from '@/shared/domain';
-import { getErrorMessage, isNetworkError, normalizeProblemDetail } from '@/shared/lib';
+import { formatVnd, getErrorMessage, isNetworkError, normalizeProblemDetail } from '@/shared/lib';
 
 export type OrderFilterTab = 'active' | 'archive' | 'all';
 
@@ -18,16 +18,46 @@ export type OrderStageTimelineItem = {
   readonly isCurrent: boolean;
   readonly recordedAt: string | null;
   readonly note: string | null;
+  readonly adminReversion: boolean;
 };
 
 const CANCELLABLE_ORDER_STATUSES: ReadonlySet<ServiceOrderStatus> = new Set([
   ServiceOrderStatus.AWAITING_PAYMENT,
   ServiceOrderStatus.AWAITING_LAB_CONFIRMATION,
   ServiceOrderStatus.AWAITING_FILM,
+  ServiceOrderStatus.AWAITING_MACHINE_ASSIGNMENT,
+  ServiceOrderStatus.IN_PROCESSING,
+  ServiceOrderStatus.AWAITING_TOP_UP,
 ]);
+
+const POST_RECEIPT_CANCEL_STATUSES: ReadonlySet<ServiceOrderStatus> = new Set([
+  ServiceOrderStatus.AWAITING_MACHINE_ASSIGNMENT,
+  ServiceOrderStatus.IN_PROCESSING,
+  ServiceOrderStatus.AWAITING_TOP_UP,
+]);
+
+export type CancellationQuoteSummary = {
+  readonly netPaidLabel: string;
+  readonly feeLabel: string;
+  readonly refundLabel: string;
+};
 
 export function canCancelOrder(status: ServiceOrderStatus): boolean {
   return CANCELLABLE_ORDER_STATUSES.has(status);
+}
+
+export function isPostReceiptCancelStatus(status: ServiceOrderStatus): boolean {
+  return POST_RECEIPT_CANCEL_STATUSES.has(status);
+}
+
+export function formatCancellationQuoteSummary(
+  quote: CancellationQuoteResponse,
+): CancellationQuoteSummary {
+  return {
+    netPaidLabel: formatVnd(quote.netPaidVnd),
+    feeLabel: `${formatVnd(quote.feeVnd)} (${quote.feeRatePercent}%)`,
+    refundLabel: formatVnd(quote.refundVnd),
+  };
 }
 
 export function canConfirmReceiptOrder(status: ServiceOrderStatus): boolean {
@@ -116,6 +146,7 @@ export function buildOrderStageTimeline(
       isCurrent: highestIndex >= 0 && index === highestIndex,
       recordedAt: record?.recordedAt ?? null,
       note: record?.note ?? null,
+      adminReversion: Boolean(record?.adminReversion),
     };
   });
 }
@@ -149,6 +180,9 @@ export function isSignedUrlExpiredError(error: unknown): boolean {
 const ORDER_ERROR_MAP: Readonly<Record<string, string>> = {
   [ErrorCode.PAYMENT_GATEWAY_NOT_CONFIGURED]:
     'Cổng thanh toán trực tuyến VNPay chưa được cấu hình trên máy chủ.',
+  [ErrorCode.PAYMENT_NOT_FOUND]: 'Không tìm thấy giao dịch thanh toán VNPay cho đơn này.',
+  [ErrorCode.PAYMENT_INVALID_STATE]: 'Trạng thái thanh toán đã thay đổi hoặc đơn đã được xử lý.',
+  [ErrorCode.PAYMENT_ACCESS_DENIED]: 'Bạn không có quyền thao tác với giao dịch thanh toán này.',
   [ErrorCode.ORDER_STATUS_CONFLICT]: 'Trạng thái đơn hàng đã thay đổi. Vui lòng làm mới danh sách.',
   [ErrorCode.ORDER_NOT_FOUND]: 'Không tìm thấy đơn hàng yêu cầu.',
   [ErrorCode.ARCHIVE_ROLL_NOT_FOUND]:

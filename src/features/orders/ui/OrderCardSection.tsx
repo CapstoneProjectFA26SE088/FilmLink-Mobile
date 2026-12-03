@@ -2,15 +2,18 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import {
+  type CancellationQuoteResponse,
   type FilmRollResponse,
   filmLinkApi,
   filmLinkQueryKeys,
+  isLiveSyncOrderStatus,
+  ORDER_STALE_TIME_MS,
   type OrderHandoverResponse,
   type OrderPrintLineResponse,
   type PaymentReturnResponse,
+  resolveOrderDetailPollInterval,
   type ServiceOrderDetailResponse,
   type ServiceOrderSummaryResponse,
-  SIGNED_URL_STALE_TIME_MS,
 } from '@/shared/api';
 import {
   FILM_ROLL_STATUS_LABELS,
@@ -25,6 +28,7 @@ import {
   formatDateTimeVn,
   formatDateVn,
   formatVnd,
+  normalizeProblemDetail,
   selectActiveOrderPaymentUrl,
 } from '@/shared/lib';
 import {
@@ -46,6 +50,7 @@ import {
   canCancelOrder,
   canConfirmReceiptOrder,
   computeOrderProgressPct,
+  formatCancellationQuoteSummary,
   isSignedUrlExpiredError,
   mapOrderApiError,
   type OrderStageTimelineItem,
@@ -77,6 +82,42 @@ function formatOrderItemsSummary(order: ServiceOrderSummaryResponse): string {
   return `${order.rollCount} cuộn phim`;
 }
 
+function OrderTimelineRow({ step }: { readonly step: OrderStageTimelineItem }) {
+  const iconName = step.isDone
+    ? 'checkmark-circle'
+    : step.isCurrent
+      ? 'ellipse'
+      : 'ellipse-outline';
+  const tone = step.isCurrent ? 'brand' : step.isDone ? 'success' : 'muted';
+  return (
+    <HStack justify="between" align="center" gap="sm">
+      <HStack gap="xs" align="center" className="flex-1 min-w-0">
+        <Icon name={iconName} size="xs" tone={tone} />
+        <VStack gap="none" className="flex-1 min-w-0">
+          <Text variant="caption" tone={tone}>
+            {step.label}
+          </Text>
+          {step.adminReversion ? (
+            <Text variant="caption" tone="warning">
+              Admin đã điều chỉnh hoàn tác bước
+            </Text>
+          ) : null}
+          {step.note ? (
+            <Text variant="caption" tone="muted">
+              {step.note}
+            </Text>
+          ) : null}
+        </VStack>
+      </HStack>
+      {step.recordedAt ? (
+        <Text variant="caption" tone="muted">
+          {formatDateVn(step.recordedAt)}
+        </Text>
+      ) : null}
+    </HStack>
+  );
+}
+
 function OrderTimelineSection({
   timeline,
 }: {
@@ -84,36 +125,9 @@ function OrderTimelineSection({
 }) {
   return (
     <VStack gap="xs">
-      {timeline.map((step) => {
-        const iconName = step.isDone
-          ? 'checkmark-circle'
-          : step.isCurrent
-            ? 'ellipse'
-            : 'ellipse-outline';
-        const tone = step.isCurrent ? 'brand' : step.isDone ? 'success' : 'muted';
-        return (
-          <HStack key={step.stage} justify="between" align="center" gap="sm">
-            <HStack gap="xs" align="center" className="flex-1 min-w-0">
-              <Icon name={iconName} size="xs" tone={tone} />
-              <VStack gap="none" className="flex-1 min-w-0">
-                <Text variant="caption" tone={tone}>
-                  {step.label}
-                </Text>
-                {step.note ? (
-                  <Text variant="caption" tone="muted">
-                    {step.note}
-                  </Text>
-                ) : null}
-              </VStack>
-            </HStack>
-            {step.recordedAt ? (
-              <Text variant="caption" tone="muted">
-                {formatDateVn(step.recordedAt)}
-              </Text>
-            ) : null}
-          </HStack>
-        );
-      })}
+      {timeline.map((step) => (
+        <OrderTimelineRow key={step.stage} step={step} />
+      ))}
     </VStack>
   );
 }
@@ -158,6 +172,26 @@ function OrderRollsSection({ rolls }: { readonly rolls: readonly FilmRollRespons
                     })
                   }
                 />
+              ) : null}
+              {roll.damageNote || roll.damagePhotos.length > 0 ? (
+                <VStack gap="xs">
+                  <Alert
+                    testID={`orders.roll-damage.${roll.id}`}
+                    tone="warning"
+                    message={
+                      roll.damageNote
+                        ? `Sự cố cuộn phim: ${roll.damageNote}`
+                        : 'Phòng Lab đã đính kèm ảnh ghi nhận sự cố cuộn phim.'
+                    }
+                  />
+                  {roll.damagePhotos.map((photo) => (
+                    <MediaImage
+                      key={photo.id}
+                      uri={photo.url}
+                      accessibilityLabel={`Ảnh sự cố cuộn ${roll.rollSequence}-${photo.id}`}
+                    />
+                  ))}
+                </VStack>
               ) : null}
             </VStack>
           );
@@ -299,6 +333,13 @@ function OrderDetailContent({
           message={`Lý do hủy: ${detail.cancellationReason}`}
         />
       ) : null}
+      {detail.filmReturnPending ? (
+        <Alert
+          testID={`orders.film-return-pending.${orderId}`}
+          tone="warning"
+          message="Phim đang chờ Lab bàn giao trả lại cho bạn sau khi hủy đơn."
+        />
+      ) : null}
       <OrderTimelineSection timeline={timeline} />
       <OrderRollsSection rolls={detail.rolls} />
       <OrderPrintLinesSection printLines={detail.printLines} />
@@ -336,6 +377,35 @@ function formatVnpayReceiptNotice(result: PaymentReturnResponse): {
   };
 }
 
+async function resolveOrderPaymentCheckoutUrl(
+  orderId: number,
+  amountVnd: number,
+  orderDetail: ServiceOrderDetailResponse | undefined,
+): Promise<ResolvedOrderPaymentUrl> {
+  const embeddedUrl = extractEmbeddedOrderPaymentUrl(orderDetail?.payment);
+  if (embeddedUrl) {
+    return { url: embeddedUrl, isSandboxSpike: false };
+  }
+  try {
+    const link = await filmLinkApi.createOrderPaymentUrl(orderId);
+    return { url: link.paymentUrl, isSandboxSpike: false };
+  } catch (error) {
+    if (normalizeProblemDetail(error).status !== 404) {
+      throw error;
+    }
+  }
+  const orderPayments = await filmLinkApi.fetchPaymentsByOrder(orderId).catch(() => []);
+  const linkedUrl = selectActiveOrderPaymentUrl(orderPayments);
+  if (linkedUrl) {
+    return { url: linkedUrl, isSandboxSpike: false };
+  }
+  const fallback = await filmLinkApi.createVnpaySandboxUrl({
+    amountVnd: Math.max(10_000, amountVnd),
+    locale: 'vn',
+  });
+  return { url: fallback.paymentUrl, isSandboxSpike: true };
+}
+
 function OrderPaymentSection({
   orderId,
   orderCode,
@@ -343,6 +413,7 @@ function OrderPaymentSection({
   orderDetail,
   onResetNotice,
   onPaymentNotice,
+  onStartSettlementPoll,
   paymentNotice,
 }: {
   readonly orderId: number;
@@ -354,28 +425,14 @@ function OrderPaymentSection({
     readonly isSuccess: boolean;
     readonly message: string;
   }) => void;
+  readonly onStartSettlementPoll: () => void;
   readonly paymentNotice: { readonly isSuccess: boolean; readonly message: string } | null;
 }) {
   const queryClient = useQueryClient();
   const [checkoutState, setCheckoutState] = useState<ResolvedOrderPaymentUrl | null>(null);
 
   const vnpayMutation = useMutation({
-    mutationFn: async (): Promise<ResolvedOrderPaymentUrl> => {
-      const embeddedUrl = extractEmbeddedOrderPaymentUrl(orderDetail?.payment);
-      if (embeddedUrl) {
-        return { url: embeddedUrl, isSandboxSpike: false };
-      }
-      const orderPayments = await filmLinkApi.fetchPaymentsByOrder(orderId).catch(() => []);
-      const linkedUrl = selectActiveOrderPaymentUrl(orderPayments);
-      if (linkedUrl) {
-        return { url: linkedUrl, isSandboxSpike: false };
-      }
-      const fallback = await filmLinkApi.createVnpaySandboxUrl({
-        amountVnd: Math.max(10_000, amountVnd),
-        locale: 'vn',
-      });
-      return { url: fallback.paymentUrl, isSandboxSpike: true };
-    },
+    mutationFn: () => resolveOrderPaymentCheckoutUrl(orderId, amountVnd, orderDetail),
   });
 
   const handlePayVnpay = async () => {
@@ -389,6 +446,7 @@ function OrderPaymentSection({
   };
 
   const refreshOrderPayments = async () => {
+    onStartSettlementPoll();
     await queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.orders.all });
     await queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.payments.byOrder(orderId) });
   };
@@ -428,7 +486,10 @@ function OrderPaymentSection({
           onPaymentNotice(formatVnpayReceiptNotice(result));
           void refreshOrderPayments();
         }}
-        onClose={() => setCheckoutState(null)}
+        onClose={() => {
+          setCheckoutState(null);
+          onStartSettlementPoll();
+        }}
       />
     </VStack>
   );
@@ -467,6 +528,80 @@ function OrderConfirmReceiptSection({ orderId }: { readonly orderId: number }) {
   );
 }
 
+function OrderCancellationQuotePreview({
+  orderId,
+  quote,
+  isLoading,
+  error,
+}: {
+  readonly orderId: number;
+  readonly quote: CancellationQuoteResponse | undefined;
+  readonly isLoading: boolean;
+  readonly error: unknown;
+}) {
+  if (isLoading) {
+    return (
+      <Text testID={`orders.cancel-quote-loading.${orderId}`} variant="caption" tone="muted">
+        Đang tính phí hủy và số tiền hoàn dự kiến...
+      </Text>
+    );
+  }
+  if (error) {
+    return (
+      <Alert
+        testID={`orders.cancel-quote-error.${orderId}`}
+        tone="warning"
+        message={mapOrderApiError(error)}
+      />
+    );
+  }
+  if (!quote) {
+    return null;
+  }
+  if (!quote.cancellable) {
+    return (
+      <Alert
+        testID={`orders.cancel-blocked.${orderId}`}
+        tone="danger"
+        message={quote.reasonIfNot ?? 'Đơn hàng hiện không thể hủy.'}
+      />
+    );
+  }
+  const summary = formatCancellationQuoteSummary(quote);
+  return (
+    <Card testID={`orders.cancel-quote.${orderId}`} tone="default">
+      <VStack gap="xs">
+        <Text variant="secondary">Ước tính phí hủy & hoàn tiền</Text>
+        <HStack justify="between" gap="xs">
+          <Text variant="caption" tone="muted">
+            Đã thanh toán ròng
+          </Text>
+          <Text variant="caption">{summary.netPaidLabel}</Text>
+        </HStack>
+        <HStack justify="between" gap="xs">
+          <Text variant="caption" tone="muted">
+            Phí hủy đơn
+          </Text>
+          <Text variant="caption">{summary.feeLabel}</Text>
+        </HStack>
+        <HStack justify="between" gap="xs">
+          <Text variant="caption" tone="muted">
+            Hoàn lại dự kiến
+          </Text>
+          <Text variant="secondary">{summary.refundLabel}</Text>
+        </HStack>
+        {quote.filmReturnRequired ? (
+          <Alert
+            testID={`orders.cancel-film-return-notice.${orderId}`}
+            tone="warning"
+            message="Phim đã tại Lab: sau khi hủy, Lab sẽ thực hiện trả phim lại cho bạn."
+          />
+        ) : null}
+      </VStack>
+    </Card>
+  );
+}
+
 function OrderCancelSection({
   orderId,
   isOpen,
@@ -486,12 +621,22 @@ function OrderCancelSection({
 }) {
   const queryClient = useQueryClient();
   const [validationError, setValidationError] = useState<string | null>(null);
+  const quoteQuery = useQuery({
+    queryKey: filmLinkQueryKeys.orders.cancellationQuote(orderId),
+    queryFn: () => filmLinkApi.fetchOrderCancellationQuote(orderId),
+    enabled: isOpen,
+  });
   const cancelMutation = useMutation({
     mutationFn: (trimmedReason: string) =>
       filmLinkApi.cancelServiceOrder(orderId, { reason: trimmedReason }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.orders.all });
       onSuccess();
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.orders.all }),
+        queryClient.invalidateQueries({
+          queryKey: filmLinkQueryKeys.orders.cancellationQuote(orderId),
+        }),
+      ]);
     },
   });
 
@@ -510,7 +655,12 @@ function OrderCancelSection({
     );
   }
 
+  const isQuoteBlocked = quoteQuery.data?.cancellable === false;
+
   const handleConfirmCancel = async () => {
+    if (isQuoteBlocked) {
+      return;
+    }
     const err = validateCancelReason(reason);
     if (err) {
       setValidationError(err);
@@ -526,6 +676,12 @@ function OrderCancelSection({
   return (
     <Card tone="muted">
       <VStack gap="sm">
+        <OrderCancellationQuotePreview
+          orderId={orderId}
+          quote={quoteQuery.data}
+          isLoading={quoteQuery.isPending}
+          error={quoteQuery.isError ? quoteQuery.error : null}
+        />
         <Input
           testID={`orders.cancel-reason.${orderId}`}
           label="Lý do hủy đơn (10–500 ký tự)"
@@ -547,6 +703,7 @@ function OrderCancelSection({
             size="sm"
             variant="danger"
             className="flex-1"
+            disabled={isQuoteBlocked}
             loading={cancelMutation.isPending}
             onPress={() => void handleConfirmCancel()}
           />
@@ -607,6 +764,37 @@ function OrderExpandedSection({
   return <OrderDetailContent orderId={orderId} detail={detail} onRefreshSignedUrls={onRetry} />;
 }
 
+function OrderLiveSyncBanner({
+  liveStatus,
+  isFetching,
+  expanded,
+  dataUpdatedAt,
+}: {
+  readonly liveStatus: ServiceOrderStatus;
+  readonly isFetching: boolean;
+  readonly expanded: boolean;
+  readonly dataUpdatedAt: number;
+}) {
+  if (!isLiveSyncOrderStatus(liveStatus)) {
+    return null;
+  }
+  const timestampLabel =
+    expanded && dataUpdatedAt > 0
+      ? `Cập nhật ${formatDateTimeVn(new Date(dataUpdatedAt).toISOString())}`
+      : null;
+
+  return (
+    <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+      <Badge label={isFetching ? 'Đang đồng bộ' : 'Theo dõi trực tiếp'} tone="info" />
+      {timestampLabel ? (
+        <Text variant="caption" tone="muted" className="min-w-0 shrink">
+          {timestampLabel}
+        </Text>
+      ) : null}
+    </HStack>
+  );
+}
+
 export function OrderCardSection({
   order,
   defaultExpanded,
@@ -627,6 +815,7 @@ export function OrderCardSection({
   readonly onCancelSuccess: () => void;
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
+  const [settlementStartedAtMs, setSettlementStartedAtMs] = useState<number | null>(null);
   const [paymentNotice, setPaymentNotice] = useState<{
     readonly isSuccess: boolean;
     readonly message: string;
@@ -636,9 +825,16 @@ export function OrderCardSection({
     queryKey: filmLinkQueryKeys.orders.detail(order.id),
     queryFn: () => filmLinkApi.fetchServiceOrderDetail(order.id),
     enabled: expanded,
-    staleTime: SIGNED_URL_STALE_TIME_MS,
+    staleTime: ORDER_STALE_TIME_MS,
+    refetchInterval: (query) =>
+      resolveOrderDetailPollInterval({
+        status: query.state.data?.status ?? order.status,
+        settlementStartedAtMs,
+      }),
+    refetchIntervalInBackground: false,
   });
 
+  const liveStatus = detailQuery.data?.status ?? order.status;
   const displayAmount = order.finalTotalVnd ?? order.estimatedTotalVnd;
   const returnAt = order.promisedReturnAt ?? order.expectedReturnAt;
 
@@ -653,8 +849,8 @@ export function OrderCardSection({
             </Text>
           </VStack>
           <Badge
-            label={SERVICE_ORDER_STATUS_LABELS[order.status]}
-            tone={resolveStatusBadgeTone(order.status)}
+            label={SERVICE_ORDER_STATUS_LABELS[liveStatus]}
+            tone={resolveStatusBadgeTone(liveStatus)}
           />
         </HStack>
 
@@ -667,7 +863,14 @@ export function OrderCardSection({
           </Text>
         </HStack>
 
-        {order.status === ServiceOrderStatus.AWAITING_PAYMENT ? (
+        <OrderLiveSyncBanner
+          liveStatus={liveStatus}
+          isFetching={detailQuery.isFetching}
+          expanded={expanded}
+          dataUpdatedAt={detailQuery.dataUpdatedAt}
+        />
+
+        {liveStatus === ServiceOrderStatus.AWAITING_PAYMENT ? (
           <OrderPaymentSection
             orderId={order.id}
             orderCode={order.orderCode}
@@ -676,14 +879,15 @@ export function OrderCardSection({
             paymentNotice={paymentNotice}
             onResetNotice={() => setPaymentNotice(null)}
             onPaymentNotice={setPaymentNotice}
+            onStartSettlementPoll={() => setSettlementStartedAtMs(Date.now())}
           />
         ) : null}
 
-        {canConfirmReceiptOrder(order.status) ? (
+        {canConfirmReceiptOrder(liveStatus) ? (
           <OrderConfirmReceiptSection orderId={order.id} />
         ) : null}
 
-        {canCancelOrder(order.status) ? (
+        {canCancelOrder(liveStatus) ? (
           <OrderCancelSection
             orderId={order.id}
             isOpen={isCancelOpen}

@@ -56,6 +56,7 @@ export const filmLinkQueryKeys = {
     infinite: (params?: Omit<ServiceOrderListParams, 'page'>) =>
       ['orders', 'infinite', params ?? {}] as const,
     detail: (orderId: number) => ['orders', 'detail', orderId] as const,
+    cancellationQuote: (orderId: number) => ['orders', 'cancellation-quote', orderId] as const,
   },
   payments: {
     all: ['payments'] as const,

@@ -25,6 +25,7 @@ import {
   UuidSchema,
   VnPhoneSchema,
 } from './common';
+import { OrderPaymentSummaryResponseSchema, PaymentLinkSchema } from './payments';
 
 export const FilmRollRequestSchema = z
   .object({
@@ -141,6 +142,13 @@ export const ServiceOrderQuoteResponseSchema = z.object({
 });
 export type ServiceOrderQuoteResponse = z.infer<typeof ServiceOrderQuoteResponseSchema>;
 
+export const FilmRollDamagePhotoResponseSchema = z.object({
+  id: PositiveIdSchema,
+  url: z.string().min(1),
+  createdAt: IsoTimestampSchema,
+});
+export type FilmRollDamagePhotoResponse = z.infer<typeof FilmRollDamagePhotoResponseSchema>;
+
 export const FilmRollResponseSchema = z.object({
   id: PositiveIdSchema,
   rollSequence: z.number().int().positive(),
@@ -158,6 +166,8 @@ export const FilmRollResponseSchema = z.object({
   pushPullSurchargeVnd: z.number().int().nonnegative(),
   expressSurchargeVnd: z.number().int().nonnegative(),
   status: z.enum(FilmRollStatus),
+  damageNote: z.string().nullable().optional().default(null),
+  damagePhotos: z.array(FilmRollDamagePhotoResponseSchema).optional().default([]),
   archiveRollId: PositiveIdSchema.nullable().optional().default(null),
   previewScanCount: z.number().int().nonnegative().nullable().optional().default(null),
   fullResolutionLink: z.string().nullable().optional().default(null),
@@ -198,6 +208,12 @@ export const ServiceOrderSummaryPageSchema = createPageResponseSchema(
   ServiceOrderSummaryResponseSchema,
 );
 
+export const ServiceOrderPaymentSchema = z.union([
+  OrderPaymentSummaryResponseSchema,
+  PaymentLinkSchema,
+]);
+export type ServiceOrderPayment = z.infer<typeof ServiceOrderPaymentSchema>;
+
 export const ServiceOrderResponseSchema = z.object({
   id: PositiveIdSchema,
   orderCode: z.string().min(1),
@@ -219,7 +235,7 @@ export const ServiceOrderResponseSchema = z.object({
   labResponseDueAt: IsoTimestampSchema.nullable(),
   rolls: z.array(FilmRollResponseSchema),
   printLines: z.array(OrderPrintLineResponseSchema).optional().default([]),
-  payment: z.unknown().nullable(),
+  payment: ServiceOrderPaymentSchema.nullable().optional().default(null),
   createdAt: IsoTimestampSchema,
 });
 export type ServiceOrderResponse = z.infer<typeof ServiceOrderResponseSchema>;
@@ -237,6 +253,7 @@ export const OrderStageRecordSchema = z.object({
   stage: z.enum(ProcessingStage),
   recordedAt: IsoTimestampSchema,
   note: z.string().nullable(),
+  adminReversion: z.boolean().optional().default(false),
 });
 export type OrderStageRecord = z.infer<typeof OrderStageRecordSchema>;
 
@@ -285,14 +302,26 @@ export const ServiceOrderDetailResponseSchema = z.object({
   cancellationReason: z.string().nullable().optional().default(null),
   cancellationFeeVnd: z.number().int().nonnegative().nullable().optional().default(null),
   keepNegativesAtLab: z.boolean().optional().default(false),
+  filmReturnPending: z.boolean().optional().default(false),
   rolls: z.array(FilmRollResponseSchema),
   printLines: z.array(OrderPrintLineResponseSchema).optional().default([]),
   stages: z.array(OrderStageRecordSchema),
   handovers: z.array(OrderHandoverResponseSchema),
-  payment: z.unknown().nullable(),
+  payment: OrderPaymentSummaryResponseSchema.nullable().optional().default(null),
   createdAt: IsoTimestampSchema,
 });
 export type ServiceOrderDetailResponse = z.infer<typeof ServiceOrderDetailResponseSchema>;
+
+export const CancellationQuoteResponseSchema = z.object({
+  cancellable: z.boolean(),
+  reasonIfNot: z.string().nullable().optional().default(null),
+  netPaidVnd: z.number().int().nonnegative(),
+  feeRatePercent: z.number().nonnegative(),
+  feeVnd: z.number().int().nonnegative(),
+  refundVnd: z.number().int().nonnegative(),
+  filmReturnRequired: z.boolean(),
+});
+export type CancellationQuoteResponse = z.infer<typeof CancellationQuoteResponseSchema>;
 
 export const CancelServiceOrderRequestSchema = z.object({
   reason: z.string().trim().min(10).max(500),
