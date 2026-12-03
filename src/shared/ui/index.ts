@@ -24,7 +24,14 @@ export {
 export { IconButton, type IconButtonProps } from './IconButton';
 export { Input, type InputProps } from './Input';
 export { MediaImage, type MediaImageProps } from './MediaImage';
-export { aiTabScreenOptions, tabScreenOptions, useTabScreenTheme } from './navigation';
+export {
+  aiTabScreenOptions,
+  MODAL_SCREEN_OPTIONS,
+  tabScreenOptions,
+  useRootStackOptions,
+  useTabScreenTheme,
+} from './navigation';
+export { OfflineBanner, type OfflineBannerProps } from './OfflineBanner';
 export {
   applyOtpBackspace,
   applyOtpBoxChange,

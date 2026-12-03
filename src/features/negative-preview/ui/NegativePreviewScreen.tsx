@@ -8,6 +8,7 @@ import {
   filmLinkApi,
   filmLinkQueryKeys,
   type GenerateNegativePreviewRequest,
+  getNegativePreviewRefetchInterval,
   type MultipartFile,
   type NegativePreviewSessionResponse,
   ORDER_STALE_TIME_MS,
@@ -387,6 +388,8 @@ function NegativePreviewAuthenticatedBody() {
     queryFn: () => filmLinkApi.fetchNegativePreviewSession(activeSessionId ?? 0),
     enabled: activeSessionId !== null,
     staleTime: SIGNED_URL_STALE_TIME_MS,
+    refetchInterval: (query) => getNegativePreviewRefetchInterval(query.state.data?.status),
+    refetchIntervalInBackground: false,
   });
 
   const sessionsListQuery = useQuery({

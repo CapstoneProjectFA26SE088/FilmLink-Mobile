@@ -13,7 +13,7 @@ import {
   SIGNED_URL_STALE_TIME_MS,
 } from '@/shared/api';
 import { authStore, type LabSelectionDraft, LabSelectionDraftSchema } from '@/shared/domain';
-import { useDraftPersistence } from '@/shared/hooks';
+import { useDraftPersistence, useRefreshOnFocus } from '@/shared/hooks';
 import { firstRouteParam, formatVnd, type RawRouteParam, useStore } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
 import {
@@ -457,6 +457,14 @@ function resolveCompareFooter({
   );
 }
 
+function resolveServicesRefreshing(
+  isLabsRefetching: boolean,
+  activeLabId: number | null,
+  isDetailRefetching: boolean,
+): boolean {
+  return isLabsRefetching || (activeLabId !== null && isDetailRefetching);
+}
+
 function useServicesCatalogQueries() {
   const processesQuery = useQuery({
     queryKey: filmLinkQueryKeys.catalogs.processes(),
@@ -533,6 +541,15 @@ export function ServicesScreen() {
     enabled: activeLabId !== null,
     staleTime: SIGNED_URL_STALE_TIME_MS,
   });
+
+  const handleRefresh = () => {
+    void labsQuery.refetch();
+    if (activeLabId !== null) {
+      void labDetailQuery.refetch();
+    }
+  };
+
+  useRefreshOnFocus(handleRefresh);
 
   const filteredLabs = filterPublicLabSummaries(labsQuery.data?.content ?? [], search);
   const resolvedLab = labDetailQuery.data ?? null;
@@ -678,7 +695,18 @@ export function ServicesScreen() {
   });
 
   return (
-    <Screen testID="services.screen" scroll edges="top" footer={compareFooter}>
+    <Screen
+      testID="services.screen"
+      scroll
+      edges="top"
+      footer={compareFooter}
+      refreshing={resolveServicesRefreshing(
+        labsQuery.isRefetching,
+        activeLabId,
+        labDetailQuery.isRefetching,
+      )}
+      onRefresh={handleRefresh}
+    >
       <VStack gap="md">
         <VStack gap="none" className="pt-2">
           <Text variant="title">Dịch vụ Phòng Lab</Text>

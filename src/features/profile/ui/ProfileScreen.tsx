@@ -18,7 +18,7 @@ import {
   updateProfile,
   validateProfileFullName,
 } from '@/shared/domain';
-import { raceTimeout } from '@/shared/hooks';
+import { raceTimeout, useRefreshOnFocus } from '@/shared/hooks';
 import { purgeAccountLocalData, useStore } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
 import {
@@ -218,12 +218,21 @@ export function ProfileScreen() {
   const { preference, resolvedTheme, setPreference } = useTheme();
   const user = useStore(authStore, (state) => state.user);
   const isAuthenticated = useStore(authStore, (state) => state.isAuthenticated);
-  const { data: accountProfile } = useQuery({
+  const accountQuery = useQuery({
     queryKey: filmLinkQueryKeys.accounts.me(),
     queryFn: filmLinkApi.getMyAccount,
     staleTime: ORDER_STALE_TIME_MS,
     enabled: isAuthenticated,
   });
+  const accountProfile = accountQuery.data;
+
+  const handleRefresh = () => {
+    if (isAuthenticated) {
+      void accountQuery.refetch();
+    }
+  };
+
+  useRefreshOnFocus(handleRefresh);
 
   const activeRole = accountProfile?.role ?? user?.role ?? Role.PHOTOGRAPHER;
   const { isExpert } = checkRoleCapabilities(activeRole);
@@ -278,7 +287,13 @@ export function ProfileScreen() {
   };
 
   return (
-    <Screen testID="profile.screen" scroll edges="top">
+    <Screen
+      testID="profile.screen"
+      scroll
+      edges="top"
+      refreshing={isAuthenticated && accountQuery.isRefetching}
+      onRefresh={handleRefresh}
+    >
       <VStack gap="md">
         <VStack gap="none" className="pt-2">
           <Text variant="title">Hồ sơ & Cài đặt</Text>

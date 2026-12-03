@@ -4,12 +4,13 @@ import { useState } from 'react';
 import {
   filmLinkApi,
   filmLinkQueryKeys,
+  getOrderListRefetchInterval,
   ORDER_STALE_TIME_MS,
   type ServiceOrderSummaryResponse,
   SIGNED_URL_STALE_TIME_MS,
 } from '@/shared/api';
 import { authStore, type OrderActionDraft, OrderActionDraftSchema } from '@/shared/domain';
-import { useDraftPersistence } from '@/shared/hooks';
+import { useDraftPersistence, useRefreshOnFocus } from '@/shared/hooks';
 import { useStore } from '@/shared/lib';
 import {
   Alert,
@@ -188,6 +189,8 @@ export function OrdersScreen() {
     getNextPageParam: (lastPage) => (lastPage.hasNext ? lastPage.page + 1 : undefined),
     enabled: isAuthenticated,
     staleTime: ORDER_STALE_TIME_MS,
+    refetchInterval: (query) => getOrderListRefetchInterval(flattenPages(query.state.data?.pages)),
+    refetchIntervalInBackground: false,
   });
 
   const archiveQuery = useInfiniteQuery({
@@ -198,6 +201,25 @@ export function OrdersScreen() {
     enabled: isAuthenticated,
     staleTime: SIGNED_URL_STALE_TIME_MS,
   });
+
+  useRefreshOnFocus(() => {
+    if (!isAuthenticated) {
+      return;
+    }
+    void ordersQuery.refetch();
+    void archiveQuery.refetch();
+  });
+
+  const handleRefresh = () => {
+    if (!isAuthenticated) {
+      return;
+    }
+    if (filterTab === 'archive') {
+      void archiveQuery.refetch();
+      return;
+    }
+    void ordersQuery.refetch();
+  };
 
   const orders = flattenPages(ordersQuery.data?.pages);
   const archiveRolls = flattenPages(archiveQuery.data?.pages);
@@ -214,7 +236,13 @@ export function OrdersScreen() {
   };
 
   return (
-    <Screen testID="orders.screen" scroll edges="top">
+    <Screen
+      testID="orders.screen"
+      scroll
+      edges="top"
+      refreshing={filterTab === 'archive' ? archiveQuery.isRefetching : ordersQuery.isRefetching}
+      onRefresh={handleRefresh}
+    >
       <VStack gap="md">
         <VStack gap="none" className="pt-2">
           <Text variant="title">Đơn hàng & Lưu trữ số</Text>

@@ -47,6 +47,9 @@ export const filmLinkQueryKeys = {
       ['negative-preview', 'sessions', params ?? {}] as const,
     session: (sessionId: number) => ['negative-preview', 'session', sessionId] as const,
   },
+  notifications: {
+    all: ['notifications'] as const,
+  },
   orders: {
     all: ['orders'] as const,
     list: (params?: ServiceOrderListParams) => ['orders', 'list', params ?? {}] as const,

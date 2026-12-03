@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import {
   filmLinkApi,
   filmLinkQueryKeys,
+  getOrderListRefetchInterval,
   ORDER_STALE_TIME_MS,
   type PublicFilmLabSummaryResponse,
   type ServiceOrderSummaryResponse,
@@ -15,6 +16,7 @@ import {
   SERVICE_ORDER_STATUS_LABELS,
   ServiceOrderType,
 } from '@/shared/domain';
+import { useRefreshOnFocus } from '@/shared/hooks';
 import { formatVnd, useStore } from '@/shared/lib';
 import { Alert, Badge, Button, Card, HStack, Icon, Screen, Text, VStack } from '@/shared/ui';
 import { extractFirstName, mapHomeApiError, summarizeDashboardOrders } from '../model/home';
@@ -225,7 +227,18 @@ export function HomeScreen() {
     queryFn: () => filmLinkApi.fetchServiceOrders({ size: 20 }),
     enabled: isAuthenticated,
     staleTime: ORDER_STALE_TIME_MS,
+    refetchInterval: (query) => getOrderListRefetchInterval(query.state.data?.content),
+    refetchIntervalInBackground: false,
   });
+
+  const handleRefresh = () => {
+    void labsQuery.refetch();
+    if (isAuthenticated) {
+      void ordersQuery.refetch();
+    }
+  };
+
+  useRefreshOnFocus(handleRefresh);
 
   const labs = labsQuery.data?.content ?? [];
   const orders = ordersQuery.data?.content ?? [];
@@ -251,7 +264,13 @@ export function HomeScreen() {
   };
 
   return (
-    <Screen testID="home.screen" scroll edges="top">
+    <Screen
+      testID="home.screen"
+      scroll
+      edges="top"
+      refreshing={labsQuery.isRefetching || (isAuthenticated && ordersQuery.isRefetching)}
+      onRefresh={handleRefresh}
+    >
       <VStack gap="md">
         <HomeHeader firstName={firstName} isExpert={isExpert} />
         <HomeRoleCard isExpert={isExpert} />

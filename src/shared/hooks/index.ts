@@ -12,6 +12,13 @@ export {
   useDraftPersistence,
 } from './useDraftPersistence';
 export {
+  applyConnectivityState,
+  resolveNetworkOnline,
+  useNetworkStatus,
+  useQueryLifecycleSync,
+} from './useQueryLifecycleSync';
+export { useRefreshOnFocus } from './useRefreshOnFocus';
+export {
   accountResponseToUser,
   type SessionBootstrapState,
   sessionToUserAccount,

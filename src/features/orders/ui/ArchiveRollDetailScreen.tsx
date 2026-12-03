@@ -6,6 +6,7 @@ import {
   filmLinkQueryKeys,
   SIGNED_URL_STALE_TIME_MS,
 } from '@/shared/api';
+import { useRefreshOnFocus } from '@/shared/hooks';
 import {
   firstRouteParam,
   formatDateTimeVn,
@@ -123,12 +124,28 @@ export function ArchiveRollDetailScreen() {
     staleTime: SIGNED_URL_STALE_TIME_MS,
   });
 
+  useRefreshOnFocus(() => {
+    if (archiveRollId !== null) {
+      void detailQuery.refetch();
+    }
+  });
+
   const sortedPreviews = [...(detailQuery.data?.previews ?? [])].sort(
     (a, b) => a.frameNumber - b.frameNumber,
   );
 
   return (
-    <Screen testID="orders.archive-detail.screen" scroll edges="top">
+    <Screen
+      testID="orders.archive-detail.screen"
+      scroll
+      edges="top"
+      refreshing={detailQuery.isRefetching}
+      onRefresh={() => {
+        if (archiveRollId !== null) {
+          void detailQuery.refetch();
+        }
+      }}
+    >
       <VStack gap="md">
         <HStack align="center" justify="between" className="pt-2">
           <HStack gap="sm" align="center" className="flex-1 min-w-0">

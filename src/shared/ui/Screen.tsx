@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cn } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
+import { OfflineBanner } from './OfflineBanner';
 
 export type ScreenProps = {
   readonly children: ReactNode;
@@ -14,6 +15,9 @@ export type ScreenProps = {
   readonly footer?: ReactNode;
   readonly className?: string;
   readonly centerContent?: boolean;
+  readonly refreshing?: boolean;
+  readonly onRefresh?: () => void;
+  readonly showOfflineBanner?: boolean;
 };
 
 export function Screen({
@@ -26,12 +30,16 @@ export function Screen({
   footer,
   className,
   centerContent = false,
+  refreshing = false,
+  onRefresh,
+  showOfflineBanner = true,
 }: ScreenProps) {
   const insets = useSafeAreaInsets();
   const { palette } = useTheme();
 
   const innerContent = scroll ? (
     <ScrollView
+      testID={`${testID}.scroll`}
       contentContainerClassName={cn(
         padded && 'px-4 py-4',
         centerContent && 'flex-grow justify-center',
@@ -42,6 +50,16 @@ export function Screen({
         justifyContent: centerContent ? 'center' : undefined,
       }}
       keyboardShouldPersistTaps="handled"
+      refreshControl={
+        onRefresh ? (
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={palette.brand}
+            colors={[palette.brand]}
+          />
+        ) : undefined
+      }
     >
       <View className={cn('w-full max-w-lg self-center', centerContent && 'flex-1 justify-center')}>
         {children}
@@ -71,6 +89,7 @@ export function Screen({
       }}
     >
       {header}
+      {showOfflineBanner ? <OfflineBanner /> : null}
       <KeyboardAvoidingView
         behavior={
           Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined

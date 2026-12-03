@@ -8,6 +8,7 @@ export const PRIVATE_QUERY_ROOTS = [
   filmLinkQueryKeys.archive.all,
   filmLinkQueryKeys.chatbot.all,
   filmLinkQueryKeys.negativePreview.all,
+  filmLinkQueryKeys.notifications.all,
   filmLinkQueryKeys.payments.all,
 ] as const;
 
@@ -44,7 +45,7 @@ export function createQueryClient(): QueryClient {
         retry: shouldRetryQuery,
         staleTime: DEFAULT_STALE_TIME_MS,
         gcTime: DEFAULT_GC_TIME_MS,
-        refetchOnWindowFocus: false,
+        refetchOnWindowFocus: true,
         refetchOnReconnect: true,
       },
       mutations: { retry: 0 },

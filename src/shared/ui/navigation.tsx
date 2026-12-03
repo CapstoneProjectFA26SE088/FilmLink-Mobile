@@ -44,3 +44,16 @@ export function useTabScreenTheme(): TabsOptions {
     },
   };
 }
+
+export const MODAL_SCREEN_OPTIONS = {
+  presentation: 'modal',
+  animation: 'slide_from_bottom',
+} as const;
+
+export function useRootStackOptions() {
+  const { palette } = useTheme();
+  return {
+    headerShown: false,
+    contentStyle: { backgroundColor: palette.background },
+  } as const;
+}
