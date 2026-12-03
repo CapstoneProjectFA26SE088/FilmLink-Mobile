@@ -1,25 +1,270 @@
-import { type ConsignmentListing, MAX_OFFER_ROUNDS } from '@/shared/domain';
+import type { ConsignmentListingSummaryResponse } from '@/shared/api';
+import {
+  ConditionCheckCode,
+  ConditionCheckResult,
+  ConditionConclusion,
+  ConditionGrade,
+  ConsignmentBookingStatus,
+  ConsignmentItemType,
+  ConsignmentSaleStatus,
+  ErrorCode,
+} from '@/shared/domain';
+import {
+  getErrorMessage,
+  hasErrorCode,
+  isNetworkError,
+  normalizeProblemDetail,
+  VIETNAM_TIMEZONE,
+} from '@/shared/lib';
+import type { BadgeTone } from '@/shared/ui';
 
-export function filterListingsByCategory(
-  listings: readonly ConsignmentListing[],
-  category: string,
-): readonly ConsignmentListing[] {
-  if (!category || category === 'Tất cả') {
-    return listings;
-  }
-  return listings.filter((item) => item.category === category);
+export type BookingDateOption = {
+  readonly value: string;
+  readonly label: string;
+};
+
+export const CONSIGNMENT_ITEM_TYPE_OPTIONS: readonly {
+  readonly value: ConsignmentItemType;
+  readonly label: string;
+}[] = [
+  { value: ConsignmentItemType.CAMERA_BODY, label: 'Thân máy' },
+  { value: ConsignmentItemType.LENS, label: 'Ống kính' },
+  { value: ConsignmentItemType.FILM, label: 'Phim cuộn' },
+];
+
+export const CONSIGNMENT_CATALOG_TYPE_FILTERS: readonly {
+  readonly value: ConsignmentItemType | 'ALL';
+  readonly label: string;
+}[] = [{ value: 'ALL', label: 'Tất cả' }, ...CONSIGNMENT_ITEM_TYPE_OPTIONS];
+
+export const CONSIGNMENT_GRADE_FILTERS: readonly {
+  readonly value: ConditionGrade | 'ALL';
+  readonly label: string;
+}[] = [
+  { value: 'ALL', label: 'Mọi hạng' },
+  { value: ConditionGrade.A, label: 'Hạng A' },
+  { value: ConditionGrade.B, label: 'Hạng B' },
+  { value: ConditionGrade.C, label: 'Hạng C' },
+  { value: ConditionGrade.D, label: 'Hạng D' },
+];
+
+const ITEM_TYPE_LABELS: Readonly<Record<ConsignmentItemType, string>> = {
+  [ConsignmentItemType.CAMERA_BODY]: 'Thân máy',
+  [ConsignmentItemType.LENS]: 'Ống kính',
+  [ConsignmentItemType.FILM]: 'Phim cuộn',
+};
+
+const GRADE_LABELS: Readonly<Record<ConditionGrade, string>> = {
+  [ConditionGrade.A]: 'Hạng A (Rất đẹp)',
+  [ConditionGrade.B]: 'Hạng B (Tốt)',
+  [ConditionGrade.C]: 'Hạng C (Khá)',
+  [ConditionGrade.D]: 'Hạng D (Cũ)',
+};
+
+const CONCLUSION_LABELS: Readonly<Record<ConditionConclusion, string>> = {
+  [ConditionConclusion.ACCEPTED]: 'Đạt kiểm định Lab',
+  [ConditionConclusion.DECLINED]: 'Không đạt kiểm định',
+};
+
+const CHECK_CODE_LABELS: Readonly<Record<ConditionCheckCode, string>> = {
+  [ConditionCheckCode.SHUTTER]: 'Tốc độ màn trập',
+  [ConditionCheckCode.LIGHT_METERING]: 'Đo sáng',
+  [ConditionCheckCode.MIRROR]: 'Gương lật',
+  [ConditionCheckCode.BATTERY_COMPARTMENT]: 'Khoang pin',
+  [ConditionCheckCode.LIGHT_SEALS]: 'Gioăng chắn sáng',
+  [ConditionCheckCode.FRAME_COUNTER]: 'Bộ đếm kiểu',
+  [ConditionCheckCode.FUNGUS]: 'Nấm rễ tre',
+  [ConditionCheckCode.SCRATCHES]: 'Trầy xước kính',
+  [ConditionCheckCode.HAZE]: 'Mù thấu kính',
+  [ConditionCheckCode.APERTURE]: 'Vòng khẩu độ',
+  [ConditionCheckCode.FOCUS_RING]: 'Vòng lấy nét',
+  [ConditionCheckCode.MOUNT]: 'Ngàm gắn',
+  [ConditionCheckCode.EXPIRY_DATE]: 'Hạn sử dụng phim',
+  [ConditionCheckCode.STORAGE_CONDITIONS]: 'Điều kiện bảo quản',
+  [ConditionCheckCode.FACTORY_SEAL]: 'Tem niêm phong hãng',
+};
+
+const CHECK_RESULT_LABELS: Readonly<Record<ConditionCheckResult, string>> = {
+  [ConditionCheckResult.PASS]: 'Đạt',
+  [ConditionCheckResult.DEFECTIVE]: 'Có lỗi',
+  [ConditionCheckResult.NOT_CHECKABLE]: 'Không kiểm tra được',
+};
+
+const CHECK_RESULT_TONES: Readonly<Record<ConditionCheckResult, BadgeTone>> = {
+  [ConditionCheckResult.PASS]: 'success',
+  [ConditionCheckResult.DEFECTIVE]: 'danger',
+  [ConditionCheckResult.NOT_CHECKABLE]: 'warning',
+};
+
+const BOOKING_STATUS_LABELS: Readonly<Record<ConsignmentBookingStatus, string>> = {
+  [ConsignmentBookingStatus.BOOKED]: 'Đã đặt lịch',
+  [ConsignmentBookingStatus.CHECKED_IN]: 'Đã nhận máy tại Lab',
+  [ConsignmentBookingStatus.CANCELLED]: 'Đã hủy',
+  [ConsignmentBookingStatus.MISSED]: 'Trễ hẹn',
+};
+
+const SALE_STATUS_LABELS: Readonly<Record<ConsignmentSaleStatus, string>> = {
+  [ConsignmentSaleStatus.AWAITING_PAYMENT]: 'Chờ thanh toán',
+  [ConsignmentSaleStatus.AWAITING_HANDOVER]: 'Chờ nhận tại Lab',
+  [ConsignmentSaleStatus.IN_DELIVERY]: 'Đang giao hàng',
+  [ConsignmentSaleStatus.COMPLETED]: 'Đã hoàn tất',
+  [ConsignmentSaleStatus.CANCELLED]: 'Đã hủy',
+  [ConsignmentSaleStatus.RETURNED]: 'Đã hoàn trả',
+};
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+function formatVnDateParts(date: Date): {
+  readonly isoDate: string;
+  readonly displayDayMonth: string;
+} {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: VIETNAM_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date);
+
+  const year = parts.find((part) => part.type === 'year')?.value ?? '1970';
+  const month = parts.find((part) => part.type === 'month')?.value ?? '01';
+  const day = parts.find((part) => part.type === 'day')?.value ?? '01';
+  return {
+    isoDate: `${year}-${month}-${day}`,
+    displayDayMonth: `${day}/${month}`,
+  };
 }
 
-export function getOfferRoundsMeta(offersCount: number): {
-  readonly roundsUsed: number;
-  readonly roundsRemaining: number;
-  readonly canOffer: boolean;
-} {
-  const safeCount = Math.max(0, offersCount);
-  const roundsRemaining = Math.max(0, MAX_OFFER_ROUNDS - safeCount);
-  return {
-    roundsUsed: safeCount,
-    roundsRemaining,
-    canOffer: roundsRemaining > 0,
-  };
+function formatVnTime(isoTimestamp: string): string {
+  const parsed = new Date(isoTimestamp);
+  if (Number.isNaN(parsed.getTime())) {
+    return isoTimestamp;
+  }
+  return new Intl.DateTimeFormat('vi-VN', {
+    timeZone: VIETNAM_TIMEZONE,
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(parsed);
+}
+
+export function filterPublicListings(
+  listings: readonly ConsignmentListingSummaryResponse[],
+  itemType: ConsignmentItemType | 'ALL',
+  grade: ConditionGrade | 'ALL',
+): readonly ConsignmentListingSummaryResponse[] {
+  return listings.filter((listing) => {
+    const matchesType = itemType === 'ALL' || listing.itemType === itemType;
+    const matchesGrade = grade === 'ALL' || listing.overallGrade === grade;
+    return matchesType && matchesGrade;
+  });
+}
+
+export function buildUpcomingBookingDates(
+  now: Date = new Date(),
+  count: number = 7,
+): readonly BookingDateOption[] {
+  const safeCount = Math.max(1, Math.min(30, Math.trunc(count)));
+  const options: BookingDateOption[] = [];
+  const baseMs = now.getTime();
+
+  for (let offset = 0; offset < safeCount; offset += 1) {
+    const target = new Date(baseMs + offset * MS_PER_DAY);
+    const { isoDate, displayDayMonth } = formatVnDateParts(target);
+    options.push({
+      value: isoDate,
+      label: offset === 0 ? `Hôm nay (${displayDayMonth})` : displayDayMonth,
+    });
+  }
+
+  return options;
+}
+
+export function formatConsignmentSlotRange(slotStartAt: string, slotEndAt: string): string {
+  return `${formatVnTime(slotStartAt)} – ${formatVnTime(slotEndAt)}`;
+}
+
+export function getItemTypeLabel(itemType: ConsignmentItemType | null | undefined): string {
+  return itemType ? ITEM_TYPE_LABELS[itemType] : 'Thiết bị analog';
+}
+
+export function getConditionGradeLabel(grade: ConditionGrade | null | undefined): string {
+  return grade ? GRADE_LABELS[grade] : 'Chưa phân hạng';
+}
+
+export function getConditionConclusionLabel(conclusion: ConditionConclusion): string {
+  return CONCLUSION_LABELS[conclusion];
+}
+
+export function getCheckCodeLabel(code: ConditionCheckCode): string {
+  return CHECK_CODE_LABELS[code];
+}
+
+export function getCheckResultLabel(result: ConditionCheckResult): string {
+  return CHECK_RESULT_LABELS[result];
+}
+
+export function getCheckResultTone(result: ConditionCheckResult): BadgeTone {
+  return CHECK_RESULT_TONES[result];
+}
+
+export function getBookingStatusLabel(status: ConsignmentBookingStatus): string {
+  return BOOKING_STATUS_LABELS[status];
+}
+
+export function getSaleStatusLabel(status: ConsignmentSaleStatus): string {
+  return SALE_STATUS_LABELS[status];
+}
+
+const CONSIGNMENT_ERROR_MESSAGES: readonly (readonly [ErrorCode, string])[] = [
+  [ErrorCode.CONSIGNMENT_NOT_ACCEPTING, 'Film Lab này hiện chưa mở nhận ký gửi thiết bị.'],
+  [ErrorCode.CONSIGNMENT_SLOT_FULL, 'Khung giờ bạn chọn đã đầy. Vui lòng chọn khung giờ khác.'],
+  [ErrorCode.CONSIGNMENT_SLOT_INVALID, 'Khung giờ hẹn không hợp lệ hoặc ngoài giờ mở cửa của Lab.'],
+  [
+    ErrorCode.CONSIGNMENT_BOOKING_LIMIT_EXCEEDED,
+    'Bạn đã đạt giới hạn lịch hẹn ký gửi đang chờ kiểm định.',
+  ],
+  [ErrorCode.CONSIGNMENT_OFFER_NOT_FOUND, 'Không tìm thấy đề xuất giá thuộc tài khoản của bạn.'],
+  [ErrorCode.CONSIGNMENT_LISTING_NOT_FOUND, 'Tin đăng ký gửi không tồn tại hoặc đã ngừng mở bán.'],
+  [ErrorCode.CONSIGNMENT_ITEM_NOT_FOUND, 'Không tìm thấy thiết bị ký gửi hoặc biên bản kiểm định.'],
+  [
+    ErrorCode.CONSIGNMENT_LISTING_UNAVAILABLE,
+    'Thiết bị này đã có người đặt mua hoặc tạm khóa thanh toán.',
+  ],
+  [
+    ErrorCode.CONSIGNMENT_SELF_PURCHASE_FORBIDDEN,
+    'Bạn không thể tự mua thiết bị ký gửi của chính mình.',
+  ],
+  [
+    ErrorCode.CONSIGNMENT_STATUS_CONFLICT,
+    'Trạng thái ký gửi không còn hợp lệ để thực hiện thao tác này.',
+  ],
+  [
+    ErrorCode.PAYMENT_GATEWAY_NOT_CONFIGURED,
+    'Cổng thanh toán VNPay tạm thời chưa sẵn sàng trên máy chủ.',
+  ],
+  [ErrorCode.PAYMENT_NOT_FOUND, 'Không tìm thấy giao dịch thanh toán tương ứng.'],
+  [ErrorCode.LAB_NOT_FOUND, 'Không tìm thấy Film Lab được chọn.'],
+  [ErrorCode.PAYOUT_ACCOUNT_NOT_FOUND, 'Bạn chưa thiết lập tài khoản ngân hàng nhận tiền ký gửi.'],
+];
+
+export function mapConsignmentApiError(
+  error: unknown,
+  fallback = 'Không thể xử lý yêu cầu ký gửi.',
+): string {
+  if (isNetworkError(error)) {
+    return 'Không thể kết nối máy chủ FilmLink. Vui lòng kiểm tra mạng và thử lại.';
+  }
+  const detail = normalizeProblemDetail(error);
+  if (detail.status === 401) {
+    return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để tiếp tục.';
+  }
+  if (detail.status === 403) {
+    return 'Tài khoản của bạn không có quyền thực hiện thao tác này.';
+  }
+  for (const [code, message] of CONSIGNMENT_ERROR_MESSAGES) {
+    if (hasErrorCode(error, code)) {
+      return message;
+    }
+  }
+  return getErrorMessage(error, fallback);
 }

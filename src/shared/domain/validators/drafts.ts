@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { HandoverMethod, PaymentMethod } from '../enums';
+import { ConsignmentItemType, HandoverMethod, PaymentMethod } from '../enums';
 
 export const LabSelectionDraftSchema = z.object({
   activeTab: z.enum(['directory', 'booking']),
@@ -21,12 +21,13 @@ export const OrderActionDraftSchema = z.object({
 export type OrderActionDraft = z.infer<typeof OrderActionDraftSchema>;
 
 export const ConsignmentDraftSchema = z.object({
-  title: z.string(),
-  category: z.enum(['Máy ảnh cơ', 'Ống kính', 'Phim cuộn', 'Phụ kiện buồng tối']),
-  brand: z.string(),
-  priceText: z.string(),
-  holdingLabName: z.string(),
-  description: z.string(),
+  filmLabId: z.number().int().positive().nullable(),
+  bookingDate: z.string(),
+  slotStartAt: z.string().nullable(),
+  itemType: z.enum(ConsignmentItemType),
+  itemName: z.string(),
+  sellerDescription: z.string(),
+  desiredPriceText: z.string(),
 });
 
 export type ConsignmentDraft = z.infer<typeof ConsignmentDraftSchema>;
