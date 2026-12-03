@@ -142,7 +142,7 @@ export function getRealtimeInvalidationKeys(event: RealtimeEvent): readonly (rea
         filmLinkQueryKeys.payments.byOrder(event.orderId),
       );
     } else {
-      keys.push(filmLinkQueryKeys.payments.all);
+      keys.push(filmLinkQueryKeys.payments.all, filmLinkQueryKeys.marketplace.all);
     }
     if (event.transactionCode) {
       keys.push(filmLinkQueryKeys.payments.byCode(event.transactionCode));

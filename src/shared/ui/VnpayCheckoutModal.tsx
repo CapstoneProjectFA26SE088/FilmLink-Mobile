@@ -91,9 +91,16 @@ function VnpayVerifyingBody() {
   );
 }
 
-function formatVnpayOrderLabel(serviceOrderId: number | null, isSandboxSpike: boolean): string {
+function formatVnpayOrderLabel(
+  serviceOrderId: number | null,
+  consignmentSaleId: number | null,
+  isSandboxSpike: boolean,
+): string {
   if (serviceOrderId !== null) {
     return `#${serviceOrderId}`;
+  }
+  if (consignmentSaleId !== null) {
+    return `Ký gửi #${consignmentSaleId}`;
   }
   return isSandboxSpike ? 'Sandbox (chưa gắn đơn hàng)' : 'Chưa liên kết đơn hàng';
 }
@@ -138,7 +145,11 @@ function VnpayResultBody({
 }) {
   const isSuccess = result.success || result.responseCode === '00';
   const summaryMessage = result.message?.trim() || describeVnpayResponseCode(result.responseCode);
-  const orderText = formatVnpayOrderLabel(result.serviceOrderId, isSandboxSpike);
+  const orderText = formatVnpayOrderLabel(
+    result.serviceOrderId,
+    result.consignmentSaleId,
+    isSandboxSpike,
+  );
   const amountText = result.amountVnd !== null ? formatVnd(result.amountVnd) : '—';
 
   return (

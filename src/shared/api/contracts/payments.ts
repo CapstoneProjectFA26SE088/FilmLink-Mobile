@@ -109,3 +109,23 @@ export type PaymentReturnResponse = z.infer<typeof PaymentReturnResponseSchema>;
 
 export const VnpayReturnQueryParamsSchema = z.record(z.string(), z.string());
 export type VnpayReturnQueryParams = z.infer<typeof VnpayReturnQueryParamsSchema>;
+
+export const UpdatePayoutAccountRequestSchema = z.object({
+  bankName: z.string().trim().min(1).max(100),
+  bankAccountNumber: z
+    .string()
+    .trim()
+    .regex(/^[0-9]{6,30}$/),
+  accountHolderName: z.string().trim().min(2).max(100),
+});
+export type UpdatePayoutAccountRequest = z.infer<typeof UpdatePayoutAccountRequestSchema>;
+
+export const PayoutAccountResponseSchema = z.object({
+  id: PositiveIdSchema,
+  filmLabId: PositiveIdSchema.nullable(),
+  bankName: z.string().min(1),
+  bankAccountNumber: z.string().min(1),
+  accountHolderName: z.string().min(1),
+  updatedAt: IsoTimestampSchema,
+});
+export type PayoutAccountResponse = z.infer<typeof PayoutAccountResponseSchema>;

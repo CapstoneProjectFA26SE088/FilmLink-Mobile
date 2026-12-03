@@ -8,6 +8,7 @@ export type MediaImageProps = {
   readonly testID?: string;
   readonly className?: string;
   readonly resizeMode?: 'cover' | 'contain';
+  readonly onError?: () => void;
 };
 
 export function MediaImage({
@@ -16,6 +17,7 @@ export function MediaImage({
   testID,
   className,
   resizeMode = 'cover',
+  onError,
 }: MediaImageProps) {
   const { palette } = useTheme();
   if (!isAllowedMediaUri(uri)) {
@@ -35,6 +37,7 @@ export function MediaImage({
       source={{ uri }}
       accessibilityLabel={accessibilityLabel}
       resizeMode={resizeMode}
+      onError={onError}
       className={cn('h-44 w-full rounded', className)}
       style={{ backgroundColor: palette.surfaceMuted }}
     />
