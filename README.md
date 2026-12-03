@@ -2,7 +2,7 @@
 
 React Native + Expo SDK 58 + Expo Router + NativeWind v4 mobile client for FilmLink (`Mobile/` workspace, package `expo-foundation`, Expo app `FilmLink`, URL scheme `filmlink`), verified by deterministic code-level checks and generated verification reports. User-facing UI copy is in Vietnamese.
 
-##Download preview apk
+## Download preview apk
 https://expo.dev/accounts/capstoneprojectfa26se088/projects/film-link/builds/c2810bbb-df63-4288-b8b8-247fe40e609f
 
 ## Prerequisites & Quick Start
