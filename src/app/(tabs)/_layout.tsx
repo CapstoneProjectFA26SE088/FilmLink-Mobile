@@ -18,10 +18,7 @@ export default function TabsLayout() {
         name="expert"
         options={tabScreenOptions('Chuyên gia', 'sparkles-outline', isExpert ? undefined : null)}
       />
-      <Tabs.Screen
-        name="marketplace"
-        options={tabScreenOptions('Chợ phim', 'pricetag-outline', null)}
-      />
+      <Tabs.Screen name="marketplace" options={tabScreenOptions('Chợ phim', 'pricetag-outline')} />
       <Tabs.Screen
         name="community"
         options={tabScreenOptions('Cộng đồng', 'people-outline', null)}

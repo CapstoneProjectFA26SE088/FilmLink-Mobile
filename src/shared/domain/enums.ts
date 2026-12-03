@@ -264,6 +264,24 @@ export const ErrorCode = {
   AI_PREVIEW_FREE_QUOTA_EXCEEDED: 'AI_PREVIEW_FREE_QUOTA_EXCEEDED',
   PRINT_SIZE_NOT_SUPPORTED_BY_LAB: 'PRINT_SIZE_NOT_SUPPORTED_BY_LAB',
   SCAN_FILE_NOT_FOUND: 'SCAN_FILE_NOT_FOUND',
+  CONSIGNMENT_NOT_ACCEPTING: 'CONSIGNMENT_NOT_ACCEPTING',
+  CONSIGNMENT_SLOT_FULL: 'CONSIGNMENT_SLOT_FULL',
+  CONSIGNMENT_SLOT_INVALID: 'CONSIGNMENT_SLOT_INVALID',
+  CONSIGNMENT_BOOKING_LIMIT_EXCEEDED: 'CONSIGNMENT_BOOKING_LIMIT_EXCEEDED',
+  CONSIGNMENT_BOOKING_NOT_FOUND: 'CONSIGNMENT_BOOKING_NOT_FOUND',
+  CONSIGNMENT_ITEM_NOT_FOUND: 'CONSIGNMENT_ITEM_NOT_FOUND',
+  CONSIGNMENT_OFFER_NOT_FOUND: 'CONSIGNMENT_OFFER_NOT_FOUND',
+  CONSIGNMENT_LISTING_NOT_FOUND: 'CONSIGNMENT_LISTING_NOT_FOUND',
+  CONSIGNMENT_LISTING_UNAVAILABLE: 'CONSIGNMENT_LISTING_UNAVAILABLE',
+  CONSIGNMENT_SALE_NOT_FOUND: 'CONSIGNMENT_SALE_NOT_FOUND',
+  CONSIGNMENT_STATUS_CONFLICT: 'CONSIGNMENT_STATUS_CONFLICT',
+  CONSIGNMENT_CHECK_CODE_INVALID: 'CONSIGNMENT_CHECK_CODE_INVALID',
+  CONSIGNMENT_SELF_PURCHASE_FORBIDDEN: 'CONSIGNMENT_SELF_PURCHASE_FORBIDDEN',
+  PAYOUT_ACCOUNT_NOT_FOUND: 'PAYOUT_ACCOUNT_NOT_FOUND',
+  PAYOUT_ACCOUNT_REQUIRED: 'PAYOUT_ACCOUNT_REQUIRED',
+  PAYOUT_NOT_FOUND: 'PAYOUT_NOT_FOUND',
+  PAYOUT_INVALID_STATE: 'PAYOUT_INVALID_STATE',
+  PAYOUT_RECEIPT_REQUIRED: 'PAYOUT_RECEIPT_REQUIRED',
 } as const;
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 
@@ -297,3 +315,157 @@ export const ArticleStatus = {
   KB_APPROVED: 'KB_APPROVED',
 } as const;
 export type ArticleStatus = (typeof ArticleStatus)[keyof typeof ArticleStatus];
+
+export const ConsignmentItemType = {
+  CAMERA_BODY: 'CAMERA_BODY',
+  LENS: 'LENS',
+  FILM: 'FILM',
+} as const;
+export type ConsignmentItemType = (typeof ConsignmentItemType)[keyof typeof ConsignmentItemType];
+
+export const ConsignmentBookingStatus = {
+  BOOKED: 'BOOKED',
+  CHECKED_IN: 'CHECKED_IN',
+  CANCELLED: 'CANCELLED',
+  MISSED: 'MISSED',
+} as const;
+export type ConsignmentBookingStatus =
+  (typeof ConsignmentBookingStatus)[keyof typeof ConsignmentBookingStatus];
+
+export const ConsignmentItemStatus = {
+  AWAITING_DROP_OFF: 'AWAITING_DROP_OFF',
+  AWAITING_INSPECTION: 'AWAITING_INSPECTION',
+  AWAITING_SELLER_CONFIRMATION: 'AWAITING_SELLER_CONFIRMATION',
+  NEGOTIATING: 'NEGOTIATING',
+  READY_TO_LIST: 'READY_TO_LIST',
+  LISTED: 'LISTED',
+  SOLD: 'SOLD',
+  AWAITING_COLLECTION: 'AWAITING_COLLECTION',
+  COLLECTED: 'COLLECTED',
+  CANCELLED: 'CANCELLED',
+  LOST_OR_DAMAGED: 'LOST_OR_DAMAGED',
+} as const;
+export type ConsignmentItemStatus =
+  (typeof ConsignmentItemStatus)[keyof typeof ConsignmentItemStatus];
+
+export const ConsignmentClosingReason = {
+  DECLINED_AT_INSPECTION: 'DECLINED_AT_INSPECTION',
+  GRADE_DISPUTED: 'GRADE_DISPUTED',
+  NEGOTIATION_FAILED: 'NEGOTIATION_FAILED',
+  WITHDRAWN_BY_SELLER: 'WITHDRAWN_BY_SELLER',
+  EXPIRED_NO_RESPONSE: 'EXPIRED_NO_RESPONSE',
+  TAKEN_BACK_AT_EXPIRY: 'TAKEN_BACK_AT_EXPIRY',
+  REMOVED_BY_MODERATOR: 'REMOVED_BY_MODERATOR',
+  BOOKING_MISSED: 'BOOKING_MISSED',
+  RETURNED_BY_BUYER: 'RETURNED_BY_BUYER',
+  LOST_OR_DAMAGED_AT_LAB: 'LOST_OR_DAMAGED_AT_LAB',
+} as const;
+export type ConsignmentClosingReason =
+  (typeof ConsignmentClosingReason)[keyof typeof ConsignmentClosingReason];
+
+export const ConditionConclusion = {
+  ACCEPTED: 'ACCEPTED',
+  DECLINED: 'DECLINED',
+} as const;
+export type ConditionConclusion = (typeof ConditionConclusion)[keyof typeof ConditionConclusion];
+
+export const ConditionGrade = {
+  A: 'A',
+  B: 'B',
+  C: 'C',
+  D: 'D',
+} as const;
+export type ConditionGrade = (typeof ConditionGrade)[keyof typeof ConditionGrade];
+
+export const ConditionCheckCode = {
+  SHUTTER: 'SHUTTER',
+  LIGHT_METERING: 'LIGHT_METERING',
+  MIRROR: 'MIRROR',
+  BATTERY_COMPARTMENT: 'BATTERY_COMPARTMENT',
+  LIGHT_SEALS: 'LIGHT_SEALS',
+  FRAME_COUNTER: 'FRAME_COUNTER',
+  FUNGUS: 'FUNGUS',
+  SCRATCHES: 'SCRATCHES',
+  HAZE: 'HAZE',
+  APERTURE: 'APERTURE',
+  FOCUS_RING: 'FOCUS_RING',
+  MOUNT: 'MOUNT',
+  EXPIRY_DATE: 'EXPIRY_DATE',
+  STORAGE_CONDITIONS: 'STORAGE_CONDITIONS',
+  FACTORY_SEAL: 'FACTORY_SEAL',
+} as const;
+export type ConditionCheckCode = (typeof ConditionCheckCode)[keyof typeof ConditionCheckCode];
+
+export const ConditionCheckResult = {
+  PASS: 'PASS',
+  DEFECTIVE: 'DEFECTIVE',
+  NOT_CHECKABLE: 'NOT_CHECKABLE',
+} as const;
+export type ConditionCheckResult = (typeof ConditionCheckResult)[keyof typeof ConditionCheckResult];
+
+export const ConsignmentPhotoSource = {
+  SELLER: 'SELLER',
+  INSPECTION: 'INSPECTION',
+} as const;
+export type ConsignmentPhotoSource =
+  (typeof ConsignmentPhotoSource)[keyof typeof ConsignmentPhotoSource];
+
+export const PriceOfferPurpose = {
+  INITIAL: 'INITIAL',
+  PRICE_REDUCTION: 'PRICE_REDUCTION',
+  EXPIRY_REDUCTION: 'EXPIRY_REDUCTION',
+} as const;
+export type PriceOfferPurpose = (typeof PriceOfferPurpose)[keyof typeof PriceOfferPurpose];
+
+export const PriceOfferParty = {
+  LAB: 'LAB',
+  SELLER: 'SELLER',
+} as const;
+export type PriceOfferParty = (typeof PriceOfferParty)[keyof typeof PriceOfferParty];
+
+export const PriceOfferStatus = {
+  PENDING: 'PENDING',
+  ACCEPTED: 'ACCEPTED',
+  COUNTERED: 'COUNTERED',
+  REJECTED: 'REJECTED',
+  EXPIRED: 'EXPIRED',
+  WITHDRAWN: 'WITHDRAWN',
+} as const;
+export type PriceOfferStatus = (typeof PriceOfferStatus)[keyof typeof PriceOfferStatus];
+
+export const ConsignmentListingStatus = {
+  DRAFT: 'DRAFT',
+  ON_SALE: 'ON_SALE',
+  LOCKED: 'LOCKED',
+  SOLD: 'SOLD',
+  HIDDEN: 'HIDDEN',
+  AWAITING_COLLECTION: 'AWAITING_COLLECTION',
+  REMOVED: 'REMOVED',
+} as const;
+export type ConsignmentListingStatus =
+  (typeof ConsignmentListingStatus)[keyof typeof ConsignmentListingStatus];
+
+export const ConsignmentPaymentMethod = {
+  ONLINE: 'ONLINE',
+  PAY_AT_LAB: 'PAY_AT_LAB',
+} as const;
+export type ConsignmentPaymentMethod =
+  (typeof ConsignmentPaymentMethod)[keyof typeof ConsignmentPaymentMethod];
+
+export const ConsignmentHandoverMethod = {
+  PICKUP_AT_LAB: 'PICKUP_AT_LAB',
+  DELIVERY: 'DELIVERY',
+} as const;
+export type ConsignmentHandoverMethod =
+  (typeof ConsignmentHandoverMethod)[keyof typeof ConsignmentHandoverMethod];
+
+export const ConsignmentSaleStatus = {
+  AWAITING_PAYMENT: 'AWAITING_PAYMENT',
+  AWAITING_HANDOVER: 'AWAITING_HANDOVER',
+  IN_DELIVERY: 'IN_DELIVERY',
+  COMPLETED: 'COMPLETED',
+  CANCELLED: 'CANCELLED',
+  RETURNED: 'RETURNED',
+} as const;
+export type ConsignmentSaleStatus =
+  (typeof ConsignmentSaleStatus)[keyof typeof ConsignmentSaleStatus];

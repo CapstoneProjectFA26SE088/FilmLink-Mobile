@@ -14,6 +14,22 @@ import {
   type ChatbotMessageResponse,
   type ChatbotMessagesParams,
   ChatbotMessagesParamsSchema,
+  type ConsignmentBookingResponse,
+  ConsignmentBookingResponseSchema,
+  type ConsignmentListingDetailResponse,
+  ConsignmentListingDetailResponseSchema,
+  type ConsignmentListingListParams,
+  ConsignmentListingListParamsSchema,
+  type ConsignmentListingPageResponse,
+  ConsignmentListingPageResponseSchema,
+  type ConsignmentSaleResponse,
+  ConsignmentSaleResponseSchema,
+  ConsignmentSlotListSchema,
+  type ConsignmentSlotResponse,
+  type CreateConsignmentBookingRequest,
+  CreateConsignmentBookingRequestSchema,
+  type CreateConsignmentPurchaseRequest,
+  CreateConsignmentPurchaseRequestSchema,
   type CreateNegativePreviewSessionData,
   CreateNegativePreviewSessionDataSchema,
   type CreatePreviewPrintOrderRequest,
@@ -63,9 +79,13 @@ import {
   PaymentResponseSchema,
   type PaymentReturnResponse,
   PaymentReturnResponseSchema,
+  type PayoutAccountResponse,
+  PayoutAccountResponseSchema,
   PositiveIdSchema,
   type PreviewPrintOrderQuoteResponse,
   PreviewPrintOrderQuoteResponseSchema,
+  type PriceOfferResponse,
+  PriceOfferResponseSchema,
   type PrintSizeResponse,
   PrintSizeResponseSchema,
   type PublicFilmLabResponse,
@@ -112,6 +132,8 @@ import {
   UnlockNegativePreviewDownloadResponseSchema,
   type UnreadNotificationCountResponse,
   UnreadNotificationCountResponseSchema,
+  type UpdatePayoutAccountRequest,
+  UpdatePayoutAccountRequestSchema,
   type UserAccountResponse,
   UserAccountResponseSchema,
   type VerifyEmailRequest,
@@ -236,6 +258,28 @@ export type FilmLinkApi = {
     sessionId: number,
     payload: CreatePreviewPrintOrderRequest,
   ) => Promise<ServiceOrderResponse>;
+  readonly fetchConsignmentListings: (
+    params?: ConsignmentListingListParams,
+  ) => Promise<ConsignmentListingPageResponse>;
+  readonly fetchConsignmentListingDetail: (
+    listingId: number,
+  ) => Promise<ConsignmentListingDetailResponse>;
+  readonly fetchLabConsignmentSlots: (
+    labId: number,
+    date: string,
+  ) => Promise<readonly ConsignmentSlotResponse[]>;
+  readonly createConsignmentBooking: (
+    payload: CreateConsignmentBookingRequest,
+  ) => Promise<ConsignmentBookingResponse>;
+  readonly acceptConsignmentOffer: (offerId: number) => Promise<PriceOfferResponse>;
+  readonly createConsignmentPurchase: (
+    listingId: number,
+    payload: CreateConsignmentPurchaseRequest,
+  ) => Promise<ConsignmentSaleResponse>;
+  readonly fetchMyPayoutAccount: () => Promise<PayoutAccountResponse>;
+  readonly updateMyPayoutAccount: (
+    payload: UpdatePayoutAccountRequest,
+  ) => Promise<PayoutAccountResponse>;
 };
 
 export function createFilmLinkApi(client: HttpClient): FilmLinkApi {
@@ -499,5 +543,58 @@ export function createFilmLinkApi(client: HttpClient): FilmLinkApi {
         ServiceOrderResponseSchema,
       );
     },
+    fetchConsignmentListings: (params) => {
+      const query = ConsignmentListingListParamsSchema.parse(params ?? {});
+      return client.get('/public/consignment-listings', ConsignmentListingPageResponseSchema, {
+        auth: false,
+        query,
+      });
+    },
+    fetchConsignmentListingDetail: (listingId) => {
+      const id = PositiveIdSchema.parse(listingId);
+      return client.get(
+        `/public/consignment-listings/${id}`,
+        ConsignmentListingDetailResponseSchema,
+        {
+          auth: false,
+        },
+      );
+    },
+    fetchLabConsignmentSlots: (labId, date) => {
+      const id = PositiveIdSchema.parse(labId);
+      const safeDate = z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}$/)
+        .parse(date.trim());
+      return client.get(`/public/film-labs/${id}/consignment-slots`, ConsignmentSlotListSchema, {
+        auth: false,
+        query: { date: safeDate },
+      });
+    },
+    createConsignmentBooking: (payload) =>
+      client.post(
+        '/consignments/bookings',
+        CreateConsignmentBookingRequestSchema.parse(payload),
+        ConsignmentBookingResponseSchema,
+      ),
+    acceptConsignmentOffer: (offerId) => {
+      const id = PositiveIdSchema.parse(offerId);
+      return client.post(`/consignments/offers/${id}/accept`, {}, PriceOfferResponseSchema);
+    },
+    createConsignmentPurchase: (listingId, payload) => {
+      const id = PositiveIdSchema.parse(listingId);
+      return client.post(
+        `/consignment-listings/${id}/purchases`,
+        CreateConsignmentPurchaseRequestSchema.parse(payload),
+        ConsignmentSaleResponseSchema,
+      );
+    },
+    fetchMyPayoutAccount: () => client.get('/me/payout-account', PayoutAccountResponseSchema),
+    updateMyPayoutAccount: (payload) =>
+      client.put(
+        '/me/payout-account',
+        UpdatePayoutAccountRequestSchema.parse(payload),
+        PayoutAccountResponseSchema,
+      ),
   };
 }

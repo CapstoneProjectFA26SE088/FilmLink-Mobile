@@ -142,4 +142,12 @@ export const {
   fetchLabPrintPrices,
   quoteNegativePreviewPrintOrder,
   createNegativePreviewPrintOrder,
+  fetchConsignmentListings,
+  fetchConsignmentListingDetail,
+  fetchLabConsignmentSlots,
+  createConsignmentBooking,
+  acceptConsignmentOffer,
+  createConsignmentPurchase,
+  fetchMyPayoutAccount,
+  updateMyPayoutAccount,
 } = filmLinkApi;
