@@ -1,9 +1,14 @@
 import { z } from 'zod';
 import type {
+  ConfirmedProfileRequest,
   CreateServiceOrderRequest,
   FilmLabOpeningHour,
+  OrderPrintLineRequest,
   PublicFilmLabResponse,
+  PublicPrintPriceTier,
   PublicServicePackage,
+  ScanPrintProfile,
+  ScanPrintProfileRangesResponse,
   SubmitServiceOrderRequest,
 } from '@/shared/api';
 import {
@@ -17,7 +22,9 @@ import {
   MIN_PUSH_PULL_STOPS,
   MIN_ROLL_COUNT,
   MIN_SHOOTING_ISO,
+  PaperSurface,
   PaymentMethod,
+  ProfileSource,
   ServiceTier,
 } from '@/shared/domain';
 import { getErrorMessage, hasErrorCode, isNetworkError } from '@/shared/lib';
@@ -37,6 +44,8 @@ export type LiveBookingInput = {
   readonly filmLabId: number;
   readonly paymentMethod?: typeof PaymentMethod.PAY_AT_LAB | typeof PaymentMethod.ONLINE;
   readonly rolls: readonly LiveBookingRollInput[];
+  readonly printLines?: readonly OrderPrintLineRequest[];
+  readonly profile?: ConfirmedProfileRequest | null;
   readonly filmHandoverMethod: HandoverMethod;
   readonly specialRequest?: string;
   readonly customerAddressLine?: string;
@@ -46,6 +55,35 @@ export type LiveBookingInput = {
   readonly pickupWindowStartAt?: string;
   readonly pickupWindowEndAt?: string;
 };
+
+export const LiveBookingPrintLineDraftSchema = z.object({
+  id: z.string().min(1),
+  printSizeId: z.number().int().positive(),
+  quantity: z.number().int().min(1).max(500),
+  rollSequence: z.number().int().min(1).max(20).nullable(),
+});
+export type LiveBookingPrintLineDraft = z.infer<typeof LiveBookingPrintLineDraftSchema>;
+
+export const LiveBookingProfileDraftSchema = z.object({
+  source: z.enum(ProfileSource),
+  profile: z.object({
+    scan: z.object({
+      temperature: z.number().int().min(-100).max(100),
+      tint: z.number().int().min(-100).max(100),
+      saturation: z.number().int().min(-100).max(100),
+      contrast: z.number().int().min(-100).max(100),
+      density: z.number().min(-2).max(2),
+    }),
+    print: z.object({
+      brightness: z.number().int().min(-100).max(100),
+      cyan: z.number().int().min(-50).max(50),
+      magenta: z.number().int().min(-50).max(50),
+      yellow: z.number().int().min(-50).max(50),
+      paperSurface: z.enum(PaperSurface),
+    }),
+  }),
+});
+export type LiveBookingProfileDraft = z.infer<typeof LiveBookingProfileDraftSchema>;
 
 export const LiveBookingRollDraftSchema = z.object({
   id: z.string().min(1),
@@ -65,6 +103,8 @@ export const LiveBookingDraftSchema = z.object({
     .enum([PaymentMethod.PAY_AT_LAB, PaymentMethod.ONLINE])
     .default(PaymentMethod.PAY_AT_LAB),
   rolls: z.array(LiveBookingRollDraftSchema).min(MIN_ROLL_COUNT).max(MAX_ROLL_COUNT),
+  printLines: z.array(LiveBookingPrintLineDraftSchema).max(20).optional().default([]),
+  confirmedProfile: LiveBookingProfileDraftSchema.nullable().optional().default(null),
   handoverMethod: z.enum([HandoverMethod.SELF_DROP_OFF, HandoverMethod.PICKUP]),
   specialRequest: z.string(),
   customerAddressLine: z.string(),
@@ -186,6 +226,14 @@ const SERVICE_ERROR_MESSAGES: ReadonlyArray<readonly [ErrorCode, string]> = [
   [ErrorCode.ORDER_FILM_STOCK_INVALID, 'Thông tin dòng phim không hợp lệ.'],
   [ErrorCode.ORDER_OPTION_NOT_SUPPORTED, 'Phương thức hoặc tùy chọn đơn hàng chưa được hỗ trợ.'],
   [ErrorCode.ORDER_SCHEDULE_INFEASIBLE, 'Lịch hẹn hiện tại không khả dụng tại Phòng Lab.'],
+  [
+    ErrorCode.ORDER_PRINT_SIZE_NOT_OFFERED,
+    'Khổ ảnh in đã chọn không được Phòng Lab hỗ trợ hoặc tạm ngừng.',
+  ],
+  [
+    ErrorCode.AI_PROFILE_NOT_RELEVANT,
+    'Mô tả chưa liên quan đến màu sắc hoặc phong cách scan/in. Hãy mô tả rõ tone màu mong muốn.',
+  ],
 ];
 
 function formatOpeningSlot(hour: FilmLabOpeningHour): string {
@@ -331,6 +379,17 @@ function toOrderRollPayload(roll: LiveBookingRollInput) {
 export function buildLiveOrderPayload(input: LiveBookingInput): CreateServiceOrderRequest {
   const specialRequest = trimToOptional(input.specialRequest, 500);
   const rolls = input.rolls.slice(0, MAX_ROLL_COUNT).map(toOrderRollPayload);
+  const printLines = input.printLines?.slice(0, 20).map((line) => ({
+    printSizeId: line.printSizeId,
+    quantity: clampPrintQuantity(line.quantity, 0),
+    rollSequence:
+      line.rollSequence !== null &&
+      line.rollSequence !== undefined &&
+      line.rollSequence >= 1 &&
+      line.rollSequence <= rolls.length
+        ? line.rollSequence
+        : null,
+  }));
 
   return {
     filmLabId: input.filmLabId,
@@ -340,7 +399,155 @@ export function buildLiveOrderPayload(input: LiveBookingInput): CreateServiceOrd
     ...(specialRequest ? { specialRequest } : {}),
     ...buildPickupFields(input),
     rolls,
+    ...(printLines && printLines.length > 0 ? { printLines } : {}),
+    ...(input.profile ? { profile: input.profile } : {}),
   };
+}
+
+export const MAX_PRINT_LINES_PER_ORDER = 20;
+export const MAX_PRINT_QUANTITY_PER_LINE = 500;
+
+export const DEFAULT_SCAN_PRINT_PROFILE_RANGES: ScanPrintProfileRangesResponse = {
+  scan: {
+    temperature: { min: -100, max: 100, step: 1 },
+    tint: { min: -100, max: 100, step: 1 },
+    saturation: { min: -100, max: 100, step: 1 },
+    contrast: { min: -100, max: 100, step: 1 },
+    density: { min: -2, max: 2, step: 0.1 },
+  },
+  print: {
+    brightness: { min: -100, max: 100, step: 1 },
+    cyan: { min: -50, max: 50, step: 1 },
+    magenta: { min: -50, max: 50, step: 1 },
+    yellow: { min: -50, max: 50, step: 1 },
+  },
+  paperSurfaces: [PaperSurface.GLOSS, PaperSurface.LUSTRE, PaperSurface.MATTE],
+  defaultPaperSurface: PaperSurface.LUSTRE,
+};
+
+export const NEUTRAL_SCAN_PRINT_PROFILE: ScanPrintProfile = {
+  scan: { temperature: 0, tint: 0, saturation: 0, contrast: 0, density: 0 },
+  print: { brightness: 0, cyan: 0, magenta: 0, yellow: 0, paperSurface: PaperSurface.LUSTRE },
+};
+
+export const PAPER_SURFACE_LABELS: Readonly<Record<PaperSurface, string>> = {
+  [PaperSurface.GLOSS]: 'Bóng (Gloss)',
+  [PaperSurface.LUSTRE]: 'Bán mờ (Lustre)',
+  [PaperSurface.MATTE]: 'Mờ (Matte)',
+};
+
+export const PROFILE_SOURCE_LABELS: Readonly<Record<ProfileSource, string>> = {
+  [ProfileSource.AI]: 'Gợi ý AI',
+  [ProfileSource.LAB_DEFAULT]: 'Mặc định Lab',
+  [ProfileSource.NEUTRAL]: 'Trung tính',
+  [ProfileSource.MANUAL]: 'Tự chỉnh',
+};
+
+export const PROFILE_FIELD_LABELS: Readonly<Record<string, string>> = {
+  temperature: 'Nhiệt độ màu',
+  tint: 'Ám sắc (Tint)',
+  saturation: 'Độ bão hòa',
+  contrast: 'Tương phản',
+  density: 'Mật độ (EV)',
+  brightness: 'Độ sáng bản in',
+  cyan: 'Cyan',
+  magenta: 'Magenta',
+  yellow: 'Yellow',
+  paperSurface: 'Bề mặt giấy',
+};
+
+export function clampPrintQuantity(current: number, delta: number): number {
+  const safe = Number.isFinite(current) ? current : 1;
+  return Math.min(MAX_PRINT_QUANTITY_PER_LINE, Math.max(1, Math.round(safe + delta)));
+}
+
+export function resolvePrintTierUnitPrice(
+  tiers: readonly PublicPrintPriceTier[],
+  quantity: number,
+): number | null {
+  if (!Number.isFinite(quantity) || quantity < 1 || tiers.length === 0) {
+    return null;
+  }
+  const sorted = [...tiers].sort((a, b) => a.minQuantity - b.minQuantity);
+  let matched: PublicPrintPriceTier | null = null;
+  for (const tier of sorted) {
+    if (tier.minQuantity <= quantity) {
+      matched = tier;
+    } else {
+      break;
+    }
+  }
+  return matched ? matched.unitPriceVnd : null;
+}
+
+export function addBookingPrintLine(
+  lines: readonly LiveBookingPrintLineDraft[],
+  printSizeId: number,
+): readonly LiveBookingPrintLineDraft[] {
+  if (lines.length >= MAX_PRINT_LINES_PER_ORDER) {
+    return lines;
+  }
+  return [
+    ...lines,
+    {
+      id: nextRollDraftId(),
+      printSizeId,
+      quantity: 10,
+      rollSequence: null,
+    },
+  ];
+}
+
+export function updateBookingPrintLine(
+  lines: readonly LiveBookingPrintLineDraft[],
+  index: number,
+  updater: (line: LiveBookingPrintLineDraft) => LiveBookingPrintLineDraft,
+): readonly LiveBookingPrintLineDraft[] {
+  return lines.map((line, idx) => (idx === index ? updater(line) : line));
+}
+
+export function removeBookingPrintLine(
+  lines: readonly LiveBookingPrintLineDraft[],
+  index: number,
+): readonly LiveBookingPrintLineDraft[] {
+  if (index < 0 || index >= lines.length) {
+    return lines;
+  }
+  return lines.filter((_, idx) => idx !== index);
+}
+
+export function sanitizePrintLinesForRollCount(
+  lines: readonly LiveBookingPrintLineDraft[],
+  rollCount: number,
+): readonly LiveBookingPrintLineDraft[] {
+  return lines.map((line) =>
+    line.rollSequence !== null && line.rollSequence > rollCount
+      ? { ...line, rollSequence: null }
+      : line,
+  );
+}
+
+export function stepScanPrintNumber(
+  current: number,
+  deltaSteps: number,
+  min: number,
+  max: number,
+  step: number,
+): number {
+  const next = current + deltaSteps * step;
+  const clamped = Math.min(max, Math.max(min, next));
+  return step < 1 ? Math.round(clamped * 10) / 10 : Math.round(clamped);
+}
+
+export function formatScanProfileSummary(scan: ScanPrintProfile['scan']): string {
+  return `Nhiệt ${scan.temperature} · Tint ${scan.tint} · Bão hòa ${scan.saturation} · Tương phản ${scan.contrast} · Density ${scan.density.toFixed(1)}`;
+}
+
+export function formatPrintProfileSummary(print: ScanPrintProfile['print']): string {
+  const surface = print.paperSurface
+    ? PAPER_SURFACE_LABELS[print.paperSurface]
+    : PAPER_SURFACE_LABELS[PaperSurface.LUSTRE];
+  return `Sáng ${print.brightness} · CMY ${print.cyan}/${print.magenta}/${print.yellow} · ${surface}`;
 }
 
 export function buildSubmitOrderPayload(

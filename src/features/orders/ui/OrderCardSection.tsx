@@ -138,6 +138,71 @@ function OrderTimelineSection({
   );
 }
 
+function OrderRollRowItem({ roll }: { readonly roll: FilmRollResponse }) {
+  const stockLabel = roll.filmStockNameText ?? `Danh mục #${roll.filmStockId ?? '-'}`;
+  const stopsLabel = roll.pushPullStops > 0 ? `+${roll.pushPullStops}` : String(roll.pushPullStops);
+  const archiveRollId = roll.archiveRollId;
+
+  return (
+    <VStack gap="xs">
+      <HStack justify="between" align="center" gap="sm">
+        <VStack gap="none" className="flex-1 min-w-0">
+          <Text variant="caption">
+            Cuộn #{roll.rollSequence} · {stockLabel}
+          </Text>
+          <Text variant="caption" tone="muted">
+            {roll.exposureCount} kiểu · ISO {roll.shootingIso ?? 'Mặc định'} · Push/Pull{' '}
+            {stopsLabel}
+          </Text>
+          {roll.scanProfile ? (
+            <Text variant="caption" tone="secondary">
+              Profile Scan ({roll.scanProfileSource ?? 'Xác nhận'}): Nhiệt{' '}
+              {roll.scanProfile.temperature} · Tint {roll.scanProfile.tint} · Bão hòa{' '}
+              {roll.scanProfile.saturation} · Tương phản {roll.scanProfile.contrast} · EV{' '}
+              {roll.scanProfile.density.toFixed(1)}
+            </Text>
+          ) : null}
+        </VStack>
+        <Badge label={FILM_ROLL_STATUS_LABELS[roll.status]} tone="neutral" />
+      </HStack>
+      {archiveRollId !== null ? (
+        <Button
+          testID={`orders.roll-archive.${archiveRollId}`}
+          label="Mở Lưu trữ số cuộn này"
+          size="sm"
+          variant="secondary"
+          onPress={() =>
+            router.push({
+              pathname: '/archive/[archiveRollId]',
+              params: { archiveRollId: String(archiveRollId) },
+            })
+          }
+        />
+      ) : null}
+      {roll.damageNote || roll.damagePhotos.length > 0 ? (
+        <VStack gap="xs">
+          <Alert
+            testID={`orders.roll-damage.${roll.id}`}
+            tone="warning"
+            message={
+              roll.damageNote
+                ? `Sự cố cuộn phim: ${roll.damageNote}`
+                : 'Phòng Lab đã đính kèm ảnh ghi nhận sự cố cuộn phim.'
+            }
+          />
+          {roll.damagePhotos.map((photo) => (
+            <MediaImage
+              key={photo.id}
+              uri={photo.url}
+              accessibilityLabel={`Ảnh sự cố cuộn ${roll.rollSequence}-${photo.id}`}
+            />
+          ))}
+        </VStack>
+      ) : null}
+    </VStack>
+  );
+}
+
 function OrderRollsSection({ rolls }: { readonly rolls: readonly FilmRollResponse[] }) {
   if (rolls.length === 0) {
     return null;
@@ -146,71 +211,69 @@ function OrderRollsSection({ rolls }: { readonly rolls: readonly FilmRollRespons
     <Card tone="muted">
       <VStack gap="xs">
         <Text variant="secondary">Chi tiết cuộn phim ({rolls.length})</Text>
-        {rolls.map((roll) => {
-          const stockLabel = roll.filmStockNameText ?? `Danh mục #${roll.filmStockId ?? '-'}`;
-          const stopsLabel =
-            roll.pushPullStops > 0 ? `+${roll.pushPullStops}` : String(roll.pushPullStops);
-          const archiveRollId = roll.archiveRollId;
-          return (
-            <VStack key={roll.id} gap="xs">
-              <HStack justify="between" align="center" gap="sm">
-                <VStack gap="none" className="flex-1 min-w-0">
-                  <Text variant="caption">
-                    Cuộn #{roll.rollSequence} · {stockLabel}
-                  </Text>
-                  <Text variant="caption" tone="muted">
-                    {roll.exposureCount} kiểu · ISO {roll.shootingIso ?? 'Mặc định'} · Push/Pull{' '}
-                    {stopsLabel}
-                  </Text>
-                </VStack>
-                <Badge label={FILM_ROLL_STATUS_LABELS[roll.status]} tone="neutral" />
-              </HStack>
-              {archiveRollId !== null ? (
-                <Button
-                  testID={`orders.roll-archive.${archiveRollId}`}
-                  label="Mở Lưu trữ số cuộn này"
-                  size="sm"
-                  variant="secondary"
-                  onPress={() =>
-                    router.push({
-                      pathname: '/archive/[archiveRollId]',
-                      params: { archiveRollId: String(archiveRollId) },
-                    })
-                  }
-                />
-              ) : null}
-              {roll.damageNote || roll.damagePhotos.length > 0 ? (
-                <VStack gap="xs">
-                  <Alert
-                    testID={`orders.roll-damage.${roll.id}`}
-                    tone="warning"
-                    message={
-                      roll.damageNote
-                        ? `Sự cố cuộn phim: ${roll.damageNote}`
-                        : 'Phòng Lab đã đính kèm ảnh ghi nhận sự cố cuộn phim.'
-                    }
-                  />
-                  {roll.damagePhotos.map((photo) => (
-                    <MediaImage
-                      key={photo.id}
-                      uri={photo.url}
-                      accessibilityLabel={`Ảnh sự cố cuộn ${roll.rollSequence}-${photo.id}`}
-                    />
-                  ))}
-                </VStack>
-              ) : null}
-            </VStack>
-          );
-        })}
+        {rolls.map((roll) => (
+          <OrderRollRowItem key={roll.id} roll={roll} />
+        ))}
       </VStack>
     </Card>
   );
 }
 
+function resolvePrintLineDisplay(line: AnyOrderPrintLine) {
+  return {
+    code: 'code' in line ? line.code : line.printSizeCode,
+    displayName: 'displayName' in line ? line.displayName : line.printSizeName,
+    noteText: 'note' in line ? line.note : null,
+    rollSeq: 'rollSequence' in line ? line.rollSequence : null,
+    dimensions:
+      'widthMm' in line && 'heightMm' in line ? `${line.widthMm}×${line.heightMm} mm · ` : '',
+    billable: 'billable' in line ? line.billable : true,
+    printProfile: 'printProfile' in line ? line.printProfile : null,
+    profileSource: 'printProfileSource' in line ? line.printProfileSource : null,
+  };
+}
+
+function OrderPrintLineRowItem({ line }: { readonly line: AnyOrderPrintLine }) {
+  const info = resolvePrintLineDisplay(line);
+  return (
+    <VStack gap="none">
+      <HStack justify="between" align="center" gap="sm">
+        <VStack gap="none" className="flex-1 min-w-0">
+          <Text variant="caption">
+            Khổ {info.code} · {info.displayName}
+            {info.rollSeq !== null ? ` · Cuộn #${info.rollSeq}` : ''}
+          </Text>
+          <Text variant="caption" tone="muted">
+            {info.dimensions}Số lượng: {line.quantity} ảnh · Đơn giá {formatVnd(line.unitPriceVnd)}
+          </Text>
+          {info.printProfile ? (
+            <Text variant="caption" tone="secondary">
+              Profile In ({info.profileSource ?? 'Xác nhận'}): Sáng {info.printProfile.brightness} ·
+              CMY {info.printProfile.cyan}/{info.printProfile.magenta}/{info.printProfile.yellow} ·
+              Giấy {info.printProfile.paperSurface ?? 'LUSTRE'}
+            </Text>
+          ) : null}
+        </VStack>
+        <Badge
+          label={info.billable ? formatVnd(line.amountVnd) : 'Không tính phí'}
+          tone={info.billable ? 'brand' : 'warning'}
+        />
+      </HStack>
+      {info.noteText ? (
+        <Text variant="caption" tone="muted">
+          Ghi chú: {info.noteText}
+        </Text>
+      ) : null}
+    </VStack>
+  );
+}
+
 function OrderPrintLinesSection({
   printLines,
+  printSubtotalVnd,
 }: {
   readonly printLines: readonly AnyOrderPrintLine[];
+  readonly printSubtotalVnd?: number;
 }) {
   if (printLines.length === 0) {
     return null;
@@ -218,32 +281,15 @@ function OrderPrintLinesSection({
   return (
     <Card tone="muted">
       <VStack gap="xs">
-        <Text variant="secondary">Chi tiết ảnh in ({printLines.length})</Text>
-        {printLines.map((line) => {
-          const code = 'code' in line ? line.code : line.printSizeCode;
-          const displayName = 'displayName' in line ? line.displayName : line.printSizeName;
-          const noteText = 'note' in line ? line.note : null;
-          return (
-            <VStack key={line.id} gap="none">
-              <HStack justify="between" align="center" gap="sm">
-                <VStack gap="none" className="flex-1 min-w-0">
-                  <Text variant="caption">
-                    Khổ {code} · {displayName}
-                  </Text>
-                  <Text variant="caption" tone="muted">
-                    Số lượng: {line.quantity} ảnh · Đơn giá {formatVnd(line.unitPriceVnd)}
-                  </Text>
-                </VStack>
-                <Badge label={formatVnd(line.amountVnd)} tone="brand" />
-              </HStack>
-              {noteText ? (
-                <Text variant="caption" tone="muted">
-                  Ghi chú: {noteText}
-                </Text>
-              ) : null}
-            </VStack>
-          );
-        })}
+        <HStack justify="between" align="center" gap="xs">
+          <Text variant="secondary">Chi tiết ảnh in ({printLines.length})</Text>
+          {typeof printSubtotalVnd === 'number' && printSubtotalVnd > 0 ? (
+            <Badge label={`Tính phí: ${formatVnd(printSubtotalVnd)}`} tone="brand" />
+          ) : null}
+        </HStack>
+        {printLines.map((line) => (
+          <OrderPrintLineRowItem key={line.id} line={line} />
+        ))}
       </VStack>
     </Card>
   );
@@ -353,7 +399,10 @@ function OrderDetailContent({
       ) : null}
       <OrderTimelineSection timeline={timeline} />
       <OrderRollsSection rolls={detail.rolls} />
-      <OrderPrintLinesSection printLines={detail.printLines} />
+      <OrderPrintLinesSection
+        printLines={detail.printLines}
+        printSubtotalVnd={detail.printSubtotalVnd}
+      />
       <OrderHandoversSection
         orderId={orderId}
         handovers={detail.handovers}

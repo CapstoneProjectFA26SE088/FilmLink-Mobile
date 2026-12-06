@@ -193,6 +193,23 @@ function LabDetailSection({
           ))}
         </VStack>
       )}
+      {labDetail.printPrices.length > 0 ? (
+        <Card tone="muted" className="p-3">
+          <VStack gap="xs">
+            <Text variant="secondary">
+              Bảng giá in ảnh tại Lab ({labDetail.printPrices.length} khổ)
+            </Text>
+            {labDetail.printPrices.map((size) => (
+              <Text key={size.printSizeId} variant="caption" tone="muted">
+                {size.code}:{' '}
+                {size.tiers
+                  .map((tier) => `từ ${tier.minQuantity} tấm ${formatVnd(tier.unitPriceVnd)}`)
+                  .join(' · ')}
+              </Text>
+            ))}
+          </VStack>
+        </Card>
+      ) : null}
     </VStack>
   );
 }
