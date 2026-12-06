@@ -86,7 +86,8 @@
         "home.retry",
         "home.loading",
         "home.open-orders",
-        "home.open-services"
+        "home.open-services",
+        "home.open-notifications"
       ],
       "invariants": [
         "Summarizes live active vs completed service orders from GET /orders",
@@ -409,12 +410,38 @@
         "profile.password.submit",
         "profile.password.error",
         "profile.password.success",
-        "profile.logout"
+        "profile.logout",
+        "profile.open-notifications"
       ],
       "invariants": [
         "Persists Light, Dark, and System color mode selection on-device across restarts and sign-out",
         "Displays Profile Hero, theme swatch selector, and collapsed-by-default personal info and security accordions",
         "UC06: Enforces 2-100 char full name validation on profile save"
+      ]
+    },
+    {
+      "id": "notifications",
+      "title": "Notifications Inbox",
+      "route": "/notifications",
+      "routeFile": "src/app/notifications.tsx",
+      "entry": "src/features/notifications/ui/NotificationsScreen.tsx",
+      "testIDs": [
+        "notifications.screen",
+        "notifications.auth-required",
+        "notifications.login",
+        "notifications.back",
+        "notifications.mark-all",
+        "notifications.action-error",
+        "notifications.error",
+        "notifications.retry",
+        "notifications.loading",
+        "notifications.empty",
+        "notifications.load-more"
+      ],
+      "invariants": [
+        "Polls GET /notifications/unread-count every 60s when authenticated and refreshes on focus",
+        "Supports paginated VirtualizedScreenList inbox with unreadOnly filter, individual PATCH /{id}/read, PATCH /read-all, and safe relative route navigation",
+        "Enforces fail-closed internal linkPath validation before navigation"
       ]
     }
   ]

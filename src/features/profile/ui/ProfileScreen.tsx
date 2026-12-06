@@ -18,7 +18,7 @@ import {
   updateProfile,
   validateProfileFullName,
 } from '@/shared/domain';
-import { raceTimeout, useRefreshOnFocus } from '@/shared/hooks';
+import { raceTimeout, useRefreshOnFocus, useUnreadNotificationsCount } from '@/shared/hooks';
 import { purgeAccountLocalData, useStore } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
 import {
@@ -28,6 +28,7 @@ import {
   Card,
   HStack,
   Icon,
+  IconButton,
   type IconName,
   type IconTone,
   Input,
@@ -225,6 +226,7 @@ export function ProfileScreen() {
     enabled: isAuthenticated,
   });
   const accountProfile = accountQuery.data;
+  const { unreadCount } = useUnreadNotificationsCount();
 
   const handleRefresh = () => {
     if (isAuthenticated) {
@@ -295,12 +297,23 @@ export function ProfileScreen() {
       onRefresh={handleRefresh}
     >
       <VStack gap="md">
-        <VStack gap="none" className="pt-2">
-          <Text variant="title">Hồ sơ & Cài đặt</Text>
-          <Text variant="caption" tone="muted">
-            Quản lý tài khoản, giao diện & bảo mật thiết bị
-          </Text>
-        </VStack>
+        <HStack justify="between" align="center" gap="sm" className="pt-2">
+          <VStack gap="none" className="min-w-0 flex-1">
+            <Text variant="title">Hồ sơ & Cài đặt</Text>
+            <Text variant="caption" tone="muted">
+              Quản lý tài khoản, giao diện & bảo mật thiết bị
+            </Text>
+          </VStack>
+          <IconButton
+            testID="profile.open-notifications"
+            icon="notifications-outline"
+            badgeCount={unreadCount}
+            accessibilityLabel={
+              unreadCount > 0 ? `Mở thông báo, ${unreadCount} chưa đọc` : 'Mở thông báo'
+            }
+            onPress={() => router.push('/notifications')}
+          />
+        </HStack>
 
         <ProfileHeroCard
           displayName={displayName}
