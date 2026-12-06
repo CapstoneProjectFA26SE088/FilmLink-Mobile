@@ -227,6 +227,7 @@ function OfferAcceptCard() {
       setOfferError(null);
       setAcceptedOffer(offer);
       setOfferIdText('');
+      void queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.consignmentPrivate.all });
       void queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.marketplace.all });
     },
     onError: (error) => {
@@ -441,6 +442,7 @@ export function ConsignmentMineSection({
       setCheckingSaleId(null);
       if (payment.status === 'SUCCEEDED') {
         await onUpdatePurchaseStatus(purchase.saleId, ConsignmentSaleStatus.AWAITING_HANDOVER);
+        void queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.consignmentPrivate.all });
         void queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.marketplace.all });
       } else if (payment.status === 'PENDING' && payment.paymentUrl) {
         setResumeSaleId(purchase.saleId);
@@ -506,6 +508,9 @@ export function ConsignmentMineSection({
         onCompleted={async (result) => {
           if ((result.success || result.responseCode === '00') && resumeSaleId !== null) {
             await onUpdatePurchaseStatus(resumeSaleId, ConsignmentSaleStatus.AWAITING_HANDOVER);
+            void queryClient.invalidateQueries({
+              queryKey: filmLinkQueryKeys.consignmentPrivate.all,
+            });
             void queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.marketplace.all });
           }
         }}

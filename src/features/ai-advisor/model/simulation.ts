@@ -1,6 +1,12 @@
 import type { SimulationFilmStockResponse } from '@/shared/api';
 import { ErrorCode, SimulationFormatPreset } from '@/shared/domain';
-import { getErrorMessage, hasErrorCode, isNetworkError } from '@/shared/lib';
+import {
+  getErrorMessage,
+  hasErrorCode,
+  isNetworkError,
+  normalizeProblemDetail,
+  shortSha256,
+} from '@/shared/lib';
 
 export type SimulationPushPullStop = -1 | 0 | 1 | 2;
 
@@ -35,10 +41,18 @@ export function formatSimulationStockLabel(stock: SimulationFilmStockResponse): 
 }
 
 export function shortSimulationSha256(hash: string): string {
-  if (hash.length <= 20) {
-    return hash;
+  return shortSha256(hash, 10, 6);
+}
+
+export function isSimulationExpiredError(error: unknown): boolean {
+  if (
+    hasErrorCode(error, ErrorCode.AI_SIMULATION_EXPIRED) ||
+    hasErrorCode(error, ErrorCode.AI_SIMULATION_NOT_FOUND)
+  ) {
+    return true;
   }
-  return `${hash.slice(0, 10)}…${hash.slice(-6)}`;
+  const { status } = normalizeProblemDetail(error);
+  return status === 410 || status === 404;
 }
 
 export function validateSimulationSubmission(input: {

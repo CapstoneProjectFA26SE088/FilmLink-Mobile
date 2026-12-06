@@ -34,13 +34,11 @@ export const filmLinkQueryKeys = {
     serviceTypes: () => ['catalogs', 'service-types'] as const,
     stocks: (q?: string) => ['catalogs', 'stocks', (q ?? '').trim().toLowerCase()] as const,
     printSizes: () => ['catalogs', 'print-sizes'] as const,
-    activePrintSizes: () => ['catalogs', 'active-print-sizes'] as const,
   },
   ai: {
     all: ['ai'] as const,
     scanPrintProfileRanges: () => ['ai', 'scan-print-profiles', 'ranges'] as const,
     simulationFilmStocks: () => ['ai', 'simulations', 'film-stocks'] as const,
-    simulationDetail: (id: number) => ['ai', 'simulations', 'detail', id] as const,
   },
   chatbot: {
     all: ['chatbot'] as const,

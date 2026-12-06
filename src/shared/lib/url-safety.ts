@@ -60,10 +60,17 @@ export function isSafeExternalUrl(
   return allowHttp && parsed.protocol === 'http:';
 }
 
+const ALLOWED_DATA_MEDIA_PREFIXES = ['data:image/jpeg;base64,', 'data:image/png;base64,'];
+
 export function isAllowedMediaUri(
   rawUri: string,
   { allowHttp = isRuntimeDev() }: UrlSafetyOptions = {},
 ): boolean {
+  const trimmed = rawUri.trim();
+  const normalizedLower = trimmed.toLowerCase();
+  if (ALLOWED_DATA_MEDIA_PREFIXES.some((prefix) => normalizedLower.startsWith(prefix))) {
+    return !hasControlChars(trimmed);
+  }
   const parsed = parseUrlSafely(rawUri);
   if (!parsed) {
     return false;

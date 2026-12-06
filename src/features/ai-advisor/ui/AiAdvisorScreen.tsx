@@ -604,6 +604,7 @@ export function AiAdvisorScreen({ mode = 'tab', tabSwitcher }: AiAdvisorScreenPr
 
       {studioMode === 'simulation' ? (
         <FilmSimulationSection
+          key={user?.id ?? 'guest'}
           isAuthenticated={isAuthenticated}
           onRequireLogin={() => router.push('/(auth)/login')}
         />

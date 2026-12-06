@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { type Href, router, useLocalSearchParams } from 'expo-router';
+import { useRef } from 'react';
 import {
   type FilmArchiveRollResponse,
   filmLinkApi,
@@ -134,6 +135,7 @@ export function ArchiveRollDetailScreen() {
       void detailQuery.refetch();
     }
   });
+  const retriedPreviewUrlsRef = useRef<Set<string>>(new Set());
 
   const sortedPreviews = [...(detailQuery.data?.previews ?? [])].sort(
     (a, b) => a.frameNumber - b.frameNumber,
@@ -248,6 +250,13 @@ export function ArchiveRollDetailScreen() {
                     <MediaImage
                       uri={frame.url}
                       accessibilityLabel={`Khung ảnh ${frame.frameNumber}`}
+                      onError={() => {
+                        if (retriedPreviewUrlsRef.current.has(frame.url)) {
+                          return;
+                        }
+                        retriedPreviewUrlsRef.current.add(frame.url);
+                        void detailQuery.refetch();
+                      }}
                     />
                     <Button
                       testID={`orders.archive-detail.preview-ai.${frame.id}`}

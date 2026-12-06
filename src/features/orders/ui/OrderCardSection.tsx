@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   type AnyOrderPrintLine,
   type CancellationQuoteResponse,
@@ -18,6 +18,9 @@ import {
 import {
   FILM_ROLL_STATUS_LABELS,
   HANDOVER_POINT_LABELS,
+  PAPER_SURFACE_LABELS,
+  PaperSurface,
+  PROFILE_SOURCE_LABELS,
   ScheduleChangeChoice,
   SERVICE_ORDER_STATUS_LABELS,
   ServiceOrderStatus,
@@ -138,10 +141,28 @@ function OrderTimelineSection({
   );
 }
 
-function OrderRollRowItem({ roll }: { readonly roll: FilmRollResponse }) {
+function OrderRollRowItem({
+  roll,
+  onRefreshSignedUrls,
+}: {
+  readonly roll: FilmRollResponse;
+  readonly onRefreshSignedUrls: () => void;
+}) {
   const stockLabel = roll.filmStockNameText ?? `Danh mục #${roll.filmStockId ?? '-'}`;
   const stopsLabel = roll.pushPullStops > 0 ? `+${roll.pushPullStops}` : String(roll.pushPullStops);
   const archiveRollId = roll.archiveRollId;
+  const retriedUrlsRef = useRef<Set<string>>(new Set());
+  const scanSourceLabel = roll.scanProfileSource
+    ? PROFILE_SOURCE_LABELS[roll.scanProfileSource]
+    : 'Xác nhận';
+
+  const handlePhotoError = (uri: string) => {
+    if (retriedUrlsRef.current.has(uri)) {
+      return;
+    }
+    retriedUrlsRef.current.add(uri);
+    onRefreshSignedUrls();
+  };
 
   return (
     <VStack gap="xs">
@@ -156,10 +177,9 @@ function OrderRollRowItem({ roll }: { readonly roll: FilmRollResponse }) {
           </Text>
           {roll.scanProfile ? (
             <Text variant="caption" tone="secondary">
-              Profile Scan ({roll.scanProfileSource ?? 'Xác nhận'}): Nhiệt{' '}
-              {roll.scanProfile.temperature} · Tint {roll.scanProfile.tint} · Bão hòa{' '}
-              {roll.scanProfile.saturation} · Tương phản {roll.scanProfile.contrast} · EV{' '}
-              {roll.scanProfile.density.toFixed(1)}
+              Profile Scan ({scanSourceLabel}): Nhiệt {roll.scanProfile.temperature} · Tint{' '}
+              {roll.scanProfile.tint} · Bão hòa {roll.scanProfile.saturation} · Tương phản{' '}
+              {roll.scanProfile.contrast} · EV {roll.scanProfile.density.toFixed(1)}
             </Text>
           ) : null}
         </VStack>
@@ -195,6 +215,7 @@ function OrderRollRowItem({ roll }: { readonly roll: FilmRollResponse }) {
               key={photo.id}
               uri={photo.url}
               accessibilityLabel={`Ảnh sự cố cuộn ${roll.rollSequence}-${photo.id}`}
+              onError={() => handlePhotoError(photo.url)}
             />
           ))}
         </VStack>
@@ -203,7 +224,13 @@ function OrderRollRowItem({ roll }: { readonly roll: FilmRollResponse }) {
   );
 }
 
-function OrderRollsSection({ rolls }: { readonly rolls: readonly FilmRollResponse[] }) {
+function OrderRollsSection({
+  rolls,
+  onRefreshSignedUrls,
+}: {
+  readonly rolls: readonly FilmRollResponse[];
+  readonly onRefreshSignedUrls: () => void;
+}) {
   if (rolls.length === 0) {
     return null;
   }
@@ -212,7 +239,7 @@ function OrderRollsSection({ rolls }: { readonly rolls: readonly FilmRollRespons
       <VStack gap="xs">
         <Text variant="secondary">Chi tiết cuộn phim ({rolls.length})</Text>
         {rolls.map((roll) => (
-          <OrderRollRowItem key={roll.id} roll={roll} />
+          <OrderRollRowItem key={roll.id} roll={roll} onRefreshSignedUrls={onRefreshSignedUrls} />
         ))}
       </VStack>
     </Card>
@@ -220,13 +247,19 @@ function OrderRollsSection({ rolls }: { readonly rolls: readonly FilmRollRespons
 }
 
 function resolvePrintLineDisplay(line: AnyOrderPrintLine) {
+  const code = 'code' in line ? (line.code ?? `#${line.printSizeId}`) : line.printSizeCode;
+  const displayName =
+    'displayName' in line
+      ? (line.displayName ?? `Khổ in #${line.printSizeId}`)
+      : line.printSizeName;
+  const hasDimensions =
+    'widthMm' in line && 'heightMm' in line && line.widthMm !== null && line.heightMm !== null;
   return {
-    code: 'code' in line ? line.code : line.printSizeCode,
-    displayName: 'displayName' in line ? line.displayName : line.printSizeName,
+    code,
+    displayName,
     noteText: 'note' in line ? line.note : null,
     rollSeq: 'rollSequence' in line ? line.rollSequence : null,
-    dimensions:
-      'widthMm' in line && 'heightMm' in line ? `${line.widthMm}×${line.heightMm} mm · ` : '',
+    dimensions: hasDimensions ? `${line.widthMm}×${line.heightMm} mm · ` : '',
     billable: 'billable' in line ? line.billable : true,
     printProfile: 'printProfile' in line ? line.printProfile : null,
     profileSource: 'printProfileSource' in line ? line.printProfileSource : null,
@@ -235,6 +268,12 @@ function resolvePrintLineDisplay(line: AnyOrderPrintLine) {
 
 function OrderPrintLineRowItem({ line }: { readonly line: AnyOrderPrintLine }) {
   const info = resolvePrintLineDisplay(line);
+  const profileSourceLabel = info.profileSource
+    ? PROFILE_SOURCE_LABELS[info.profileSource]
+    : 'Xác nhận';
+  const paperSurfaceLabel = info.printProfile
+    ? PAPER_SURFACE_LABELS[info.printProfile.paperSurface ?? PaperSurface.LUSTRE]
+    : null;
   return (
     <VStack gap="none">
       <HStack justify="between" align="center" gap="sm">
@@ -248,9 +287,9 @@ function OrderPrintLineRowItem({ line }: { readonly line: AnyOrderPrintLine }) {
           </Text>
           {info.printProfile ? (
             <Text variant="caption" tone="secondary">
-              Profile In ({info.profileSource ?? 'Xác nhận'}): Sáng {info.printProfile.brightness} ·
-              CMY {info.printProfile.cyan}/{info.printProfile.magenta}/{info.printProfile.yellow} ·
-              Giấy {info.printProfile.paperSurface ?? 'LUSTRE'}
+              Profile In ({profileSourceLabel}): Sáng {info.printProfile.brightness} · CMY{' '}
+              {info.printProfile.cyan}/{info.printProfile.magenta}/{info.printProfile.yellow} · Giấy{' '}
+              {paperSurfaceLabel}
             </Text>
           ) : null}
         </VStack>
@@ -398,7 +437,7 @@ function OrderDetailContent({
         />
       ) : null}
       <OrderTimelineSection timeline={timeline} />
-      <OrderRollsSection rolls={detail.rolls} />
+      <OrderRollsSection rolls={detail.rolls} onRefreshSignedUrls={onRefreshSignedUrls} />
       <OrderPrintLinesSection
         printLines={detail.printLines}
         printSubtotalVnd={detail.printSubtotalVnd}
@@ -421,7 +460,7 @@ function formatVnpayReceiptNotice(result: PaymentReturnResponse): {
   readonly isSuccess: boolean;
   readonly message: string;
 } {
-  const isSuccess = result.success || result.responseCode === '00';
+  const isSuccess = Boolean(result.success);
   const txnSuffix = result.transactionCode ? ` · Mã GD: ${result.transactionCode}` : '';
   const amountSuffix = result.amountVnd !== null ? ` · ${formatVnd(result.amountVnd)}` : '';
   if (isSuccess) {

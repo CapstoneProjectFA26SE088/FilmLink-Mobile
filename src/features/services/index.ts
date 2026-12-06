@@ -59,6 +59,7 @@ export {
   PAPER_SURFACE_LABELS,
   PROFILE_FIELD_LABELS,
   PROFILE_SOURCE_LABELS,
+  reconcilePrintLinesForLab,
   removeBookingPrintLine,
   removeBookingRoll,
   resolvePrintTierUnitPrice,

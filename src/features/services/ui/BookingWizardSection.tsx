@@ -46,6 +46,7 @@ import {
   type LiveBookingPrintLineDraft,
   type LiveBookingRollDraft,
   mapServiceApiError,
+  reconcilePrintLinesForLab,
   removeBookingPrintLine,
   removeBookingRoll,
   resolveRollPackage,
@@ -138,7 +139,8 @@ function buildBookingInputFromDraft(
     };
   });
 
-  const printLines = draft.printLines.map((line) => ({
+  const validPrintLines = reconcilePrintLinesForLab(draft.printLines, selectedLab.printPrices);
+  const printLines = validPrintLines.map((line) => ({
     printSizeId: line.printSizeId,
     quantity: line.quantity,
     rollSequence: line.rollSequence,
@@ -465,6 +467,8 @@ export function BookingWizardSection({
     updateDraft((prev) => ({ ...prev, rolls: [...updateBookingRoll(prev.rolls, index, updater)] }));
   };
 
+  const effectivePrintLines = reconcilePrintLinesForLab(draft.printLines, selectedLab.printPrices);
+
   return (
     <VStack gap="md">
       <DraftRecoveryBanner
@@ -533,12 +537,17 @@ export function BookingWizardSection({
       <BookingPrintLinesSection
         printPrices={selectedLab.printPrices}
         rollCount={draft.rolls.length}
-        lines={draft.printLines}
+        lines={effectivePrintLines}
         onAddLine={(printSizeId) => {
           setError(null);
           updateDraft((prev) => ({
             ...prev,
-            printLines: [...addBookingPrintLine(prev.printLines, printSizeId)],
+            printLines: [
+              ...addBookingPrintLine(
+                reconcilePrintLinesForLab(prev.printLines, selectedLab.printPrices),
+                printSizeId,
+              ),
+            ],
           }));
         }}
         onUpdateLine={(
@@ -548,14 +557,25 @@ export function BookingWizardSection({
           setError(null);
           updateDraft((prev) => ({
             ...prev,
-            printLines: [...updateBookingPrintLine(prev.printLines, index, updater)],
+            printLines: [
+              ...updateBookingPrintLine(
+                reconcilePrintLinesForLab(prev.printLines, selectedLab.printPrices),
+                index,
+                updater,
+              ),
+            ],
           }));
         }}
         onRemoveLine={(index) => {
           setError(null);
           updateDraft((prev) => ({
             ...prev,
-            printLines: [...removeBookingPrintLine(prev.printLines, index)],
+            printLines: [
+              ...removeBookingPrintLine(
+                reconcilePrintLinesForLab(prev.printLines, selectedLab.printPrices),
+                index,
+              ),
+            ],
           }));
         }}
       />

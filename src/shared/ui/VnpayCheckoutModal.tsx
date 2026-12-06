@@ -145,7 +145,7 @@ function VnpayResultBody({
   readonly onRefreshStatus: () => void;
   readonly onDone: () => void;
 }) {
-  const isSuccess = result.success || result.responseCode === '00';
+  const isSuccess = Boolean(result.success);
   const summaryMessage = result.message?.trim() || describeVnpayResponseCode(result.responseCode);
   const orderText = formatVnpayOrderLabel(
     result.serviceOrderId,

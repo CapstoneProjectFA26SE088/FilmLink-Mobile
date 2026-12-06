@@ -1,7 +1,5 @@
 import { z } from 'zod';
 import {
-  type ActivePrintSizeResponse,
-  ActivePrintSizeResponseSchema,
   type AskChatbotQuestionRequest,
   AskChatbotQuestionRequestSchema,
   BuyerSalePageSchema,
@@ -191,7 +189,6 @@ const FilmFormatListSchema = z.array(FilmFormatResponseSchema);
 const FilmProcessListSchema = z.array(FilmProcessResponseSchema);
 const ServiceTypeListSchema = z.array(ServiceTypeResponseSchema);
 const FilmStockListSchema = z.array(FilmStockResponseSchema);
-const ActivePrintSizeListSchema = z.array(ActivePrintSizeResponseSchema);
 const PrintSizeListSchema = z.array(PrintSizeResponseSchema);
 const LabPrintPriceTierListSchema = z.array(LabPrintPriceTierResponseSchema);
 const PaymentResponseListSchema = z.array(PaymentResponseSchema);
@@ -321,7 +318,7 @@ export type FilmLinkApi = {
   readonly updateMyPayoutAccount: (
     payload: UpdatePayoutAccountRequest,
   ) => Promise<PayoutAccountResponse>;
-  readonly fetchActivePrintSizes: () => Promise<readonly ActivePrintSizeResponse[]>;
+  readonly fetchActivePrintSizes: () => Promise<readonly PrintSizeResponse[]>;
   readonly suggestScanPrintProfile: (
     payload: SuggestScanPrintProfileRequest,
   ) => Promise<ScanPrintProfileResponse>;
@@ -667,8 +664,7 @@ export function createFilmLinkApi(client: HttpClient): FilmLinkApi {
         UpdatePayoutAccountRequestSchema.parse(payload),
         PayoutAccountResponseSchema,
       ),
-    fetchActivePrintSizes: () =>
-      client.get('/print-sizes', ActivePrintSizeListSchema, { auth: false }),
+    fetchActivePrintSizes: () => client.get('/print-sizes', PrintSizeListSchema, { auth: false }),
     suggestScanPrintProfile: (payload) =>
       client.post(
         '/ai/scan-print-profiles',

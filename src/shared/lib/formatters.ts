@@ -59,3 +59,32 @@ export function formatDateTimeVn(isoOrDate: string | Date | undefined | null): s
     return String(isoOrDate);
   }
 }
+
+export function formatFileSize(bytes: number | null | undefined): string {
+  if (bytes === null || bytes === undefined || Number.isNaN(bytes) || bytes < 0) {
+    return '—';
+  }
+  if (bytes < 1024) {
+    return `${Math.round(bytes)} B`;
+  }
+  const kb = bytes / 1024;
+  if (kb < 1024) {
+    return `${kb.toFixed(1)} KB`;
+  }
+  return `${(kb / 1024).toFixed(2)} MB`;
+}
+
+export function shortSha256(
+  checksum: string | null | undefined,
+  prefixLength = 8,
+  suffixLength = 6,
+): string {
+  if (!checksum) {
+    return '—';
+  }
+  const trimmed = checksum.trim();
+  if (trimmed.length <= prefixLength + suffixLength) {
+    return trimmed;
+  }
+  return `${trimmed.slice(0, prefixLength)}…${trimmed.slice(-suffixLength)}`;
+}
