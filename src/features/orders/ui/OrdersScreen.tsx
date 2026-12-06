@@ -2,6 +2,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import {
+  type FilmArchiveRollSummaryResponse,
   filmLinkApi,
   filmLinkQueryKeys,
   getOrderListRefetchInterval,
@@ -19,9 +20,9 @@ import {
   DraftRecoveryBanner,
   EmptyState,
   Icon,
-  Screen,
   SegmentedControl,
   Text,
+  VirtualizedScreenList,
   VStack,
 } from '@/shared/ui';
 import {
@@ -31,7 +32,7 @@ import {
   mapOrderApiError,
   type OrderFilterTab,
 } from '../model/orders';
-import { ArchiveSection } from './ArchiveSection';
+import { ArchiveRollSummaryCard } from './ArchiveSection';
 import { OrderCardSection } from './OrderCardSection';
 
 const INITIAL_ORDER_ACTION_DRAFT: OrderActionDraft = {
@@ -43,61 +44,54 @@ function isOrderActionDraftEmpty(draft: OrderActionDraft): boolean {
   return draft.activeOrderId === null && draft.cancelReason.trim().length === 0;
 }
 
-function ActiveOrdersSection({
-  displayedOrders,
-  isLoading,
-  isError,
-  error,
-  hasNextPage,
-  isFetchingNextPage,
-  hasRecoverableDraft,
-  pendingRetry,
-  lastErrorDetail,
-  lastSavedAt,
-  activeCancelOrderId,
-  cancelReason,
-  onRestoreDraft,
-  onDiscardDraft,
-  onRetry,
-  onFetchNextPage,
-  onOpenCancel,
-  onCloseCancel,
-  onChangeCancelReason,
-  onCancelSuccess,
-}: {
-  readonly displayedOrders: readonly ServiceOrderSummaryResponse[];
-  readonly isLoading: boolean;
-  readonly isError: boolean;
-  readonly error: unknown;
-  readonly hasNextPage: boolean;
-  readonly isFetchingNextPage: boolean;
-  readonly hasRecoverableDraft: boolean;
-  readonly pendingRetry: boolean;
-  readonly lastErrorDetail: string | null;
-  readonly lastSavedAt: string | null;
-  readonly activeCancelOrderId: number | null;
-  readonly cancelReason: string;
-  readonly onRestoreDraft: () => void;
-  readonly onDiscardDraft: () => void;
-  readonly onRetry: () => void;
-  readonly onFetchNextPage: () => void;
-  readonly onOpenCancel: (orderId: number) => void;
-  readonly onCloseCancel: () => void;
-  readonly onChangeCancelReason: (reason: string) => void;
-  readonly onCancelSuccess: () => void;
-}) {
-  return (
-    <VStack gap="md">
-      <DraftRecoveryBanner
-        testID="orders.action.draft-recovery"
-        visible={hasRecoverableDraft}
-        pendingRetry={pendingRetry}
-        lastErrorDetail={lastErrorDetail}
-        lastSavedAt={lastSavedAt}
-        onRestore={onRestoreDraft}
-        onDiscard={onDiscardDraft}
-      />
+type OrdersListRow =
+  | { readonly kind: 'order'; readonly key: string; readonly order: ServiceOrderSummaryResponse }
+  | {
+      readonly kind: 'archive';
+      readonly key: string;
+      readonly roll: FilmArchiveRollSummaryResponse;
+    };
 
+function OrdersTabStatus({
+  isArchiveTab,
+  isLoading,
+  error,
+  onRetry,
+}: {
+  readonly isArchiveTab: boolean;
+  readonly isLoading: boolean;
+  readonly error: unknown;
+  readonly onRetry: () => void;
+}) {
+  if (isArchiveTab) {
+    return (
+      <>
+        {isLoading ? (
+          <Card testID="orders.archive.loading" tone="muted">
+            <Text variant="secondary" tone="muted">
+              Đang tải Lưu trữ số cuộn phim...
+            </Text>
+          </Card>
+        ) : null}
+
+        {error ? (
+          <VStack gap="sm">
+            <Alert testID="orders.archive.error" tone="danger" message={mapOrderApiError(error)} />
+            <Button
+              testID="orders.archive.retry"
+              label="Thử lại"
+              variant="outline"
+              size="sm"
+              onPress={onRetry}
+            />
+          </VStack>
+        ) : null}
+      </>
+    );
+  }
+
+  return (
+    <>
       {isLoading ? (
         <Card testID="orders.loading" tone="muted">
           <Text variant="secondary" tone="muted">
@@ -106,7 +100,7 @@ function ActiveOrdersSection({
         </Card>
       ) : null}
 
-      {isError ? (
+      {error ? (
         <VStack gap="sm">
           <Alert testID="orders.error" tone="danger" message={mapOrderApiError(error)} />
           <Button
@@ -118,44 +112,150 @@ function ActiveOrdersSection({
           />
         </VStack>
       ) : null}
+    </>
+  );
+}
 
-      {!isLoading && !isError && displayedOrders.length === 0 ? (
-        <EmptyState
-          testID="orders.empty"
-          actionTestID="orders.go-services"
-          title="Chưa có đơn hàng nào trong mục này"
-          description="Đặt lịch tráng & scan tại các Phòng Lab đối tác để theo dõi trực tuyến."
-          actionLabel="Đặt tráng phim ngay"
-          icon={<Icon name="receipt-outline" size="xl" tone="muted" />}
-          onAction={() => router.push('/(tabs)/services')}
+function OrdersListHeader({
+  counts,
+  filterTab,
+  onChangeTab,
+  isArchiveTab,
+  hasRecoverableDraft,
+  pendingRetry,
+  lastErrorDetail,
+  lastSavedAt,
+  onRestoreDraft,
+  onDiscardDraft,
+  isLoading,
+  error,
+  onRetry,
+}: {
+  readonly counts: { readonly active: number; readonly archive: number; readonly all: number };
+  readonly filterTab: OrderFilterTab;
+  readonly onChangeTab: (tab: OrderFilterTab) => void;
+  readonly isArchiveTab: boolean;
+  readonly hasRecoverableDraft: boolean;
+  readonly pendingRetry: boolean;
+  readonly lastErrorDetail: string | null;
+  readonly lastSavedAt: string | null;
+  readonly onRestoreDraft: () => void;
+  readonly onDiscardDraft: () => void;
+  readonly isLoading: boolean;
+  readonly error: unknown;
+  readonly onRetry: () => void;
+}) {
+  return (
+    <VStack gap="md" className="pb-3">
+      <VStack gap="none" className="pt-2">
+        <Text variant="title">Đơn hàng & Lưu trữ số</Text>
+        <Text variant="caption" tone="muted">
+          Theo dõi tiến độ tráng scan 6 bước & Lưu trữ ảnh số
+        </Text>
+      </VStack>
+
+      <SegmentedControl
+        testIDPrefix="orders.filter"
+        options={[
+          { value: 'active', label: 'Đang xử lý', count: counts.active },
+          { value: 'archive', label: 'Lưu trữ số', count: counts.archive },
+          { value: 'all', label: 'Tất cả', count: counts.all },
+        ]}
+        value={filterTab}
+        onChange={onChangeTab}
+      />
+
+      {!isArchiveTab ? (
+        <DraftRecoveryBanner
+          testID="orders.action.draft-recovery"
+          visible={hasRecoverableDraft}
+          pendingRetry={pendingRetry}
+          lastErrorDetail={lastErrorDetail}
+          lastSavedAt={lastSavedAt}
+          onRestore={onRestoreDraft}
+          onDiscard={onDiscardDraft}
         />
       ) : null}
 
-      {displayedOrders.map((order, idx) => (
-        <OrderCardSection
-          key={order.id}
-          order={order}
-          defaultExpanded={idx === 0}
-          isCancelOpen={activeCancelOrderId === order.id}
-          cancelReason={activeCancelOrderId === order.id ? cancelReason : ''}
-          onOpenCancel={onOpenCancel}
-          onCloseCancel={onCloseCancel}
-          onChangeCancelReason={onChangeCancelReason}
-          onCancelSuccess={onCancelSuccess}
-        />
-      ))}
-
-      {hasNextPage ? (
-        <Button
-          testID="orders.load-more"
-          label={isFetchingNextPage ? 'Đang tải thêm...' : 'Tải thêm đơn hàng'}
-          variant="outline"
-          size="md"
-          loading={isFetchingNextPage}
-          onPress={onFetchNextPage}
-        />
-      ) : null}
+      <OrdersTabStatus
+        isArchiveTab={isArchiveTab}
+        isLoading={isLoading}
+        error={error}
+        onRetry={onRetry}
+      />
     </VStack>
+  );
+}
+
+function OrdersListEmpty({
+  isArchiveTab,
+  isLoading,
+  hasError,
+}: {
+  readonly isArchiveTab: boolean;
+  readonly isLoading: boolean;
+  readonly hasError: boolean;
+}) {
+  if (isLoading || hasError) {
+    return null;
+  }
+  if (isArchiveTab) {
+    return (
+      <EmptyState
+        testID="orders.archive.empty"
+        actionTestID="orders.archive.go-services"
+        title="Chưa có cuộn phim nào trong Lưu trữ số"
+        description="Khi Phòng Lab giao file scan ở bước QC, ảnh xem trước và link full-res sẽ tự động xuất hiện tại đây."
+        actionLabel="Đặt tráng & scan ngay"
+        icon={<Icon name="images-outline" size="xl" tone="muted" />}
+        onAction={() => router.push('/(tabs)/services')}
+      />
+    );
+  }
+  return (
+    <EmptyState
+      testID="orders.empty"
+      actionTestID="orders.go-services"
+      title="Chưa có đơn hàng nào trong mục này"
+      description="Đặt lịch tráng & scan tại các Phòng Lab đối tác để theo dõi trực tuyến."
+      actionLabel="Đặt tráng phim ngay"
+      icon={<Icon name="receipt-outline" size="xl" tone="muted" />}
+      onAction={() => router.push('/(tabs)/services')}
+    />
+  );
+}
+
+function OrdersLoadMoreFooter({
+  isArchiveTab,
+  hasNextPage,
+  isFetchingNextPage,
+  onLoadMore,
+}: {
+  readonly isArchiveTab: boolean;
+  readonly hasNextPage: boolean;
+  readonly isFetchingNextPage: boolean;
+  readonly onLoadMore: () => void;
+}) {
+  if (!hasNextPage) {
+    return null;
+  }
+  if (isArchiveTab) {
+    return (
+      <ViewFooterButton
+        testID="orders.archive.load-more"
+        label={isFetchingNextPage ? 'Đang tải thêm...' : 'Tải thêm cuộn phim'}
+        loading={isFetchingNextPage}
+        onPress={onLoadMore}
+      />
+    );
+  }
+  return (
+    <ViewFooterButton
+      testID="orders.load-more"
+      label={isFetchingNextPage ? 'Đang tải thêm...' : 'Tải thêm đơn hàng'}
+      loading={isFetchingNextPage}
+      onPress={onLoadMore}
+    />
   );
 }
 
@@ -235,51 +335,87 @@ export function OrdersScreen() {
     }
   };
 
+  const isArchiveTab = filterTab === 'archive';
+  const isOrdersLoading = isAuthenticated && ordersQuery.isLoading;
+  const isArchiveLoading = isAuthenticated && archiveQuery.isLoading;
+  const listData: readonly OrdersListRow[] = isArchiveTab
+    ? archiveRolls.map((roll) => ({
+        kind: 'archive' as const,
+        key: `archive-${roll.archiveRollId}`,
+        roll,
+      }))
+    : displayedOrders.map((order) => ({
+        kind: 'order' as const,
+        key: `order-${order.id}`,
+        order,
+      }));
+
+  const activeLoading = isArchiveTab ? isArchiveLoading : isOrdersLoading;
+  const activeError = isArchiveTab
+    ? archiveQuery.error
+    : ordersQuery.isError
+      ? ordersQuery.error
+      : null;
+
   return (
-    <Screen
+    <VirtualizedScreenList
       testID="orders.screen"
-      scroll
       edges="top"
-      refreshing={filterTab === 'archive' ? archiveQuery.isRefetching : ordersQuery.isRefetching}
+      data={listData}
+      extraData={{
+        filterTab,
+        activeCancelOrderId,
+        cancelReason: actionDraft.cancelReason,
+      }}
+      keyExtractor={(row) => row.key}
+      refreshing={isArchiveTab ? archiveQuery.isRefetching : ordersQuery.isRefetching}
       onRefresh={handleRefresh}
-    >
-      <VStack gap="md">
-        <VStack gap="none" className="pt-2">
-          <Text variant="title">Đơn hàng & Lưu trữ số</Text>
-          <Text variant="caption" tone="muted">
-            Theo dõi tiến độ tráng scan 6 bước & Lưu trữ ảnh số
-          </Text>
-        </VStack>
-
-        <SegmentedControl
-          testIDPrefix="orders.filter"
-          options={[
-            { value: 'active', label: 'Đang xử lý', count: counts.active },
-            { value: 'archive', label: 'Lưu trữ số', count: counts.archive },
-            { value: 'all', label: 'Tất cả', count: counts.all },
-          ]}
-          value={filterTab}
-          onChange={setFilterTab}
+      ListHeaderComponent={
+        <OrdersListHeader
+          counts={counts}
+          filterTab={filterTab}
+          onChangeTab={setFilterTab}
+          isArchiveTab={isArchiveTab}
+          hasRecoverableDraft={hasRecoverableDraft}
+          pendingRetry={pendingRetry}
+          lastErrorDetail={lastErrorDetail}
+          lastSavedAt={lastSavedAt}
+          onRestoreDraft={handleRestoreActionDraft}
+          onDiscardDraft={() => void clearActionDraft()}
+          isLoading={activeLoading}
+          error={activeError}
+          onRetry={() => void (isArchiveTab ? archiveQuery.refetch() : ordersQuery.refetch())}
         />
-
-        {filterTab !== 'archive' ? (
-          <ActiveOrdersSection
-            displayedOrders={displayedOrders}
-            isLoading={isAuthenticated && ordersQuery.isLoading}
-            isError={ordersQuery.isError}
-            error={ordersQuery.error}
-            hasNextPage={Boolean(ordersQuery.hasNextPage)}
-            isFetchingNextPage={ordersQuery.isFetchingNextPage}
-            hasRecoverableDraft={hasRecoverableDraft}
-            pendingRetry={pendingRetry}
-            lastErrorDetail={lastErrorDetail}
-            lastSavedAt={lastSavedAt}
-            activeCancelOrderId={activeCancelOrderId}
-            cancelReason={actionDraft.cancelReason}
-            onRestoreDraft={handleRestoreActionDraft}
-            onDiscardDraft={() => void clearActionDraft()}
-            onRetry={() => void ordersQuery.refetch()}
-            onFetchNextPage={() => void ordersQuery.fetchNextPage()}
+      }
+      ListEmptyComponent={
+        <OrdersListEmpty
+          isArchiveTab={isArchiveTab}
+          isLoading={activeLoading}
+          hasError={Boolean(activeError)}
+        />
+      }
+      ListFooterComponent={
+        <OrdersLoadMoreFooter
+          isArchiveTab={isArchiveTab}
+          hasNextPage={Boolean(isArchiveTab ? archiveQuery.hasNextPage : ordersQuery.hasNextPage)}
+          isFetchingNextPage={
+            isArchiveTab ? archiveQuery.isFetchingNextPage : ordersQuery.isFetchingNextPage
+          }
+          onLoadMore={() =>
+            void (isArchiveTab ? archiveQuery.fetchNextPage() : ordersQuery.fetchNextPage())
+          }
+        />
+      }
+      renderItem={({ item: row, index }) => {
+        if (row.kind === 'archive') {
+          return <ArchiveRollSummaryCard roll={row.roll} />;
+        }
+        return (
+          <OrderCardSection
+            order={row.order}
+            defaultExpanded={index === 0}
+            isCancelOpen={activeCancelOrderId === row.order.id}
+            cancelReason={activeCancelOrderId === row.order.id ? actionDraft.cancelReason : ''}
             onOpenCancel={(orderId) => {
               setCancellingOrderId(orderId);
               updateActionDraft((prev) => ({
@@ -299,19 +435,33 @@ export function OrdersScreen() {
               void clearActionDraft();
             }}
           />
-        ) : (
-          <ArchiveSection
-            rolls={archiveRolls}
-            isLoading={isAuthenticated && archiveQuery.isLoading}
-            isFetchingNextPage={archiveQuery.isFetchingNextPage}
-            hasNextPage={Boolean(archiveQuery.hasNextPage)}
-            error={archiveQuery.error}
-            onRetry={() => void archiveQuery.refetch()}
-            onLoadMore={() => void archiveQuery.fetchNextPage()}
-            onGoServices={() => router.push('/(tabs)/services')}
-          />
-        )}
-      </VStack>
-    </Screen>
+        );
+      }}
+    />
+  );
+}
+
+function ViewFooterButton({
+  testID,
+  label,
+  loading,
+  onPress,
+}: {
+  readonly testID: string;
+  readonly label: string;
+  readonly loading: boolean;
+  readonly onPress: () => void;
+}) {
+  return (
+    <VStack gap="none" className="pt-3">
+      <Button
+        testID={testID}
+        label={label}
+        variant="outline"
+        size="md"
+        loading={loading}
+        onPress={onPress}
+      />
+    </VStack>
   );
 }
