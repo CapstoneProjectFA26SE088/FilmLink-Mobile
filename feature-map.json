@@ -364,11 +364,25 @@
         "ai.chat.send",
         "ai.chat.new-session",
         "ai.chat.open-services",
-        "ai.back"
+        "ai.back",
+        "ai.simulation.container",
+        "ai.simulation.auth-required",
+        "ai.simulation.login",
+        "ai.simulation.pick-library",
+        "ai.simulation.pick-camera",
+        "ai.simulation.clear-image",
+        "ai.simulation.source-preview",
+        "ai.simulation.stocks-error",
+        "ai.simulation.retry-stocks",
+        "ai.simulation.error",
+        "ai.simulation.submit",
+        "ai.simulation.clear-compare",
+        "ai.simulation.result",
+        "ai.simulation.notice"
       ],
       "invariants": [
         "Connects to live RAG Chatbot (/chatbot/questions & /chatbot/sessions/{id}/messages) with per-account session history, citations, and fallback notice",
-        "Split into 2 inline tabs in /(tabs)/ai (Trợ lý Chat | Quét Âm bản) with sticky bottom chat composer"
+        "Includes inline mode switch (Hỏi đáp AI | Giả lập Film) integrating deterministic F-25 Film Simulation Studio (/ai/simulations*) alongside /(tabs)/ai tabs"
       ]
     },
     {
