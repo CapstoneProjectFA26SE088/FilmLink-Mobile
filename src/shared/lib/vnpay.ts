@@ -57,6 +57,13 @@ export type VnpayReturnUrlOptions = UrlSafetyOptions & {
   readonly trustedReturnOrigin?: string | null;
 };
 
+function looksLikeVnpayReturnTarget(parsed: URL): boolean {
+  if (parsed.pathname.toLowerCase().includes('/payments/vnpay/return')) {
+    return true;
+  }
+  return parsed.searchParams.has('vnp_ResponseCode') && parsed.searchParams.has('vnp_TxnRef');
+}
+
 function matchesTrustedOrigin(
   parsed: URL,
   trustedReturnOrigin: string | null | undefined,
@@ -93,10 +100,10 @@ export function isVnpayReturnUrl(
   if (!hasTrustedOrigin) {
     return false;
   }
-  if (parsed.pathname.toLowerCase().includes('/payments/vnpay/return')) {
+  if (looksLikeVnpayReturnTarget(parsed)) {
     return true;
   }
-  return parsed.searchParams.has('vnp_ResponseCode') && parsed.searchParams.has('vnp_TxnRef');
+  return false;
 }
 
 export function isAllowedVnpayNavigationUrl(
@@ -113,7 +120,22 @@ export function isAllowedVnpayNavigationUrl(
   if (isVnpayReturnUrl(trimmed, options)) {
     return true;
   }
-  return isSafeExternalUrl(trimmed, options);
+  if (!isSafeExternalUrl(trimmed, options)) {
+    return false;
+  }
+  const trustedOrigin = options.trustedReturnOrigin?.trim();
+  if (!trustedOrigin) {
+    return true;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (looksLikeVnpayReturnTarget(parsed) && !matchesTrustedOrigin(parsed, trustedOrigin)) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function extractVnpayReturnParams(rawUrl: string): Record<string, string> {

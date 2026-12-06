@@ -30,7 +30,6 @@ import {
   CONSIGNMENT_SORT_OPTIONS,
   type ConsignmentPriceRangeFilter,
   type ConsignmentSortOption,
-  filterPublicListings,
   mapConsignmentApiError,
 } from '../model/marketplace';
 import { ConsignmentFormSection } from './ConsignmentFormSection';
@@ -373,7 +372,7 @@ export function MarketplaceScreen() {
   useRefreshOnFocus(() => (activeTab === 'catalog' ? listingsQuery.refetch() : undefined));
 
   const allListings = listingsQuery.data?.pages.flatMap((page) => page.content) ?? [];
-  const visibleListings = filterPublicListings(allListings, selectedItemType, selectedGrade);
+  const visibleListings = allListings;
   const totalCount = listingsQuery.data?.pages[0]?.totalElements ?? allListings.length;
   const hasActiveFilter =
     selectedItemType !== 'ALL' ||

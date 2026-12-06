@@ -22,8 +22,10 @@ import {
   MIN_PUSH_PULL_STOPS,
   MIN_ROLL_COUNT,
   MIN_SHOOTING_ISO,
+  PAPER_SURFACE_LABELS,
   PaperSurface,
   PaymentMethod,
+  PROFILE_SOURCE_LABELS,
   ProfileSource,
   ServiceTier,
 } from '@/shared/domain';
@@ -425,22 +427,11 @@ export const DEFAULT_SCAN_PRINT_PROFILE_RANGES: ScanPrintProfileRangesResponse =
   defaultPaperSurface: PaperSurface.LUSTRE,
 };
 
+export { PAPER_SURFACE_LABELS, PROFILE_SOURCE_LABELS };
+
 export const NEUTRAL_SCAN_PRINT_PROFILE: ScanPrintProfile = {
   scan: { temperature: 0, tint: 0, saturation: 0, contrast: 0, density: 0 },
   print: { brightness: 0, cyan: 0, magenta: 0, yellow: 0, paperSurface: PaperSurface.LUSTRE },
-};
-
-export const PAPER_SURFACE_LABELS: Readonly<Record<PaperSurface, string>> = {
-  [PaperSurface.GLOSS]: 'Bóng (Gloss)',
-  [PaperSurface.LUSTRE]: 'Bán mờ (Lustre)',
-  [PaperSurface.MATTE]: 'Mờ (Matte)',
-};
-
-export const PROFILE_SOURCE_LABELS: Readonly<Record<ProfileSource, string>> = {
-  [ProfileSource.AI]: 'Gợi ý AI',
-  [ProfileSource.LAB_DEFAULT]: 'Mặc định Lab',
-  [ProfileSource.NEUTRAL]: 'Trung tính',
-  [ProfileSource.MANUAL]: 'Tự chỉnh',
 };
 
 export const PROFILE_FIELD_LABELS: Readonly<Record<string, string>> = {
@@ -525,6 +516,17 @@ export function sanitizePrintLinesForRollCount(
       ? { ...line, rollSequence: null }
       : line,
   );
+}
+
+export function reconcilePrintLinesForLab(
+  lines: readonly LiveBookingPrintLineDraft[],
+  printPrices: ReadonlyArray<{ readonly printSizeId: number }>,
+): readonly LiveBookingPrintLineDraft[] {
+  if (printPrices.length === 0 || lines.length === 0) {
+    return [];
+  }
+  const offeredIds = new Set(printPrices.map((price) => price.printSizeId));
+  return lines.filter((line) => offeredIds.has(line.printSizeId));
 }
 
 export function stepScanPrintNumber(

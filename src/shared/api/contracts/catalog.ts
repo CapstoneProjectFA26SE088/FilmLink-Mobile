@@ -30,14 +30,3 @@ export const FilmStockResponseSchema = z.object({
   status: z.enum(CatalogStatus),
 });
 export type FilmStockResponse = z.infer<typeof FilmStockResponseSchema>;
-
-export const ActivePrintSizeResponseSchema = z.object({
-  id: PositiveIdSchema,
-  code: z.string().min(1),
-  displayName: z.string().min(1),
-  description: z.string().nullable(),
-  widthMm: z.number().int().positive(),
-  heightMm: z.number().int().positive(),
-  status: z.enum(CatalogStatus),
-});
-export type ActivePrintSizeResponse = z.infer<typeof ActivePrintSizeResponseSchema>;

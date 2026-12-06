@@ -460,6 +460,12 @@ export const ConsignmentPaymentMethod = {
 export type ConsignmentPaymentMethod =
   (typeof ConsignmentPaymentMethod)[keyof typeof ConsignmentPaymentMethod];
 
+export const CONSIGNMENT_PAYMENT_METHOD_LABELS: Readonly<Record<ConsignmentPaymentMethod, string>> =
+  {
+    [ConsignmentPaymentMethod.ONLINE]: 'Thanh toán trực tuyến (VNPay)',
+    [ConsignmentPaymentMethod.PAY_AT_LAB]: 'Thanh toán tại Lab',
+  };
+
 export const ConsignmentHandoverMethod = {
   PICKUP_AT_LAB: 'PICKUP_AT_LAB',
   DELIVERY: 'DELIVERY',
@@ -485,6 +491,12 @@ export const PaperSurface = {
 } as const;
 export type PaperSurface = (typeof PaperSurface)[keyof typeof PaperSurface];
 
+export const PAPER_SURFACE_LABELS: Readonly<Record<PaperSurface, string>> = {
+  [PaperSurface.GLOSS]: 'Bóng (Gloss)',
+  [PaperSurface.LUSTRE]: 'Bán mờ (Lustre)',
+  [PaperSurface.MATTE]: 'Mờ (Matte)',
+};
+
 export const ProfileSource = {
   AI: 'AI',
   LAB_DEFAULT: 'LAB_DEFAULT',
@@ -492,6 +504,21 @@ export const ProfileSource = {
   MANUAL: 'MANUAL',
 } as const;
 export type ProfileSource = (typeof ProfileSource)[keyof typeof ProfileSource];
+
+export const PROFILE_SOURCE_LABELS: Readonly<Record<ProfileSource, string>> = {
+  [ProfileSource.AI]: 'Gợi ý AI',
+  [ProfileSource.LAB_DEFAULT]: 'Mặc định Lab',
+  [ProfileSource.NEUTRAL]: 'Trung tính',
+  [ProfileSource.MANUAL]: 'Tự chỉnh',
+};
+
+export const PAYOUT_STATUS_LABELS: Readonly<Record<string, string>> = {
+  PENDING: 'Đang chờ chi trả',
+  PROCESSING: 'Đang chuyển khoản',
+  PAID: 'Đã chi trả',
+  FAILED: 'Chi trả thất bại',
+  CANCELLED: 'Đã hủy',
+};
 
 export const SimulationFormatPreset = {
   FORMAT_35MM: '35MM',

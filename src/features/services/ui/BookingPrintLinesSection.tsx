@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import {
-  type ActivePrintSizeResponse,
   CATALOG_STALE_TIME_MS,
   filmLinkApi,
   filmLinkQueryKeys,
+  type PrintSizeResponse,
   type PublicPrintSizePrice,
 } from '@/shared/api';
 import { formatVnd } from '@/shared/lib';
@@ -21,7 +21,7 @@ function formatRollScopeLabel(rollSequence: number | null): string {
 
 function resolveSizeDimensionsText(
   printSizeId: number,
-  activeSizes: readonly ActivePrintSizeResponse[],
+  activeSizes: readonly PrintSizeResponse[],
 ): string | null {
   const matched = activeSizes.find((item) => item.id === printSizeId);
   return matched ? `${matched.widthMm}×${matched.heightMm} mm` : null;
@@ -49,7 +49,7 @@ function PrintLineRowCard({
   readonly index: number;
   readonly line: LiveBookingPrintLineDraft;
   readonly availableSizes: readonly PublicPrintSizePrice[];
-  readonly activeSizes: readonly ActivePrintSizeResponse[];
+  readonly activeSizes: readonly PrintSizeResponse[];
   readonly rollCount: number;
   readonly onUpdateLine: (
     index: number,
@@ -176,8 +176,9 @@ export function BookingPrintLinesSection({
   readonly onRemoveLine: (index: number) => void;
 }) {
   const sizesQuery = useQuery({
-    queryKey: filmLinkQueryKeys.catalogs.activePrintSizes(),
+    queryKey: filmLinkQueryKeys.catalogs.printSizes(),
     queryFn: () => filmLinkApi.fetchActivePrintSizes(),
+    enabled: printPrices.length > 0,
     staleTime: CATALOG_STALE_TIME_MS,
   });
 

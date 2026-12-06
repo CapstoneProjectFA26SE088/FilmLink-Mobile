@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ScrollView } from 'react-native';
 import {
   type FilmSimulationResponse,
@@ -22,6 +22,7 @@ import {
   formatSimulationFormatLabel,
   formatSimulationPushPullLabel,
   formatSimulationStockLabel,
+  isSimulationExpiredError,
   mapSimulationApiError,
   SIMULATION_FORMAT_PRESET_OPTIONS,
   SIMULATION_PUSH_PULL_STOPS,
@@ -29,6 +30,15 @@ import {
   shortSimulationSha256,
   validateSimulationSubmission,
 } from '../model/simulation';
+
+function revokeBlobAssetUri(uri: string | null | undefined): void {
+  if (!uri?.startsWith('blob:')) {
+    return;
+  }
+  if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+    URL.revokeObjectURL(uri);
+  }
+}
 
 function SimulationSourcePicker({
   pickedAsset,
@@ -223,6 +233,7 @@ function SimulationResultCard({
   refreshTestId,
   pinTestId,
   onRefresh,
+  onAutoRefreshError,
   onPinCompare,
 }: {
   readonly title: string;
@@ -233,6 +244,7 @@ function SimulationResultCard({
   readonly refreshTestId: string;
   readonly pinTestId?: string;
   readonly onRefresh: () => void;
+  readonly onAutoRefreshError: () => void;
   readonly onPinCompare?: () => void;
 }) {
   const canOpen = isSafeExternalUrl(simulation.previewUrl);
@@ -254,7 +266,7 @@ function SimulationResultCard({
           accessibilityLabel={`Ảnh giả lập ${simulation.filmStockName}`}
           resizeMode="contain"
           className="h-56 w-full rounded-lg"
-          onError={onRefresh}
+          onError={onAutoRefreshError}
         />
 
         <Alert testID="ai.simulation.notice" tone="info" message={simulation.notice} />
@@ -332,7 +344,12 @@ function SimulationResultsStack({
   readonly currentSimulation: FilmSimulationResponse | null;
   readonly pinnedComparison: FilmSimulationResponse | null;
   readonly refreshingTarget: 'current' | 'pinned' | null;
-  readonly onRefresh: (id: number, target: 'current' | 'pinned') => void;
+  readonly onRefresh: (
+    id: number,
+    target: 'current' | 'pinned',
+    previewUrl: string,
+    force: boolean,
+  ) => void;
   readonly onPinCompare: (simulation: FilmSimulationResponse) => void;
 }) {
   const showComparison =
@@ -350,7 +367,12 @@ function SimulationResultsStack({
           isRefreshing={refreshingTarget === 'pinned'}
           previewTestId="ai.simulation.compare-preview"
           refreshTestId="ai.simulation.compare-refresh"
-          onRefresh={() => onRefresh(pinnedComparison.id, 'pinned')}
+          onRefresh={() =>
+            onRefresh(pinnedComparison.id, 'pinned', pinnedComparison.previewUrl, true)
+          }
+          onAutoRefreshError={() =>
+            onRefresh(pinnedComparison.id, 'pinned', pinnedComparison.previewUrl, false)
+          }
         />
       ) : null}
 
@@ -364,7 +386,12 @@ function SimulationResultsStack({
             previewTestId="ai.simulation.preview"
             refreshTestId="ai.simulation.refresh"
             pinTestId="ai.simulation.pin-compare"
-            onRefresh={() => onRefresh(currentSimulation.id, 'current')}
+            onRefresh={() =>
+              onRefresh(currentSimulation.id, 'current', currentSimulation.previewUrl, true)
+            }
+            onAutoRefreshError={() =>
+              onRefresh(currentSimulation.id, 'current', currentSimulation.previewUrl, false)
+            }
             onPinCompare={() => onPinCompare(currentSimulation)}
           />
         </VStack>
@@ -391,6 +418,7 @@ export function FilmSimulationSection({
   const [pinnedComparison, setPinnedComparison] = useState<FilmSimulationResponse | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [refreshingTarget, setRefreshingTarget] = useState<'current' | 'pinned' | null>(null);
+  const retriedPreviewUrlsRef = useRef<Set<string>>(new Set());
 
   const stocksQuery = useQuery({
     queryKey: filmLinkQueryKeys.ai.simulationFilmStocks(),
@@ -428,10 +456,15 @@ export function FilmSimulationSection({
         : await captureSimulationImageFromCamera();
     setPicking(false);
     if (outcome.kind === 'picked') {
+      if (pickedAsset?.uri !== outcome.asset.uri) {
+        revokeBlobAssetUri(pickedAsset?.uri);
+      }
       setPickedAsset(outcome.asset);
       return;
     }
     if (outcome.kind !== 'cancelled') {
+      revokeBlobAssetUri(pickedAsset?.uri);
+      setPickedAsset(null);
       setLocalError(outcome.message);
     }
   };
@@ -466,7 +499,21 @@ export function FilmSimulationSection({
     setPinnedComparison(value);
   };
 
-  const handleRefresh = async (id: number, target: 'current' | 'pinned') => {
+  const handleRefresh = async (
+    id: number,
+    target: 'current' | 'pinned',
+    previewUrl: string,
+    force: boolean,
+  ) => {
+    const retryKey = `${target}:${id}:${previewUrl}`;
+    if (!force) {
+      if (refreshingTarget !== null || retriedPreviewUrlsRef.current.has(retryKey)) {
+        return;
+      }
+      retriedPreviewUrlsRef.current.add(retryKey);
+    } else if (refreshingTarget !== null) {
+      return;
+    }
     setRefreshingTarget(target);
     setLocalError(null);
     try {
@@ -475,7 +522,7 @@ export function FilmSimulationSection({
     } catch (error) {
       const message = mapSimulationApiError(error);
       setLocalError(message);
-      if (message.includes('24 giờ')) {
+      if (isSimulationExpiredError(error)) {
         setTargetSimulation(target, null);
       }
     } finally {
@@ -514,7 +561,11 @@ export function FilmSimulationSection({
               picking={picking}
               onPickLibrary={() => void handlePickImage('library')}
               onPickCamera={() => void handlePickImage('camera')}
-              onClear={() => setPickedAsset(null)}
+              onClear={() => {
+                revokeBlobAssetUri(pickedAsset?.uri);
+                setPickedAsset(null);
+                setLocalError(null);
+              }}
             />
 
             <SimulationStockSelector
@@ -561,7 +612,9 @@ export function FilmSimulationSection({
               currentSimulation={currentSimulation}
               pinnedComparison={pinnedComparison}
               refreshingTarget={refreshingTarget}
-              onRefresh={(id, target) => void handleRefresh(id, target)}
+              onRefresh={(id, target, previewUrl, force) =>
+                void handleRefresh(id, target, previewUrl, force)
+              }
               onPinCompare={setPinnedComparison}
             />
           </VStack>

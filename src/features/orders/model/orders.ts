@@ -13,7 +13,14 @@ import {
   type ServiceOrder,
   ServiceOrderStatus,
 } from '@/shared/domain';
-import { formatVnd, getErrorMessage, isNetworkError, normalizeProblemDetail } from '@/shared/lib';
+import {
+  formatFileSize,
+  formatVnd,
+  getErrorMessage,
+  isNetworkError,
+  normalizeProblemDetail,
+  shortSha256,
+} from '@/shared/lib';
 
 export type OrderFilterTab = 'active' | 'archive' | 'all';
 
@@ -273,25 +280,11 @@ export function resolvePayableAmountVnd(
 }
 
 export function formatFileSizeLabel(bytes: number | null | undefined): string {
-  if (bytes === null || bytes === undefined || Number.isNaN(bytes) || bytes < 0) {
-    return '—';
-  }
-  if (bytes < 1024) {
-    return `${Math.round(bytes)} B`;
-  }
-  const kb = bytes / 1024;
-  if (kb < 1024) {
-    return `${kb.toFixed(1)} KB`;
-  }
-  return `${(kb / 1024).toFixed(2)} MB`;
+  return formatFileSize(bytes);
 }
 
 export function formatSha256Short(checksum: string | null | undefined): string {
-  if (!checksum) {
-    return '—';
-  }
-  const trimmed = checksum.trim();
-  return trimmed.length > 14 ? `${trimmed.slice(0, 8)}…${trimmed.slice(-6)}` : trimmed;
+  return shortSha256(checksum, 8, 6);
 }
 
 export type LegacyOrderSummary = ServiceOrder;

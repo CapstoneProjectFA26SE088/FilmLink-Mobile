@@ -246,7 +246,7 @@ export type ConsignmentSaleResponse = z.infer<typeof ConsignmentSaleResponseSche
 
 export const BuyerSaleListingBriefSchema = z.object({
   id: PositiveIdSchema,
-  title: z.string().min(1),
+  title: z.string().min(1).nullable(),
   thumbnailUrl: z.string().nullable(),
 });
 export type BuyerSaleListingBrief = z.infer<typeof BuyerSaleListingBriefSchema>;
@@ -299,7 +299,7 @@ export const ConsignmentItemOverviewResponseSchema = z.object({
   sellerAccountId: PositiveIdSchema.nullable(),
   sellerName: z.string().nullable(),
   grade: z.enum(ConditionGrade).nullable(),
-  desiredPriceVnd: z.number().int().nonnegative(),
+  desiredPriceVnd: z.number().int().nonnegative().nullable(),
   agreedPriceVnd: z.number().int().nonnegative().nullable(),
   pendingOffer: PendingOfferResponseSchema.nullable(),
   listing: ListingBriefResponseSchema.nullable(),
@@ -315,7 +315,7 @@ export const ConsignmentItemOverviewPageSchema = createPageResponseSchema(
 
 export const ConsignmentItemDetailResponseSchema = z.object({
   item: ConsignmentItemOverviewResponseSchema,
-  sellerName: z.string().min(1),
+  sellerName: z.string().min(1).nullable(),
   sellerPhone: z.string().nullable(),
   sellerDescription: z.string().nullable(),
   offers: z.array(PriceOfferResponseSchema),
@@ -327,7 +327,7 @@ export const SellerBookingSummaryResponseSchema = z.object({
   id: PositiveIdSchema,
   bookingCode: z.string().min(1),
   filmLabId: PositiveIdSchema,
-  labName: z.string().min(1),
+  labName: z.string().min(1).nullable(),
   slotStartAt: IsoTimestampSchema,
   slotEndAt: IsoTimestampSchema,
   status: z.enum(ConsignmentBookingStatus),
@@ -342,7 +342,7 @@ export const SellerBookingSummaryPageSchema = createPageResponseSchema(
 export const SellerSaleSummaryResponseSchema = z.object({
   id: PositiveIdSchema,
   saleCode: z.string().min(1),
-  itemName: z.string().min(1),
+  itemName: z.string().min(1).nullable(),
   status: z.enum(ConsignmentSaleStatus),
   itemPriceVnd: z.number().int().nonnegative(),
   consignmentFeeVnd: z.number().int().nonnegative(),

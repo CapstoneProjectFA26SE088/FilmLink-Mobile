@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import {
   acceptConsignmentOffer,
   type BuyerSaleResponse,
@@ -21,7 +21,13 @@ import {
   type SellerBookingSummaryResponse,
   type SellerSaleSummaryResponse,
 } from '@/shared/api';
-import { ConsignmentItemStatus, ConsignmentSaleStatus } from '@/shared/domain';
+import {
+  CONSIGNMENT_PAYMENT_METHOD_LABELS,
+  ConsignmentItemStatus,
+  type ConsignmentPaymentMethod,
+  ConsignmentSaleStatus,
+  PAYOUT_STATUS_LABELS,
+} from '@/shared/domain';
 import { formatDateTimeVn, formatVnd } from '@/shared/lib';
 import { Alert, Badge, Button, Card, HStack, MediaImage, Text, VStack } from '@/shared/ui';
 import {
@@ -94,9 +100,11 @@ function SellerOfferBox({
 function SellerConditionReportSummary({
   report,
   itemName,
+  onPhotoError,
 }: {
   readonly report: ConditionReportResponse | null;
   readonly itemName: string;
+  readonly onPhotoError: (uri: string) => void;
 }) {
   if (!report) {
     return (
@@ -126,6 +134,7 @@ function SellerConditionReportSummary({
           uri={previewUri}
           accessibilityLabel={itemName}
           className="h-36 w-full rounded-lg"
+          onError={() => onPhotoError(previewUri)}
         />
       ) : null}
     </VStack>
@@ -138,12 +147,14 @@ function SellerItemDetailBody({
   acceptError,
   acceptedMsg,
   onAcceptOffer,
+  onPhotoError,
 }: {
   readonly detail: ConsignmentItemDetailResponse;
   readonly isAcceptPending: boolean;
   readonly acceptError: string | null;
   readonly acceptedMsg: string | null;
   readonly onAcceptOffer: (offerId: number) => void;
+  readonly onPhotoError: (uri: string) => void;
 }) {
   const pendingOffer =
     detail.offers.find((offer) => offer.status === 'PENDING') ?? detail.item.pendingOffer ?? null;
@@ -169,6 +180,7 @@ function SellerItemDetailBody({
       <SellerConditionReportSummary
         report={detail.conditionReport}
         itemName={detail.item.itemName}
+        onPhotoError={onPhotoError}
       />
     </VStack>
   );
@@ -184,6 +196,7 @@ function SellerItemDetailPanel({
   const queryClient = useQueryClient();
   const [acceptError, setAcceptError] = useState<string | null>(null);
   const [acceptedMsg, setAcceptedMsg] = useState<string | null>(null);
+  const retriedUrlsRef = useRef<Set<string>>(new Set());
 
   const detailQuery = useQuery({
     queryKey: filmLinkQueryKeys.consignmentPrivate.itemDetail(itemId),
@@ -240,6 +253,13 @@ function SellerItemDetailPanel({
             acceptError={acceptError}
             acceptedMsg={acceptedMsg}
             onAcceptOffer={(offerId) => acceptMutation.mutate(offerId)}
+            onPhotoError={(uri) => {
+              if (retriedUrlsRef.current.has(uri)) {
+                return;
+              }
+              retriedUrlsRef.current.add(uri);
+              void detailQuery.refetch();
+            }}
           />
         ) : null}
       </VStack>
@@ -248,6 +268,7 @@ function SellerItemDetailPanel({
 }
 
 function SellerBookingRow({ booking }: { readonly booking: SellerBookingSummaryResponse }) {
+  const labLabel = booking.labName ?? `Lab #${booking.filmLabId}`;
   return (
     <Card tone="muted">
       <VStack gap="xs">
@@ -256,7 +277,7 @@ function SellerBookingRow({ booking }: { readonly booking: SellerBookingSummaryR
           <Badge label={getBookingStatusLabel(booking.status)} tone="info" />
         </HStack>
         <Text variant="caption">
-          {booking.labName} · {booking.itemCount} thiết bị
+          {labLabel} · {booking.itemCount} thiết bị
         </Text>
         <Text variant="caption" tone="muted">
           {formatConsignmentSlotRange(booking.slotStartAt, booking.slotEndAt)} ·{' '}
@@ -277,7 +298,8 @@ function SellerItemRow({
   readonly onToggle: () => void;
 }) {
   const labLabel = item.labName ?? `Lab #${item.filmLabId ?? '—'}`;
-  const priceLabel = formatVnd(item.agreedPriceVnd ?? item.desiredPriceVnd);
+  const price = item.agreedPriceVnd ?? item.desiredPriceVnd;
+  const priceLabel = price != null ? formatVnd(price) : 'Chưa đặt giá';
   return (
     <Card tone="muted">
       <VStack gap="xs">
@@ -309,6 +331,9 @@ function SellerItemRow({
 }
 
 function SellerSaleRow({ sale }: { readonly sale: SellerSaleSummaryResponse }) {
+  const payoutLabel = sale.payoutStatus
+    ? (PAYOUT_STATUS_LABELS[sale.payoutStatus] ?? sale.payoutStatus)
+    : 'Đang chờ đối soát 7 ngày';
   return (
     <Card tone="muted">
       <VStack gap="xs">
@@ -316,12 +341,12 @@ function SellerSaleRow({ sale }: { readonly sale: SellerSaleSummaryResponse }) {
           <Text variant="secondary">#{sale.saleCode}</Text>
           <Badge label={getSaleStatusLabel(sale.status)} tone="success" />
         </HStack>
-        <Text variant="caption">{sale.itemName}</Text>
+        <Text variant="caption">{sale.itemName ?? 'Thiết bị ký gửi'}</Text>
         <Text variant="caption" tone="brand">
           Thực nhận: {formatVnd(sale.sellerPayoutVnd)} (Giá bán {formatVnd(sale.itemPriceVnd)})
         </Text>
         <Text variant="caption" tone="muted">
-          Chi trả: {sale.payoutStatus ?? 'Đang chờ đối soát 7 ngày'}
+          Chi trả: {payoutLabel}
         </Text>
       </VStack>
     </Card>
@@ -329,12 +354,13 @@ function SellerSaleRow({ sale }: { readonly sale: SellerSaleSummaryResponse }) {
 }
 
 function PayoutRow({ payout }: { readonly payout: PayoutResponse }) {
+  const statusLabel = PAYOUT_STATUS_LABELS[payout.status] ?? payout.status;
   return (
     <Card tone="muted">
       <VStack gap="xs">
         <HStack justify="between" align="center" gap="xs">
           <Text variant="secondary">#{payout.payoutCode}</Text>
-          <Badge label={payout.status} tone={payout.status === 'PAID' ? 'success' : 'info'} />
+          <Badge label={statusLabel} tone={payout.status === 'PAID' ? 'success' : 'info'} />
         </HStack>
         <Text variant="caption" tone="brand">
           {formatVnd(payout.amountVnd)}
@@ -385,13 +411,16 @@ function BuyerSaleDetailCard({ detail }: { readonly detail: BuyerSaleResponse | 
   if (!detail) {
     return null;
   }
+  const paymentMethodLabel =
+    CONSIGNMENT_PAYMENT_METHOD_LABELS[detail.paymentMethod as ConsignmentPaymentMethod] ??
+    detail.paymentMethod;
   return (
     <Card testID="marketplace.mine.buyer-sale-detail" tone="muted">
       <VStack gap="xs">
         <Text variant="secondary">Chi tiết đơn #{detail.saleCode}</Text>
         <Text variant="caption" tone="muted">
           Hạn thanh toán: {formatDateTimeVn(detail.paymentDueAt)} · Phương thức:{' '}
-          {detail.paymentMethod}
+          {paymentMethodLabel}
         </Text>
         {detail.cancellationReason ? (
           <Alert
@@ -419,94 +448,193 @@ function BuyerSaleDetailCard({ detail }: { readonly detail: BuyerSaleResponse | 
   );
 }
 
+function LivePaginationBar({
+  testIdPrefix,
+  page,
+  totalPages,
+  onChangePage,
+}: {
+  readonly testIdPrefix: string;
+  readonly page: number;
+  readonly totalPages: number;
+  readonly onChangePage: (nextPage: number) => void;
+}) {
+  if (totalPages <= 1) {
+    return null;
+  }
+  return (
+    <HStack justify="between" align="center" gap="xs">
+      <Button
+        testID={`${testIdPrefix}.prev`}
+        label="Trang trước"
+        size="sm"
+        variant="outline"
+        disabled={page <= 0}
+        onPress={() => onChangePage(Math.max(0, page - 1))}
+      />
+      <Text variant="caption" tone="muted">
+        Trang {page + 1}/{totalPages}
+      </Text>
+      <Button
+        testID={`${testIdPrefix}.next`}
+        label="Trang sau"
+        size="sm"
+        variant="outline"
+        disabled={page + 1 >= totalPages}
+        onPress={() => onChangePage(page + 1)}
+      />
+    </HStack>
+  );
+}
+
+function LiveListSection({
+  isPending,
+  isError,
+  isEmpty,
+  loadingText,
+  errorAlert,
+  emptyNode,
+  paginationTestIdPrefix,
+  page,
+  totalPages,
+  onChangePage,
+  children,
+}: {
+  readonly isPending: boolean;
+  readonly isError: boolean;
+  readonly isEmpty: boolean;
+  readonly loadingText: string;
+  readonly errorAlert: ReactNode;
+  readonly emptyNode: ReactNode;
+  readonly paginationTestIdPrefix: string;
+  readonly page: number;
+  readonly totalPages: number;
+  readonly onChangePage: (nextPage: number) => void;
+  readonly children: ReactNode;
+}) {
+  return (
+    <>
+      {isPending ? (
+        <Text variant="caption" tone="muted">
+          {loadingText}
+        </Text>
+      ) : null}
+      {isError ? errorAlert : null}
+      {isEmpty ? emptyNode : null}
+      {!isEmpty && !isPending && !isError ? <VStack gap="xs">{children}</VStack> : null}
+      <LivePaginationBar
+        testIdPrefix={paginationTestIdPrefix}
+        page={page}
+        totalPages={totalPages}
+        onChangePage={onChangePage}
+      />
+    </>
+  );
+}
+
 export function SellerBookingsLiveCard() {
+  const [page, setPage] = useState(0);
   const bookingsQuery = useQuery({
-    queryKey: filmLinkQueryKeys.consignmentPrivate.bookings({ page: 0, size: 20 }),
-    queryFn: () => fetchSellerConsignmentBookings({ page: 0, size: 20 }),
+    queryKey: filmLinkQueryKeys.consignmentPrivate.bookings({ page, size: 20 }),
+    queryFn: () => fetchSellerConsignmentBookings({ page, size: 20 }),
   });
 
   const bookings = bookingsQuery.data?.content ?? [];
+  const totalPages = bookingsQuery.data?.totalPages ?? 0;
   const showEmpty = !bookingsQuery.isPending && !bookingsQuery.isError && bookings.length === 0;
 
   return (
     <Card testID="marketplace.mine.bookings-card">
       <VStack gap="sm">
         <Text variant="heading">Lịch hẹn ký gửi trên hệ thống</Text>
-        {bookingsQuery.isPending ? (
-          <Text variant="caption" tone="muted">
-            Đang tải danh sách lịch hẹn...
-          </Text>
-        ) : null}
-        {bookingsQuery.isError ? (
-          <Alert
-            testID="marketplace.mine.bookings-error"
-            tone="danger"
-            message={mapConsignmentApiError(bookingsQuery.error, 'Không thể tải lịch hẹn ký gửi.')}
-          />
-        ) : null}
-        {showEmpty ? (
-          <Text testID="marketplace.mine.bookings-empty" variant="caption" tone="muted">
-            Bạn chưa có lịch hẹn ký gửi nào trên hệ thống.
-          </Text>
-        ) : null}
-        {bookings.length > 0 ? (
-          <VStack gap="xs">
-            {bookings.map((booking) => (
-              <SellerBookingRow key={`srv-booking-${booking.id}`} booking={booking} />
-            ))}
-          </VStack>
-        ) : null}
+        <LiveListSection
+          isPending={bookingsQuery.isPending}
+          isError={bookingsQuery.isError}
+          isEmpty={showEmpty}
+          loadingText="Đang tải danh sách lịch hẹn..."
+          errorAlert={
+            <Alert
+              testID="marketplace.mine.bookings-error"
+              tone="danger"
+              message={mapConsignmentApiError(
+                bookingsQuery.error,
+                'Không thể tải lịch hẹn ký gửi.',
+              )}
+            />
+          }
+          emptyNode={
+            <Text testID="marketplace.mine.bookings-empty" variant="caption" tone="muted">
+              Bạn chưa có lịch hẹn ký gửi nào trên hệ thống.
+            </Text>
+          }
+          paginationTestIdPrefix="marketplace.mine.bookings-page"
+          page={page}
+          totalPages={totalPages}
+          onChangePage={setPage}
+        >
+          {bookings.map((booking) => (
+            <SellerBookingRow key={`srv-booking-${booking.id}`} booking={booking} />
+          ))}
+        </LiveListSection>
       </VStack>
     </Card>
   );
 }
 
 export function SellerItemsLiveCard() {
+  const [page, setPage] = useState(0);
   const [selectedItemId, setSelectedItemId] = useState<number | null>(null);
   const itemsQuery = useQuery({
-    queryKey: filmLinkQueryKeys.consignmentPrivate.items({ page: 0, size: 20 }),
-    queryFn: () => fetchSellerConsignmentItems({ page: 0, size: 20 }),
+    queryKey: filmLinkQueryKeys.consignmentPrivate.items({ page, size: 20 }),
+    queryFn: () => fetchSellerConsignmentItems({ page, size: 20 }),
   });
 
   const items = itemsQuery.data?.content ?? [];
+  const totalPages = itemsQuery.data?.totalPages ?? 0;
   const showEmpty = !itemsQuery.isPending && !itemsQuery.isError && items.length === 0;
 
   return (
     <Card testID="marketplace.mine.items-card">
       <VStack gap="sm">
         <Text variant="heading">Thiết bị ký gửi của bạn</Text>
-        {itemsQuery.isPending ? (
-          <Text variant="caption" tone="muted">
-            Đang tải danh sách thiết bị...
-          </Text>
-        ) : null}
-        {itemsQuery.isError ? (
-          <Alert
-            testID="marketplace.mine.items-error"
-            tone="danger"
-            message={mapConsignmentApiError(itemsQuery.error, 'Không thể tải thiết bị ký gửi.')}
-          />
-        ) : null}
-        {showEmpty ? (
-          <Text testID="marketplace.mine.items-empty" variant="caption" tone="muted">
-            Chưa có thiết bị ký gửi nào được ghi nhận.
-          </Text>
-        ) : null}
-        {items.length > 0 ? (
-          <VStack gap="xs">
-            {items.map((item) => (
-              <SellerItemRow
-                key={`srv-item-${item.id}`}
-                item={item}
-                isSelected={selectedItemId === item.id}
-                onToggle={() => setSelectedItemId(selectedItemId === item.id ? null : item.id)}
-              />
-            ))}
-          </VStack>
-        ) : null}
+        <LiveListSection
+          isPending={itemsQuery.isPending}
+          isError={itemsQuery.isError}
+          isEmpty={showEmpty}
+          loadingText="Đang tải danh sách thiết bị..."
+          errorAlert={
+            <Alert
+              testID="marketplace.mine.items-error"
+              tone="danger"
+              message={mapConsignmentApiError(itemsQuery.error, 'Không thể tải thiết bị ký gửi.')}
+            />
+          }
+          emptyNode={
+            <Text testID="marketplace.mine.items-empty" variant="caption" tone="muted">
+              Chưa có thiết bị ký gửi nào được ghi nhận.
+            </Text>
+          }
+          paginationTestIdPrefix="marketplace.mine.items-page"
+          page={page}
+          totalPages={totalPages}
+          onChangePage={setPage}
+        >
+          {items.map((item) => (
+            <SellerItemRow
+              key={`srv-item-${item.id}`}
+              item={item}
+              isSelected={selectedItemId === item.id}
+              onToggle={() => setSelectedItemId(selectedItemId === item.id ? null : item.id)}
+            />
+          ))}
+        </LiveListSection>
 
         {selectedItemId !== null ? (
-          <SellerItemDetailPanel itemId={selectedItemId} onClose={() => setSelectedItemId(null)} />
+          <SellerItemDetailPanel
+            key={selectedItemId}
+            itemId={selectedItemId}
+            onClose={() => setSelectedItemId(null)}
+          />
         ) : null}
       </VStack>
     </Card>
@@ -514,13 +642,15 @@ export function SellerItemsLiveCard() {
 }
 
 export function SellerSalesAndPayoutsCard() {
+  const [salesPage, setSalesPage] = useState(0);
+  const [payoutsPage, setPayoutsPage] = useState(0);
   const salesQuery = useQuery({
-    queryKey: filmLinkQueryKeys.consignmentPrivate.sales({ page: 0, size: 20 }),
-    queryFn: () => fetchSellerConsignmentSales({ page: 0, size: 20 }),
+    queryKey: filmLinkQueryKeys.consignmentPrivate.sales({ page: salesPage, size: 20 }),
+    queryFn: () => fetchSellerConsignmentSales({ page: salesPage, size: 20 }),
   });
   const payoutsQuery = useQuery({
-    queryKey: filmLinkQueryKeys.payouts.mine({ page: 0, size: 20 }),
-    queryFn: () => fetchMyPayouts({ page: 0, size: 20 }),
+    queryKey: filmLinkQueryKeys.payouts.mine({ page: payoutsPage, size: 20 }),
+    queryFn: () => fetchMyPayouts({ page: payoutsPage, size: 20 }),
   });
 
   const sales = salesQuery.data?.content ?? [];
@@ -532,66 +662,71 @@ export function SellerSalesAndPayoutsCard() {
     <Card testID="marketplace.mine.sales-card">
       <VStack gap="sm">
         <Text variant="heading">Doanh số &amp; Đợt chi trả</Text>
-        {salesQuery.isPending ? (
-          <Text variant="caption" tone="muted">
-            Đang tải doanh số bán hàng...
-          </Text>
-        ) : null}
-        {salesQuery.isError ? (
-          <Alert
-            testID="marketplace.mine.sales-error"
-            tone="danger"
-            message={mapConsignmentApiError(salesQuery.error, 'Không thể tải doanh số ký gửi.')}
-          />
-        ) : null}
-        {showSalesEmpty ? (
-          <Text testID="marketplace.mine.sales-empty" variant="caption" tone="muted">
-            Chưa có giao dịch bán thiết bị nào hoàn tất.
-          </Text>
-        ) : null}
-        {sales.length > 0 ? (
-          <VStack gap="xs">
-            {sales.map((sale) => (
-              <SellerSaleRow key={`srv-sale-${sale.id}`} sale={sale} />
-            ))}
-          </VStack>
-        ) : null}
+        <LiveListSection
+          isPending={salesQuery.isPending}
+          isError={salesQuery.isError}
+          isEmpty={showSalesEmpty}
+          loadingText="Đang tải doanh số bán hàng..."
+          errorAlert={
+            <Alert
+              testID="marketplace.mine.sales-error"
+              tone="danger"
+              message={mapConsignmentApiError(salesQuery.error, 'Không thể tải doanh số ký gửi.')}
+            />
+          }
+          emptyNode={
+            <Text testID="marketplace.mine.sales-empty" variant="caption" tone="muted">
+              Chưa có giao dịch bán thiết bị nào hoàn tất.
+            </Text>
+          }
+          paginationTestIdPrefix="marketplace.mine.sales-page"
+          page={salesPage}
+          totalPages={salesQuery.data?.totalPages ?? 0}
+          onChangePage={setSalesPage}
+        >
+          {sales.map((sale) => (
+            <SellerSaleRow key={`srv-sale-${sale.id}`} sale={sale} />
+          ))}
+        </LiveListSection>
 
         <Text variant="secondary">Đợt chi trả vào ngân hàng ({payouts.length})</Text>
-        {payoutsQuery.isPending ? (
-          <Text variant="caption" tone="muted">
-            Đang tải lịch sử chi trả...
-          </Text>
-        ) : null}
-        {payoutsQuery.isError ? (
-          <Alert
-            testID="marketplace.mine.payouts-error"
-            tone="warning"
-            message={mapConsignmentApiError(payoutsQuery.error, 'Không thể tải đợt chi trả.')}
-          />
-        ) : null}
-        {showPayoutsEmpty ? (
-          <Text testID="marketplace.mine.payouts-empty" variant="caption" tone="muted">
-            Chưa có đợt chi trả nào.
-          </Text>
-        ) : null}
-        {payouts.length > 0 ? (
-          <VStack gap="xs">
-            {payouts.map((payout) => (
-              <PayoutRow key={`payout-${payout.id}`} payout={payout} />
-            ))}
-          </VStack>
-        ) : null}
+        <LiveListSection
+          isPending={payoutsQuery.isPending}
+          isError={payoutsQuery.isError}
+          isEmpty={showPayoutsEmpty}
+          loadingText="Đang tải lịch sử chi trả..."
+          errorAlert={
+            <Alert
+              testID="marketplace.mine.payouts-error"
+              tone="warning"
+              message={mapConsignmentApiError(payoutsQuery.error, 'Không thể tải đợt chi trả.')}
+            />
+          }
+          emptyNode={
+            <Text testID="marketplace.mine.payouts-empty" variant="caption" tone="muted">
+              Chưa có đợt chi trả nào.
+            </Text>
+          }
+          paginationTestIdPrefix="marketplace.mine.payouts-page"
+          page={payoutsPage}
+          totalPages={payoutsQuery.data?.totalPages ?? 0}
+          onChangePage={setPayoutsPage}
+        >
+          {payouts.map((payout) => (
+            <PayoutRow key={`payout-${payout.id}`} payout={payout} />
+          ))}
+        </LiveListSection>
       </VStack>
     </Card>
   );
 }
 
 export function BuyerSalesLiveCard() {
+  const [page, setPage] = useState(0);
   const [selectedSaleId, setSelectedSaleId] = useState<number | null>(null);
   const buyerSalesQuery = useQuery({
-    queryKey: filmLinkQueryKeys.consignmentPrivate.buyerSales({ page: 0, size: 20 }),
-    queryFn: () => fetchBuyerConsignmentSales({ page: 0, size: 20 }),
+    queryKey: filmLinkQueryKeys.consignmentPrivate.buyerSales({ page, size: 20 }),
+    queryFn: () => fetchBuyerConsignmentSales({ page, size: 20 }),
   });
   const detailQuery = useQuery({
     queryKey: filmLinkQueryKeys.consignmentPrivate.buyerSaleDetail(selectedSaleId ?? 0),
@@ -606,35 +741,37 @@ export function BuyerSalesLiveCard() {
     <Card testID="marketplace.mine.buyer-sales-card">
       <VStack gap="sm">
         <Text variant="heading">Đơn mua thiết bị trên hệ thống</Text>
-        {buyerSalesQuery.isPending ? (
-          <Text variant="caption" tone="muted">
-            Đang tải đơn mua thiết bị...
-          </Text>
-        ) : null}
-        {buyerSalesQuery.isError ? (
-          <Alert
-            testID="marketplace.mine.buyer-sales-error"
-            tone="danger"
-            message={mapConsignmentApiError(buyerSalesQuery.error, 'Không thể tải đơn mua.')}
-          />
-        ) : null}
-        {showEmpty ? (
-          <Text testID="marketplace.mine.buyer-sales-empty" variant="caption" tone="muted">
-            Bạn chưa đặt mua thiết bị ký gửi nào.
-          </Text>
-        ) : null}
-        {sales.length > 0 ? (
-          <VStack gap="xs">
-            {sales.map((sale) => (
-              <BuyerSaleRow
-                key={`buyer-sale-${sale.id}`}
-                sale={sale}
-                isSelected={selectedSaleId === sale.id}
-                onToggle={() => setSelectedSaleId(selectedSaleId === sale.id ? null : sale.id)}
-              />
-            ))}
-          </VStack>
-        ) : null}
+        <LiveListSection
+          isPending={buyerSalesQuery.isPending}
+          isError={buyerSalesQuery.isError}
+          isEmpty={showEmpty}
+          loadingText="Đang tải đơn mua thiết bị..."
+          errorAlert={
+            <Alert
+              testID="marketplace.mine.buyer-sales-error"
+              tone="danger"
+              message={mapConsignmentApiError(buyerSalesQuery.error, 'Không thể tải đơn mua.')}
+            />
+          }
+          emptyNode={
+            <Text testID="marketplace.mine.buyer-sales-empty" variant="caption" tone="muted">
+              Bạn chưa đặt mua thiết bị ký gửi nào.
+            </Text>
+          }
+          paginationTestIdPrefix="marketplace.mine.buyer-sales-page"
+          page={page}
+          totalPages={buyerSalesQuery.data?.totalPages ?? 0}
+          onChangePage={setPage}
+        >
+          {sales.map((sale) => (
+            <BuyerSaleRow
+              key={`buyer-sale-${sale.id}`}
+              sale={sale}
+              isSelected={selectedSaleId === sale.id}
+              onToggle={() => setSelectedSaleId(selectedSaleId === sale.id ? null : sale.id)}
+            />
+          ))}
+        </LiveListSection>
 
         {selectedSaleId !== null ? <BuyerSaleDetailCard detail={detailQuery.data} /> : null}
       </VStack>
