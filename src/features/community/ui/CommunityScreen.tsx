@@ -4,7 +4,10 @@ import {
   type CommunityDraft,
   CommunityDraftSchema,
   createPhotoPost,
+  type ExpertArticle,
+  type ForumThread,
   filmLinkStore,
+  type PhotoFeedPost,
   Role,
 } from '@/shared/domain';
 import { useDraftPersistence } from '@/shared/hooks';
@@ -14,9 +17,9 @@ import {
   Card,
   DraftRecoveryBanner,
   Input,
-  Screen,
   SegmentedControl,
   Text,
+  VirtualizedScreenList,
   VStack,
 } from '@/shared/ui';
 import type { CommunitySection } from '../model/community';
@@ -141,6 +144,11 @@ function PhotoComposerCard({ onPublished }: { readonly onPublished: () => void }
   );
 }
 
+type CommunityListRow =
+  | { readonly kind: 'post'; readonly key: string; readonly item: PhotoFeedPost }
+  | { readonly kind: 'thread'; readonly key: string; readonly item: ForumThread }
+  | { readonly kind: 'article'; readonly key: string; readonly item: ExpertArticle };
+
 export function CommunityScreen() {
   const posts = useStore(filmLinkStore, (state) => state.posts);
   const threads = useStore(filmLinkStore, (state) => state.threads);
@@ -151,59 +159,79 @@ export function CommunityScreen() {
   const [section, setSection] = useState<CommunitySection>('feed');
   const [showComposer, setShowComposer] = useState(false);
 
+  const listItems: readonly CommunityListRow[] =
+    section === 'feed'
+      ? posts.map((post) => ({ kind: 'post' as const, key: `post-${post.id}`, item: post }))
+      : section === 'forum'
+        ? threads.map((thread) => ({
+            kind: 'thread' as const,
+            key: `thread-${thread.id}`,
+            item: thread,
+          }))
+        : articles.map((article) => ({
+            kind: 'article' as const,
+            key: `article-${article.id}`,
+            item: article,
+          }));
+
+  const currentUserName = user?.fullName ?? 'Minh Khôi Analog';
+
   return (
-    <Screen testID="community.screen" scroll edges="top">
-      <VStack gap="md">
-        <VStack gap="none" className="pt-2">
-          <Text variant="title">Cộng đồng & Cẩm nang</Text>
-          <Text variant="caption" tone="muted">
-            Photo Feed EXIF, Hỏi đáp Q&A & Cẩm nang Chuyên gia
-          </Text>
-        </VStack>
-        <SegmentedControl
-          testIDPrefix="community.section"
-          options={[
-            { value: 'feed', label: 'Photo Feed', count: posts.length },
-            { value: 'forum', label: 'Hỏi đáp Q&A', count: threads.length },
-            { value: 'articles', label: 'Cẩm nang KB', count: articles.length },
-          ]}
-          value={section}
-          onChange={setSection}
-        />
-
-        {section === 'feed' ? (
-          <VStack gap="md">
-            <Button
-              testID="community.toggle-composer"
-              label={showComposer ? 'Đóng khung đăng ảnh' : 'Đăng tác phẩm kèm thông số EXIF'}
-              variant={showComposer ? 'outline' : 'secondary'}
-              size="sm"
-              onPress={() => setShowComposer((prev) => !prev)}
-            />
-            {showComposer ? <PhotoComposerCard onPublished={() => setShowComposer(false)} /> : null}
-            {posts.map((post) => (
-              <PhotoPostCardSection key={post.id} post={post} />
-            ))}
+    <VirtualizedScreenList
+      testID="community.screen"
+      edges="top"
+      data={listItems}
+      extraData={{ section, currentUserName, role }}
+      keyExtractor={(entry) => entry.key}
+      ListHeaderComponent={
+        <VStack gap="md" className="pb-3">
+          <VStack gap="none" className="pt-2">
+            <Text variant="title">Cộng đồng & Cẩm nang</Text>
+            <Text variant="caption" tone="muted">
+              Photo Feed EXIF, Hỏi đáp Q&A & Cẩm nang Chuyên gia
+            </Text>
           </VStack>
-        ) : null}
-
-        {section === 'forum'
-          ? threads.map((thread) => (
-              <ForumThreadCardSection
-                key={thread.id}
-                thread={thread}
-                currentUserName={user?.fullName ?? 'Minh Khôi Analog'}
-                currentUserRole={role}
+          <SegmentedControl
+            testIDPrefix="community.section"
+            options={[
+              { value: 'feed', label: 'Photo Feed', count: posts.length },
+              { value: 'forum', label: 'Hỏi đáp Q&A', count: threads.length },
+              { value: 'articles', label: 'Cẩm nang KB', count: articles.length },
+            ]}
+            value={section}
+            onChange={setSection}
+          />
+          {section === 'feed' ? (
+            <VStack gap="md">
+              <Button
+                testID="community.toggle-composer"
+                label={showComposer ? 'Đóng khung đăng ảnh' : 'Đăng tác phẩm kèm thông số EXIF'}
+                variant={showComposer ? 'outline' : 'secondary'}
+                size="sm"
+                onPress={() => setShowComposer((prev) => !prev)}
               />
-            ))
-          : null}
-
-        {section === 'articles'
-          ? articles.map((article) => (
-              <ExpertArticleCardSection key={article.id} article={article} />
-            ))
-          : null}
-      </VStack>
-    </Screen>
+              {showComposer ? (
+                <PhotoComposerCard onPublished={() => setShowComposer(false)} />
+              ) : null}
+            </VStack>
+          ) : null}
+        </VStack>
+      }
+      renderItem={({ item: entry }) => {
+        if (entry.kind === 'post') {
+          return <PhotoPostCardSection post={entry.item} />;
+        }
+        if (entry.kind === 'thread') {
+          return (
+            <ForumThreadCardSection
+              thread={entry.item}
+              currentUserName={currentUserName}
+              currentUserRole={role}
+            />
+          );
+        }
+        return <ExpertArticleCardSection article={entry.item} />;
+      }}
+    />
   );
 }
