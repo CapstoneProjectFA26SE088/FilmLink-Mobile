@@ -1,9 +1,16 @@
 export {
   type BookingDateOption,
+  buildListingFilterParams,
   buildUpcomingBookingDates,
   CONSIGNMENT_CATALOG_TYPE_FILTERS,
   CONSIGNMENT_GRADE_FILTERS,
   CONSIGNMENT_ITEM_TYPE_OPTIONS,
+  CONSIGNMENT_MINE_SECTION_FILTERS,
+  CONSIGNMENT_PRICE_RANGE_FILTERS,
+  CONSIGNMENT_SORT_OPTIONS,
+  type ConsignmentMineSectionFilter,
+  type ConsignmentPriceRangeFilter,
+  type ConsignmentSortOption,
   filterPublicListings,
   formatConsignmentSlotRange,
   getBookingStatusLabel,
@@ -12,9 +19,11 @@ export {
   getCheckResultTone,
   getConditionConclusionLabel,
   getConditionGradeLabel,
+  getConsignmentItemStatusLabel,
   getItemTypeLabel,
   getSaleStatusLabel,
   mapConsignmentApiError,
+  resolvePriceRangeBounds,
 } from './model/marketplace';
 export { ConsignmentListingDetailScreen } from './ui/ConsignmentListingDetailScreen';
 export { MarketplaceScreen } from './ui/MarketplaceScreen';

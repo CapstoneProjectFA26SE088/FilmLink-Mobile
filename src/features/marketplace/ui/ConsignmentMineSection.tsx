@@ -28,6 +28,7 @@ import {
   Badge,
   Button,
   Card,
+  FilterChipGroup,
   HStack,
   Input,
   Text,
@@ -35,11 +36,19 @@ import {
   VStack,
 } from '@/shared/ui';
 import {
+  CONSIGNMENT_MINE_SECTION_FILTERS,
+  type ConsignmentMineSectionFilter,
   formatConsignmentSlotRange,
   getBookingStatusLabel,
   getSaleStatusLabel,
   mapConsignmentApiError,
 } from '../model/marketplace';
+import {
+  BuyerSalesLiveCard,
+  SellerBookingsLiveCard,
+  SellerItemsLiveCard,
+  SellerSalesAndPayoutsCard,
+} from './ConsignmentMineLivePanels';
 
 function PayoutAccountForm({
   initialAccount,
@@ -273,6 +282,133 @@ function OfferAcceptCard() {
   );
 }
 
+function LocalPurchaseCard({
+  purchase,
+  isChecking,
+  onCheckPayment,
+}: {
+  readonly purchase: SavedConsignmentPurchase;
+  readonly isChecking: boolean;
+  readonly onCheckPayment: (purchase: SavedConsignmentPurchase) => void;
+}) {
+  const labLabel = purchase.labName ?? `Lab #${purchase.filmLabId}`;
+  const statusTone =
+    purchase.status === ConsignmentSaleStatus.AWAITING_HANDOVER ? 'success' : 'info';
+
+  return (
+    <Card tone="muted">
+      <VStack gap="xs">
+        <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+          <Text variant="secondary">Mua · #{purchase.saleCode}</Text>
+          <Badge label={getSaleStatusLabel(purchase.status)} tone={statusTone} />
+        </HStack>
+        <Text variant="caption">{purchase.title}</Text>
+        <Text variant="caption" tone="brand">
+          {formatVnd(purchase.totalVnd)} · {labLabel}
+        </Text>
+        <Text variant="caption" tone="muted">
+          Tạo lúc {formatDateTimeVn(purchase.createdAt)}
+        </Text>
+        {purchase.transactionCode ? (
+          <Button
+            testID={`marketplace.mine.check-payment.${purchase.saleId}`}
+            label={isChecking ? 'Đang kiểm tra...' : 'Kiểm tra thanh toán'}
+            size="sm"
+            variant="outline"
+            disabled={isChecking}
+            onPress={() => onCheckPayment(purchase)}
+          />
+        ) : (
+          <Text variant="caption" tone="muted">
+            Chưa có mã giao dịch VNPay
+          </Text>
+        )}
+      </VStack>
+    </Card>
+  );
+}
+
+function LocalReceiptsCard({
+  bookings,
+  purchases,
+  isHistoryLoaded,
+  checkingSaleId,
+  paymentCheckError,
+  onCheckPayment,
+}: {
+  readonly bookings: readonly SavedConsignmentBooking[];
+  readonly purchases: readonly SavedConsignmentPurchase[];
+  readonly isHistoryLoaded: boolean;
+  readonly checkingSaleId: number | null;
+  readonly paymentCheckError: string | null;
+  readonly onCheckPayment: (purchase: SavedConsignmentPurchase) => void;
+}) {
+  const showEmpty = isHistoryLoaded && bookings.length === 0 && purchases.length === 0;
+
+  return (
+    <Card>
+      <VStack gap="sm">
+        <Text variant="heading">Lịch hẹn & Đơn mua gần đây</Text>
+        <Text variant="caption" tone="muted">
+          Lưu cục bộ theo tài khoản hiện tại trên thiết bị và tự xóa khi đăng xuất.
+        </Text>
+
+        {paymentCheckError ? (
+          <Alert
+            testID="marketplace.mine.payment-error"
+            tone="warning"
+            message={paymentCheckError}
+          />
+        ) : null}
+
+        {!isHistoryLoaded ? (
+          <Text variant="caption" tone="muted">
+            Đang tải lịch sử ký gửi trên thiết bị...
+          </Text>
+        ) : null}
+
+        {showEmpty ? (
+          <Text testID="marketplace.mine.receipts-empty" variant="caption" tone="muted">
+            Chưa có lịch hẹn ký gửi hoặc đơn mua nào được lưu trên thiết bị.
+          </Text>
+        ) : null}
+
+        {purchases.length > 0 || bookings.length > 0 ? (
+          <VStack gap="sm">
+            {purchases.map((purchase) => (
+              <LocalPurchaseCard
+                key={`sale-${purchase.saleId}`}
+                purchase={purchase}
+                isChecking={checkingSaleId === purchase.saleId}
+                onCheckPayment={onCheckPayment}
+              />
+            ))}
+
+            {bookings.map((booking) => (
+              <Card key={`booking-${booking.bookingId}`} tone="muted">
+                <VStack gap="xs">
+                  <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+                    <Text variant="secondary">Ký gửi · #{booking.bookingCode}</Text>
+                    <Badge label={getBookingStatusLabel(booking.status)} tone="info" />
+                  </HStack>
+                  <Text variant="caption">{booking.itemName}</Text>
+                  <Text variant="caption" tone="secondary">
+                    {booking.labName ?? `Lab #${booking.filmLabId}`} ·{' '}
+                    {formatConsignmentSlotRange(booking.slotStartAt, booking.slotEndAt)}
+                  </Text>
+                  <Text variant="caption" tone="muted">
+                    Ngày hẹn: {formatDateTimeVn(booking.slotStartAt)}
+                  </Text>
+                </VStack>
+              </Card>
+            ))}
+          </VStack>
+        ) : null}
+      </VStack>
+    </Card>
+  );
+}
+
 export function ConsignmentMineSection({
   bookings,
   purchases,
@@ -285,6 +421,7 @@ export function ConsignmentMineSection({
   readonly onUpdatePurchaseStatus: (saleId: number, status: ConsignmentSaleStatus) => Promise<void>;
 }) {
   const queryClient = useQueryClient();
+  const [sectionFilter, setSectionFilter] = useState<ConsignmentMineSectionFilter>('all');
   const [checkingSaleId, setCheckingSaleId] = useState<number | null>(null);
   const [paymentCheckError, setPaymentCheckError] = useState<string | null>(null);
   const [resumePaymentUrl, setResumePaymentUrl] = useState<string | null>(null);
@@ -325,103 +462,41 @@ export function ConsignmentMineSection({
 
   return (
     <VStack gap="md">
-      <PayoutAccountCard />
-      <OfferAcceptCard />
+      <FilterChipGroup
+        testIDPrefix="marketplace.mine.section"
+        label="Phân mục quản lý ký gửi"
+        options={CONSIGNMENT_MINE_SECTION_FILTERS}
+        value={sectionFilter}
+        onChange={setSectionFilter}
+        scrollable
+      />
 
-      <Card>
-        <VStack gap="sm">
-          <Text variant="heading">Lịch hẹn & Đơn mua gần đây</Text>
-          <Text variant="caption" tone="muted">
-            Lưu cục bộ theo tài khoản hiện tại trên thiết bị và tự xóa khi đăng xuất.
-          </Text>
+      {sectionFilter === 'all' ? (
+        <>
+          <PayoutAccountCard />
+          <OfferAcceptCard />
+        </>
+      ) : null}
 
-          {paymentCheckError ? (
-            <Alert
-              testID="marketplace.mine.payment-error"
-              tone="warning"
-              message={paymentCheckError}
-            />
-          ) : null}
-
-          {!isHistoryLoaded ? (
-            <Text variant="caption" tone="muted">
-              Đang tải lịch sử ký gửi trên thiết bị...
-            </Text>
-          ) : bookings.length === 0 && purchases.length === 0 ? (
-            <Text testID="marketplace.mine.receipts-empty" variant="caption" tone="muted">
-              Chưa có lịch hẹn ký gửi hoặc đơn mua nào được lưu trên thiết bị.
-            </Text>
-          ) : (
-            <VStack gap="sm">
-              {purchases.map((purchase) => (
-                <Card key={`sale-${purchase.saleId}`} tone="muted">
-                  <VStack gap="xs">
-                    <HStack justify="between" align="center" gap="xs" className="flex-wrap">
-                      <Text variant="secondary">Mua · #{purchase.saleCode}</Text>
-                      <Badge
-                        label={getSaleStatusLabel(purchase.status)}
-                        tone={
-                          purchase.status === ConsignmentSaleStatus.AWAITING_HANDOVER
-                            ? 'success'
-                            : 'info'
-                        }
-                      />
-                    </HStack>
-                    <Text variant="caption">{purchase.title}</Text>
-                    <Text variant="caption" tone="brand">
-                      {formatVnd(purchase.totalVnd)} ·{' '}
-                      {purchase.labName ?? `Lab #${purchase.filmLabId}`}
-                    </Text>
-                    <Text variant="caption" tone="muted">
-                      Tạo lúc {formatDateTimeVn(purchase.createdAt)}
-                    </Text>
-                    {purchase.transactionCode ? (
-                      <Button
-                        testID={`marketplace.mine.check-payment.${purchase.saleId}`}
-                        label={
-                          checkingSaleId === purchase.saleId
-                            ? 'Đang kiểm tra...'
-                            : 'Kiểm tra thanh toán'
-                        }
-                        size="sm"
-                        variant="outline"
-                        disabled={checkingSaleId === purchase.saleId}
-                        onPress={() => {
-                          setCheckingSaleId(purchase.saleId);
-                          checkPaymentMutation.mutate(purchase);
-                        }}
-                      />
-                    ) : (
-                      <Text variant="caption" tone="muted">
-                        Chưa có mã giao dịch VNPay
-                      </Text>
-                    )}
-                  </VStack>
-                </Card>
-              ))}
-
-              {bookings.map((booking) => (
-                <Card key={`booking-${booking.bookingId}`} tone="muted">
-                  <VStack gap="xs">
-                    <HStack justify="between" align="center" gap="xs" className="flex-wrap">
-                      <Text variant="secondary">Ký gửi · #{booking.bookingCode}</Text>
-                      <Badge label={getBookingStatusLabel(booking.status)} tone="info" />
-                    </HStack>
-                    <Text variant="caption">{booking.itemName}</Text>
-                    <Text variant="caption" tone="secondary">
-                      {booking.labName ?? `Lab #${booking.filmLabId}`} ·{' '}
-                      {formatConsignmentSlotRange(booking.slotStartAt, booking.slotEndAt)}
-                    </Text>
-                    <Text variant="caption" tone="muted">
-                      Ngày hẹn: {formatDateTimeVn(booking.slotStartAt)}
-                    </Text>
-                  </VStack>
-                </Card>
-              ))}
-            </VStack>
-          )}
-        </VStack>
-      </Card>
+      {sectionFilter === 'all' || sectionFilter === 'bookings' ? <SellerBookingsLiveCard /> : null}
+      {sectionFilter === 'all' || sectionFilter === 'items' ? <SellerItemsLiveCard /> : null}
+      {sectionFilter === 'all' || sectionFilter === 'sales' ? <SellerSalesAndPayoutsCard /> : null}
+      {sectionFilter === 'all' || sectionFilter === 'purchases' ? (
+        <>
+          <BuyerSalesLiveCard />
+          <LocalReceiptsCard
+            bookings={bookings}
+            purchases={purchases}
+            isHistoryLoaded={isHistoryLoaded}
+            checkingSaleId={checkingSaleId}
+            paymentCheckError={paymentCheckError}
+            onCheckPayment={(purchase) => {
+              setCheckingSaleId(purchase.saleId);
+              checkPaymentMutation.mutate(purchase);
+            }}
+          />
+        </>
+      ) : null}
 
       <VnpayCheckoutModal
         visible={resumePaymentUrl !== null}
