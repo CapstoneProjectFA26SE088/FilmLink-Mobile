@@ -18,6 +18,7 @@ import {
 import {
   FILM_ROLL_STATUS_LABELS,
   HANDOVER_POINT_LABELS,
+  ScheduleChangeChoice,
   SERVICE_ORDER_STATUS_LABELS,
   ServiceOrderStatus,
   ServiceOrderType,
@@ -47,6 +48,7 @@ import {
 } from '@/shared/ui';
 import {
   buildOrderStageTimeline,
+  canAnswerScheduleChangeOrder,
   canCancelOrder,
   canConfirmReceiptOrder,
   computeOrderProgressPct,
@@ -54,7 +56,9 @@ import {
   isSignedUrlExpiredError,
   mapOrderApiError,
   type OrderStageTimelineItem,
+  SCHEDULE_CHANGE_ACTIVE_CHOICES,
   validateCancelReason,
+  validateScheduleChangeInput,
 } from '../model/orders';
 
 function resolveStatusBadgeTone(status: ServiceOrderStatus): BadgeTone {
@@ -720,6 +724,167 @@ function OrderCancelSection({
   );
 }
 
+function OrderScheduleChangeSection({ orderId }: { readonly orderId: number }) {
+  const queryClient = useQueryClient();
+  const [isOpen, setIsOpen] = useState(false);
+  const [changeIdText, setChangeIdText] = useState('');
+  const [choice, setChoice] = useState<
+    typeof ScheduleChangeChoice.WAIT | typeof ScheduleChangeChoice.CANCEL
+  >(ScheduleChangeChoice.WAIT);
+  const [note, setNote] = useState('');
+  const [validationError, setValidationError] = useState<string | null>(null);
+  const [submittedNotice, setSubmittedNotice] = useState<string | null>(null);
+
+  const scheduleMutation = useMutation({
+    mutationFn: (payload: {
+      readonly changeId: number;
+      readonly choice: ScheduleChangeChoice;
+      readonly note?: string;
+    }) =>
+      filmLinkApi.answerScheduleChange(orderId, payload.changeId, {
+        choice: payload.choice,
+        note: payload.note,
+      }),
+    onSuccess: async () => {
+      setSubmittedNotice('Đã gửi phản hồi dời lịch tới Phòng Lab.');
+      setChangeIdText('');
+      setNote('');
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.orders.all }),
+        queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.orders.detail(orderId) }),
+      ]);
+    },
+  });
+
+  if (!isOpen) {
+    return (
+      <Button
+        testID={`orders.schedule-toggle.${orderId}`}
+        label="Phản hồi dời lịch Lab"
+        size="sm"
+        variant="outline"
+        onPress={() => {
+          setValidationError(null);
+          setSubmittedNotice(null);
+          setIsOpen(true);
+        }}
+      />
+    );
+  }
+
+  const handleSubmit = async () => {
+    const validated = validateScheduleChangeInput(changeIdText, note);
+    if (validated.error !== null) {
+      setValidationError(validated.error);
+      return;
+    }
+    setValidationError(null);
+    setSubmittedNotice(null);
+    await scheduleMutation
+      .mutateAsync({
+        changeId: validated.changeId,
+        choice,
+        note: validated.note,
+      })
+      .catch(() => undefined);
+  };
+
+  const errorText =
+    validationError ?? (scheduleMutation.isError ? mapOrderApiError(scheduleMutation.error) : null);
+
+  return (
+    <Card testID={`orders.schedule-card.${orderId}`} tone="muted">
+      <VStack gap="sm">
+        <Text variant="secondary">Phản hồi đề xuất dời lịch từ Phòng Lab</Text>
+        <Input
+          testID={`orders.schedule-change-id.${orderId}`}
+          label="Mã yêu cầu dời lịch (ID)"
+          value={changeIdText}
+          onChangeText={(text) => {
+            setValidationError(null);
+            setSubmittedNotice(null);
+            setChangeIdText(text);
+          }}
+          keyboardType="numeric"
+          placeholder="Ví dụ: 12"
+        />
+        <VStack gap="xs">
+          <Text variant="caption" tone="muted">
+            Chọn phương án xử lý
+          </Text>
+          <HStack gap="xs">
+            {SCHEDULE_CHANGE_ACTIVE_CHOICES.map((option) => (
+              <Button
+                key={option.choice}
+                testID={`orders.schedule-choice.${option.choice.toLowerCase()}.${orderId}`}
+                label={option.label}
+                size="sm"
+                variant={choice === option.choice ? 'primary' : 'outline'}
+                className="flex-1"
+                onPress={() => {
+                  setValidationError(null);
+                  setChoice(option.choice);
+                }}
+              />
+            ))}
+            <Button
+              testID={`orders.schedule-choice.transfer.${orderId}`}
+              label="Chuyển Lab"
+              size="sm"
+              variant="outline"
+              className="flex-1"
+              disabled
+              onPress={() => undefined}
+            />
+          </HStack>
+          <Text variant="caption" tone="muted">
+            Chức năng chuyển sang Lab khác (TRANSFER) hiện đang tạm khóa.
+          </Text>
+        </VStack>
+        <Input
+          testID={`orders.schedule-note.${orderId}`}
+          label="Ghi chú (tùy chọn, tối đa 300 ký tự)"
+          value={note}
+          onChangeText={(text) => {
+            setValidationError(null);
+            setNote(text);
+          }}
+          multiline
+          placeholder="Ví dụ: Đồng ý chờ Lab hoàn thiện thêm 2 ngày."
+        />
+        {errorText ? (
+          <Alert testID={`orders.schedule-error.${orderId}`} tone="danger" message={errorText} />
+        ) : null}
+        {submittedNotice ? (
+          <Alert
+            testID={`orders.schedule-success.${orderId}`}
+            tone="success"
+            message={submittedNotice}
+          />
+        ) : null}
+        <HStack gap="xs">
+          <Button
+            testID={`orders.schedule-submit.${orderId}`}
+            label={scheduleMutation.isPending ? 'Đang gửi...' : 'Gửi phản hồi'}
+            size="sm"
+            variant="primary"
+            className="flex-1"
+            loading={scheduleMutation.isPending}
+            onPress={() => void handleSubmit()}
+          />
+          <Button
+            testID={`orders.schedule-close.${orderId}`}
+            label="Đóng"
+            size="sm"
+            variant="ghost"
+            onPress={() => setIsOpen(false)}
+          />
+        </HStack>
+      </VStack>
+    </Card>
+  );
+}
+
 function OrderExpandedSection({
   orderId,
   isLoading,
@@ -885,6 +1050,10 @@ export function OrderCardSection({
 
         {canConfirmReceiptOrder(liveStatus) ? (
           <OrderConfirmReceiptSection orderId={order.id} />
+        ) : null}
+
+        {canAnswerScheduleChangeOrder(liveStatus) ? (
+          <OrderScheduleChangeSection orderId={order.id} />
         ) : null}
 
         {canCancelOrder(liveStatus) ? (

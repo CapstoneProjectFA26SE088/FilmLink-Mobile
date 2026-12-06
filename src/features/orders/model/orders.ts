@@ -4,6 +4,7 @@ import {
   PROCESSING_STAGE_LABELS,
   PROCESSING_STAGE_ORDER,
   type ProcessingStage,
+  ScheduleChangeChoice,
   type ServiceOrder,
   ServiceOrderStatus,
 } from '@/shared/domain';
@@ -62,6 +63,42 @@ export function formatCancellationQuoteSummary(
 
 export function canConfirmReceiptOrder(status: ServiceOrderStatus): boolean {
   return status === ServiceOrderStatus.DELIVERED;
+}
+
+export const SCHEDULE_CHANGE_ACTIVE_CHOICES: ReadonlyArray<{
+  readonly choice: typeof ScheduleChangeChoice.WAIT | typeof ScheduleChangeChoice.CANCEL;
+  readonly label: string;
+}> = [
+  { choice: ScheduleChangeChoice.WAIT, label: 'Chờ tiếp tục' },
+  { choice: ScheduleChangeChoice.CANCEL, label: 'Hủy đơn hàng' },
+];
+
+export function canAnswerScheduleChangeOrder(status: ServiceOrderStatus): boolean {
+  return (
+    status === ServiceOrderStatus.AWAITING_MACHINE_ASSIGNMENT ||
+    status === ServiceOrderStatus.IN_PROCESSING
+  );
+}
+
+export function validateScheduleChangeInput(
+  changeIdText: string,
+  note: string,
+):
+  | { readonly error: string }
+  | { readonly error: null; readonly changeId: number; readonly note?: string } {
+  const parsedId = Number(changeIdText.trim());
+  if (!Number.isInteger(parsedId) || parsedId <= 0) {
+    return { error: 'Mã yêu cầu dời lịch phải là số nguyên dương.' };
+  }
+  const trimmedNote = note.trim();
+  if (trimmedNote.length > 300) {
+    return { error: 'Ghi chú phản hồi không được vượt quá 300 ký tự.' };
+  }
+  return {
+    error: null,
+    changeId: parsedId,
+    note: trimmedNote.length > 0 ? trimmedNote : undefined,
+  };
 }
 
 export function validateCancelReason(reason: string): string | null {
