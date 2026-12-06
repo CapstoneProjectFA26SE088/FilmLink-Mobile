@@ -28,6 +28,7 @@ export {
   HandoverPoint,
   OtpPurpose,
   PAYMENT_METHOD_LABELS,
+  PaperSurface,
   PaymentMethod,
   PROCESSING_STAGE_LABELS,
   PROCESSING_STAGE_ORDER,
@@ -35,6 +36,7 @@ export {
   PriceOfferPurpose,
   PriceOfferStatus,
   ProcessingStage,
+  ProfileSource,
   Role,
   ScheduleChangeChoice,
   SERVICE_ORDER_STATUS_LABELS,
@@ -44,6 +46,7 @@ export {
   ServiceOrderType,
   ServicePackageStatus,
   ServiceTier,
+  SimulationFormatPreset,
   type UserAccountRole,
   type UserAccountStatus,
 } from './enums';
