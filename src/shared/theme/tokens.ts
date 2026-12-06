@@ -33,9 +33,9 @@
 };
 
 export const lightPalette: ThemePalette = {
-  brand: '#D97706',
+  brand: '#B45309',
   brandIcon: '#F59E0B',
-  brandHover: '#B45309',
+  brandHover: '#92400E',
   brandSoft: '#FEF3C7',
   brandForeground: '#FFFFFF',
   focusRing: '#F59E0B',
@@ -47,7 +47,7 @@ export const lightPalette: ThemePalette = {
   surfaceHover: '#EFE9E1',
   textPrimary: '#1C1917',
   textSecondary: '#57534E',
-  textMuted: '#A8A29E',
+  textMuted: '#6B6560',
   border: '#E7E5E4',
   borderStrong: '#D6D3D1',
   status: {
@@ -81,7 +81,7 @@ export const darkPalette: ThemePalette = {
   surfaceHover: '#322E2A',
   textPrimary: '#F5F5F4',
   textSecondary: '#A8A29E',
-  textMuted: '#78716C',
+  textMuted: '#9C9691',
   border: '#383533',
   borderStrong: '#57534E',
   status: {
@@ -102,7 +102,7 @@ export const darkPalette: ThemePalette = {
 
 export const colors = {
   transparent: 'transparent',
-  primary: { DEFAULT: '#D97706', pressed: '#B45309', foreground: '#FFFFFF' },
+  primary: { DEFAULT: '#B45309', pressed: '#92400E', foreground: '#FFFFFF' },
   danger: { DEFAULT: '#B91C1C', pressed: '#991B1B', foreground: '#FFFFFF' },
   surface: { DEFAULT: '#FFFFFF', muted: '#F3EFEA', pressed: '#EFE9E1' },
   content: { DEFAULT: '#1C1917', muted: '#57534E', inverse: '#FFFFFF' },
