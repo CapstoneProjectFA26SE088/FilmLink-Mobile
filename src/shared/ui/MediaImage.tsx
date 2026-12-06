@@ -1,6 +1,10 @@
-import { Image, View } from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
+import { cssInterop } from 'nativewind';
+import { View } from 'react-native';
 import { cn, isAllowedMediaUri } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
+
+cssInterop(ExpoImage, { className: 'style' });
 
 export type MediaImageProps = {
   readonly uri: string;
@@ -32,11 +36,13 @@ export function MediaImage({
   }
 
   return (
-    <Image
+    <ExpoImage
       testID={testID}
       source={{ uri }}
       accessibilityLabel={accessibilityLabel}
-      resizeMode={resizeMode}
+      contentFit={resizeMode}
+      cachePolicy="memory-disk"
+      transition={150}
       onError={onError}
       className={cn('h-44 w-full rounded', className)}
       style={{ backgroundColor: palette.surfaceMuted }}
