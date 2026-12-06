@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import {
+  type AnyOrderPrintLine,
   type CancellationQuoteResponse,
   type FilmRollResponse,
   filmLinkApi,
@@ -9,7 +10,6 @@ import {
   isLiveSyncOrderStatus,
   ORDER_STALE_TIME_MS,
   type OrderHandoverResponse,
-  type OrderPrintLineResponse,
   type PaymentReturnResponse,
   resolveOrderDetailPollInterval,
   type ServiceOrderDetailResponse,
@@ -208,7 +208,7 @@ function OrderRollsSection({ rolls }: { readonly rolls: readonly FilmRollRespons
 function OrderPrintLinesSection({
   printLines,
 }: {
-  readonly printLines: readonly OrderPrintLineResponse[];
+  readonly printLines: readonly AnyOrderPrintLine[];
 }) {
   if (printLines.length === 0) {
     return null;
@@ -217,26 +217,31 @@ function OrderPrintLinesSection({
     <Card tone="muted">
       <VStack gap="xs">
         <Text variant="secondary">Chi tiết ảnh in ({printLines.length})</Text>
-        {printLines.map((line) => (
-          <VStack key={line.id} gap="none">
-            <HStack justify="between" align="center" gap="sm">
-              <VStack gap="none" className="flex-1 min-w-0">
-                <Text variant="caption">
-                  Khổ {line.printSizeCode} · {line.printSizeName}
-                </Text>
+        {printLines.map((line) => {
+          const code = 'code' in line ? line.code : line.printSizeCode;
+          const displayName = 'displayName' in line ? line.displayName : line.printSizeName;
+          const noteText = 'note' in line ? line.note : null;
+          return (
+            <VStack key={line.id} gap="none">
+              <HStack justify="between" align="center" gap="sm">
+                <VStack gap="none" className="flex-1 min-w-0">
+                  <Text variant="caption">
+                    Khổ {code} · {displayName}
+                  </Text>
+                  <Text variant="caption" tone="muted">
+                    Số lượng: {line.quantity} ảnh · Đơn giá {formatVnd(line.unitPriceVnd)}
+                  </Text>
+                </VStack>
+                <Badge label={formatVnd(line.amountVnd)} tone="brand" />
+              </HStack>
+              {noteText ? (
                 <Text variant="caption" tone="muted">
-                  Số lượng: {line.quantity} ảnh · Đơn giá {formatVnd(line.unitPriceVnd)}
+                  Ghi chú: {noteText}
                 </Text>
-              </VStack>
-              <Badge label={formatVnd(line.amountVnd)} tone="brand" />
-            </HStack>
-            {line.note ? (
-              <Text variant="caption" tone="muted">
-                Ghi chú: {line.note}
-              </Text>
-            ) : null}
-          </VStack>
-        ))}
+              ) : null}
+            </VStack>
+          );
+        })}
       </VStack>
     </Card>
   );

@@ -2,8 +2,12 @@ import type {
   ChatbotMessagesParams,
   ConsignmentListingListParams,
   NegativePreviewSessionListParams,
+  NotificationListParams,
+  PaginationParams,
   PublicFilmLabSearchParams,
   SearchFilmArchiveParams,
+  SellerBookingListParams,
+  SellerItemListParams,
   ServiceOrderListParams,
 } from './contracts';
 
@@ -30,6 +34,13 @@ export const filmLinkQueryKeys = {
     serviceTypes: () => ['catalogs', 'service-types'] as const,
     stocks: (q?: string) => ['catalogs', 'stocks', (q ?? '').trim().toLowerCase()] as const,
     printSizes: () => ['catalogs', 'print-sizes'] as const,
+    activePrintSizes: () => ['catalogs', 'active-print-sizes'] as const,
+  },
+  ai: {
+    all: ['ai'] as const,
+    scanPrintProfileRanges: () => ['ai', 'scan-print-profiles', 'ranges'] as const,
+    simulationFilmStocks: () => ['ai', 'simulations', 'film-stocks'] as const,
+    simulationDetail: (id: number) => ['ai', 'simulations', 'detail', id] as const,
   },
   chatbot: {
     all: ['chatbot'] as const,
@@ -51,6 +62,18 @@ export const filmLinkQueryKeys = {
     detail: (listingId: number) => ['marketplace', 'detail', listingId] as const,
     slots: (labId: number, date: string) => ['marketplace', 'slots', labId, date] as const,
   },
+  consignmentPrivate: {
+    all: ['consignment-private'] as const,
+    bookings: (params?: SellerBookingListParams) =>
+      ['consignment-private', 'bookings', params ?? {}] as const,
+    items: (params?: SellerItemListParams) =>
+      ['consignment-private', 'items', params ?? {}] as const,
+    itemDetail: (itemId: number) => ['consignment-private', 'item', itemId] as const,
+    sales: (params?: PaginationParams) => ['consignment-private', 'sales', params ?? {}] as const,
+    buyerSales: (params?: PaginationParams) =>
+      ['consignment-private', 'buyer-sales', params ?? {}] as const,
+    buyerSaleDetail: (saleId: number) => ['consignment-private', 'buyer-sale', saleId] as const,
+  },
   negativePreview: {
     all: ['negative-preview'] as const,
     sessions: (params?: NegativePreviewSessionListParams) =>
@@ -59,6 +82,8 @@ export const filmLinkQueryKeys = {
   },
   notifications: {
     all: ['notifications'] as const,
+    list: (params?: NotificationListParams) => ['notifications', 'list', params ?? {}] as const,
+    unreadCount: () => ['notifications', 'unread-count'] as const,
   },
   orders: {
     all: ['orders'] as const,
@@ -76,5 +101,9 @@ export const filmLinkQueryKeys = {
   payoutAccount: {
     all: ['payout-account'] as const,
     me: () => ['payout-account', 'me'] as const,
+  },
+  payouts: {
+    all: ['payouts'] as const,
+    mine: (params?: PaginationParams) => ['payouts', 'mine', params ?? {}] as const,
   },
 } as const;

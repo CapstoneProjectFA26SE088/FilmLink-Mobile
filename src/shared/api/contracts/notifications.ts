@@ -2,14 +2,12 @@ import { z } from 'zod';
 import { createPageResponseSchema, IsoTimestampSchema, PositiveIdSchema } from './common';
 
 export const NOTIFICATION_TYPES = [
-  'ORDER',
+  'SECURITY',
+  'ORDER_STATUS',
   'PAYMENT',
   'COMMISSION_DEBT',
-  'MODERATION',
-  'APPLICATION_REVIEW',
   'MARKETPLACE',
-  'SCHEDULE_CHANGE',
-  'COMPLAINT',
+  'MODERATION',
   'COMMUNITY',
   'SYSTEM',
 ] as const;
@@ -20,13 +18,13 @@ export type PushTokenPlatform = (typeof PUSH_TOKEN_PLATFORMS)[number];
 
 export const NotificationItemResponseSchema = z.object({
   id: PositiveIdSchema,
-  notificationType: z.enum(NOTIFICATION_TYPES),
+  type: z.enum(NOTIFICATION_TYPES),
   title: z.string().min(1),
-  content: z.string().min(1),
+  content: z.string(),
   linkPath: z.string().nullable(),
   targetType: z.string().nullable(),
   targetId: PositiveIdSchema.nullable(),
-  isRead: z.boolean(),
+  read: z.boolean(),
   readAt: IsoTimestampSchema.nullable(),
   createdAt: IsoTimestampSchema,
 });
@@ -35,9 +33,16 @@ export type NotificationItemResponse = z.infer<typeof NotificationItemResponseSc
 export const NotificationPageSchema = createPageResponseSchema(NotificationItemResponseSchema);
 
 export const UnreadNotificationCountResponseSchema = z.object({
-  unreadCount: z.number().int().nonnegative(),
+  count: z.number().int().nonnegative(),
 });
 export type UnreadNotificationCountResponse = z.infer<typeof UnreadNotificationCountResponseSchema>;
+
+export const MarkAllNotificationsReadResponseSchema = z.object({
+  updated: z.number().int().nonnegative(),
+});
+export type MarkAllNotificationsReadResponse = z.infer<
+  typeof MarkAllNotificationsReadResponseSchema
+>;
 
 export const RegisterPushTokenRequestSchema = z.object({
   fcmToken: z.string().min(1).max(500),

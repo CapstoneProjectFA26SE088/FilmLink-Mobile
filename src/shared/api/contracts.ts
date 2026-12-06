@@ -1,3 +1,4 @@
+export * from './contracts/ai';
 export * from './contracts/archive';
 export * from './contracts/auth';
 export * from './contracts/catalog';
