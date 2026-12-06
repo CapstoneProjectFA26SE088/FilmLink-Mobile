@@ -53,9 +53,28 @@ function readSearchParams(rawUrl: string): URLSearchParams | null {
   return new URLSearchParams(rawQuery);
 }
 
+export type VnpayReturnUrlOptions = UrlSafetyOptions & {
+  readonly trustedReturnOrigin?: string | null;
+};
+
+function matchesTrustedOrigin(
+  parsed: URL,
+  trustedReturnOrigin: string | null | undefined,
+): boolean {
+  const trimmed = trustedReturnOrigin?.trim();
+  if (!trimmed) {
+    return true;
+  }
+  try {
+    return parsed.origin === new URL(trimmed).origin;
+  } catch {
+    return false;
+  }
+}
+
 export function isVnpayReturnUrl(
   rawUrl: string,
-  { allowHttp = isRuntimeDev() }: UrlSafetyOptions = {},
+  { allowHttp = isRuntimeDev(), trustedReturnOrigin }: VnpayReturnUrlOptions = {},
 ): boolean {
   const trimmed = rawUrl.trim();
   if (!trimmed) {
@@ -68,7 +87,9 @@ export function isVnpayReturnUrl(
     return false;
   }
   const hasTrustedOrigin =
-    parsed.protocol === APP_RETURN_PROTOCOL || isSafeExternalUrl(trimmed, { allowHttp });
+    parsed.protocol === APP_RETURN_PROTOCOL ||
+    (isSafeExternalUrl(trimmed, { allowHttp }) &&
+      matchesTrustedOrigin(parsed, trustedReturnOrigin));
   if (!hasTrustedOrigin) {
     return false;
   }
@@ -80,7 +101,7 @@ export function isVnpayReturnUrl(
 
 export function isAllowedVnpayNavigationUrl(
   rawUrl: string,
-  options: UrlSafetyOptions = {},
+  options: VnpayReturnUrlOptions = {},
 ): boolean {
   const trimmed = rawUrl.trim();
   if (!trimmed) {
