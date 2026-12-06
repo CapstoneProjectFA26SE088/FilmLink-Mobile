@@ -33,6 +33,7 @@ import {
   VStack,
 } from '@/shared/ui';
 import {
+  addBookingPrintLine,
   addBookingRoll,
   buildLiveOrderPayload,
   buildPickupWindowRange,
@@ -42,14 +43,20 @@ import {
   type LiveBookingDraft,
   LiveBookingDraftSchema,
   type LiveBookingInput,
+  type LiveBookingPrintLineDraft,
   type LiveBookingRollDraft,
   mapServiceApiError,
+  removeBookingPrintLine,
   removeBookingRoll,
   resolveRollPackage,
   resolveScanOptionId,
+  sanitizePrintLinesForRollCount,
+  updateBookingPrintLine,
   updateBookingRoll,
 } from '../model/services';
+import { BookingPrintLinesSection } from './BookingPrintLinesSection';
 import { BookingRollEditorCard } from './BookingRollCardSection';
+import { ScanPrintProfileModalSection } from './ScanPrintProfileModalSection';
 
 export type BookingWizardSectionProps = {
   readonly selectedLab: PublicFilmLabResponse | null;
@@ -61,6 +68,8 @@ export type BookingWizardSectionProps = {
 const INITIAL_LIVE_BOOKING_DRAFT: LiveBookingDraft = {
   paymentMethod: PaymentMethod.PAY_AT_LAB,
   rolls: [createBookingRollDraft(null)],
+  printLines: [],
+  confirmedProfile: null,
   handoverMethod: HandoverMethod.SELF_DROP_OFF,
   specialRequest: '',
   customerAddressLine: '',
@@ -100,6 +109,8 @@ function isBookingDraftEmpty(draft: LiveBookingDraft): boolean {
   }
   return (
     draft.rolls.length === 1 &&
+    draft.printLines.length === 0 &&
+    draft.confirmedProfile === null &&
     firstRoll.filmStockId === null &&
     !firstRoll.filmStockNameText.trim() &&
     !draft.specialRequest.trim() &&
@@ -127,10 +138,18 @@ function buildBookingInputFromDraft(
     };
   });
 
+  const printLines = draft.printLines.map((line) => ({
+    printSizeId: line.printSizeId,
+    quantity: line.quantity,
+    rollSequence: line.rollSequence,
+  }));
+
   return {
     filmLabId: selectedLab.id,
     paymentMethod: draft.paymentMethod,
     rolls,
+    ...(printLines.length > 0 ? { printLines } : {}),
+    ...(draft.confirmedProfile ? { profile: draft.confirmedProfile } : {}),
     filmHandoverMethod: draft.handoverMethod,
     specialRequest: draft.specialRequest,
     customerAddressLine: draft.customerAddressLine,
@@ -270,6 +289,29 @@ function QuoteSummaryCard({ quote }: { readonly quote: ServiceOrderQuoteResponse
           </Text>
           <Text variant="caption">{formatVnd(quote.subtotalVnd)}</Text>
         </HStack>
+        {quote.printLines.map((line) => (
+          <HStack
+            key={`${line.printSizeId}-${line.rollSequence ?? 'all'}-${line.quantity}-${line.amountVnd}`}
+            justify="between"
+            align="center"
+            gap="xs"
+            className="flex-wrap"
+          >
+            <Text variant="caption" tone="secondary" className="min-w-0 shrink">
+              In {line.code} × {line.quantity}
+              {line.rollSequence ? ` (Cuộn #${line.rollSequence})` : ''}
+            </Text>
+            <Text variant="caption">{formatVnd(line.amountVnd)}</Text>
+          </HStack>
+        ))}
+        {quote.printSubtotalVnd > 0 ? (
+          <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+            <Text variant="caption" tone="secondary" className="min-w-0 shrink">
+              Tổng tiền in ảnh
+            </Text>
+            <Text variant="caption">{formatVnd(quote.printSubtotalVnd)}</Text>
+          </HStack>
+        ) : null}
         <HStack justify="between" align="center" gap="xs" className="flex-wrap">
           <Text variant="caption" tone="secondary" className="min-w-0 shrink">
             Phí giao nhận
@@ -475,10 +517,56 @@ export function BookingWizardSection({
         }}
         onRemoveRoll={(idx) => {
           setError(null);
-          updateDraft((prev) => ({ ...prev, rolls: [...removeBookingRoll(prev.rolls, idx)] }));
+          updateDraft((prev) => {
+            const nextRolls = [...removeBookingRoll(prev.rolls, idx)];
+            return {
+              ...prev,
+              rolls: nextRolls,
+              printLines: [...sanitizePrintLinesForRollCount(prev.printLines, nextRolls.length)],
+            };
+          });
           setActiveRollIndex((prevIdx) => Math.max(0, Math.min(prevIdx, draft.rolls.length - 2)));
         }}
         onUpdateRoll={handleUpdateRoll}
+      />
+
+      <BookingPrintLinesSection
+        printPrices={selectedLab.printPrices}
+        rollCount={draft.rolls.length}
+        lines={draft.printLines}
+        onAddLine={(printSizeId) => {
+          setError(null);
+          updateDraft((prev) => ({
+            ...prev,
+            printLines: [...addBookingPrintLine(prev.printLines, printSizeId)],
+          }));
+        }}
+        onUpdateLine={(
+          index: number,
+          updater: (prev: LiveBookingPrintLineDraft) => LiveBookingPrintLineDraft,
+        ) => {
+          setError(null);
+          updateDraft((prev) => ({
+            ...prev,
+            printLines: [...updateBookingPrintLine(prev.printLines, index, updater)],
+          }));
+        }}
+        onRemoveLine={(index) => {
+          setError(null);
+          updateDraft((prev) => ({
+            ...prev,
+            printLines: [...removeBookingPrintLine(prev.printLines, index)],
+          }));
+        }}
+      />
+
+      <ScanPrintProfileModalSection
+        labId={selectedLab.id}
+        value={draft.confirmedProfile}
+        onChange={(confirmedProfile) => {
+          setError(null);
+          updateDraft((prev) => ({ ...prev, confirmedProfile }));
+        }}
       />
 
       <Card>
