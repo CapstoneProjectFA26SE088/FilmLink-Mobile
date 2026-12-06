@@ -16,17 +16,32 @@ import {
   SERVICE_ORDER_STATUS_LABELS,
   ServiceOrderType,
 } from '@/shared/domain';
-import { useRefreshOnFocus } from '@/shared/hooks';
+import { useRefreshOnFocus, useUnreadNotificationsCount } from '@/shared/hooks';
 import { formatVnd, useStore } from '@/shared/lib';
-import { Alert, Badge, Button, Card, HStack, Icon, Screen, Text, VStack } from '@/shared/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  HStack,
+  Icon,
+  IconButton,
+  Screen,
+  Text,
+  VStack,
+} from '@/shared/ui';
 import { extractFirstName, mapHomeApiError, summarizeDashboardOrders } from '../model/home';
 
 function HomeHeader({
   firstName,
   isExpert,
+  unreadCount,
+  onOpenNotifications,
 }: {
   readonly firstName: string;
   readonly isExpert: boolean;
+  readonly unreadCount: number;
+  readonly onOpenNotifications: () => void;
 }) {
   return (
     <HStack justify="between" align="center" gap="xs" className="flex-wrap pt-2">
@@ -36,17 +51,28 @@ function HomeHeader({
           Không gian nhiếp ảnh phim FilmLink
         </Text>
       </VStack>
-      <Badge
-        label={isExpert ? 'Chuyên gia' : 'Nhiếp ảnh gia'}
-        tone={isExpert ? 'brand' : 'neutral'}
-        icon={
-          <Icon
-            name={isExpert ? 'sparkles' : 'camera-outline'}
-            size="xs"
-            tone={isExpert ? 'brand' : 'secondary'}
-          />
-        }
-      />
+      <HStack gap="xs" align="center">
+        <Badge
+          label={isExpert ? 'Chuyên gia' : 'Nhiếp ảnh gia'}
+          tone={isExpert ? 'brand' : 'neutral'}
+          icon={
+            <Icon
+              name={isExpert ? 'sparkles' : 'camera-outline'}
+              size="xs"
+              tone={isExpert ? 'brand' : 'secondary'}
+            />
+          }
+        />
+        <IconButton
+          testID="home.open-notifications"
+          icon="notifications-outline"
+          badgeCount={unreadCount}
+          accessibilityLabel={
+            unreadCount > 0 ? `Mở thông báo, ${unreadCount} chưa đọc` : 'Mở thông báo'
+          }
+          onPress={onOpenNotifications}
+        />
+      </HStack>
     </HStack>
   );
 }
@@ -222,6 +248,8 @@ export function HomeScreen() {
     staleTime: SIGNED_URL_STALE_TIME_MS,
   });
 
+  const { unreadCount } = useUnreadNotificationsCount();
+
   const ordersQuery = useQuery({
     queryKey: filmLinkQueryKeys.orders.list({ size: 20 }),
     queryFn: () => filmLinkApi.fetchServiceOrders({ size: 20 }),
@@ -272,7 +300,12 @@ export function HomeScreen() {
       onRefresh={handleRefresh}
     >
       <VStack gap="md">
-        <HomeHeader firstName={firstName} isExpert={isExpert} />
+        <HomeHeader
+          firstName={firstName}
+          isExpert={isExpert}
+          unreadCount={unreadCount}
+          onOpenNotifications={() => router.push('/notifications')}
+        />
         <HomeRoleCard isExpert={isExpert} />
         <HomeOrderMetricsRow
           activeOrdersCount={activeOrdersCount}
