@@ -26,7 +26,12 @@ import {
   Text,
   VStack,
 } from '@/shared/ui';
-import { isSignedUrlExpiredError, mapOrderApiError } from '../model/orders';
+import {
+  formatFileSizeLabel,
+  formatSha256Short,
+  isSignedUrlExpiredError,
+  mapOrderApiError,
+} from '../model/orders';
 
 function parseArchiveRollId(raw: string | undefined): number | null {
   if (!raw) {
@@ -213,6 +218,13 @@ export function ArchiveRollDetailScreen() {
             <ArchiveMetadataCard detail={detailQuery.data} />
             <ArchiveFullResolutionCard detail={detailQuery.data} />
             <Text variant="heading">Khung ảnh xem trước ({sortedPreviews.length})</Text>
+            {sortedPreviews.length > 0 ? (
+              <Alert
+                testID="orders.archive-detail.provenance"
+                tone="info"
+                message="Ảnh xem trước gắn watermark bảo vệ bản quyền FilmLink kèm mã kiểm chứng SHA-256."
+              />
+            ) : null}
             {sortedPreviews.length === 0 ? (
               <Card tone="muted">
                 <Text variant="secondary" tone="muted">
@@ -226,9 +238,13 @@ export function ArchiveRollDetailScreen() {
                     <HStack justify="between" align="center" gap="xs" className="flex-wrap">
                       <Badge label={`Khung #${frame.frameNumber}`} tone="neutral" />
                       <Text variant="caption" tone="muted">
-                        {frame.widthPx} × {frame.heightPx} px
+                        {frame.widthPx} × {frame.heightPx} px ·{' '}
+                        {formatFileSizeLabel(frame.sizeBytes)}
                       </Text>
                     </HStack>
+                    <Text variant="caption" tone="muted">
+                      SHA-256: {formatSha256Short(frame.checksumSha256)}
+                    </Text>
                     <MediaImage
                       uri={frame.url}
                       accessibilityLabel={`Khung ảnh ${frame.frameNumber}`}
