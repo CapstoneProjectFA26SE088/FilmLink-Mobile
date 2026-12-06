@@ -3,6 +3,7 @@ import { ActivityIndicator, Modal, Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewNavigation } from 'react-native-webview';
 import type { PaymentReturnResponse } from '@/shared/api';
+import { env } from '@/shared/config';
 import {
   describeVnpayResponseCode,
   extractVnpayReturnParams,
@@ -27,6 +28,7 @@ import { Text } from './Text';
 export type VnpayCheckoutModalProps = {
   readonly visible: boolean;
   readonly paymentUrl: string | null;
+  readonly trustedReturnOrigin?: string;
   readonly title?: string;
   readonly isSandboxSpike?: boolean;
   readonly onVerifyReturn: (params: Record<string, string>) => Promise<PaymentReturnResponse>;
@@ -355,6 +357,7 @@ function VnpayCheckoutBody({
       allowUniversalAccessFromFileURLs={false}
       javaScriptCanOpenWindowsAutomatically={false}
       setSupportMultipleWindows={false}
+      thirdPartyCookiesEnabled={false}
       startInLoadingState
       onShouldStartLoadWithRequest={(req) => onInterceptUrl(req.url)}
       onNavigationStateChange={onNavigationChange}
@@ -370,6 +373,7 @@ function VnpayCheckoutBody({
 
 function VnpayCheckoutContent({
   paymentUrl,
+  trustedReturnOrigin,
   title,
   isSandboxSpike,
   onVerifyReturn,
@@ -378,6 +382,7 @@ function VnpayCheckoutContent({
   onClose,
 }: {
   readonly paymentUrl: string;
+  readonly trustedReturnOrigin: string;
   readonly title: string;
   readonly isSandboxSpike: boolean;
   readonly onVerifyReturn: (params: Record<string, string>) => Promise<PaymentReturnResponse>;
@@ -408,7 +413,7 @@ function VnpayCheckoutContent({
   };
 
   const handleInterceptUrl = (url: string): boolean => {
-    if (isVnpayReturnUrl(url)) {
+    if (isVnpayReturnUrl(url, { trustedReturnOrigin })) {
       if (interceptedUrlRef.current === url) {
         return false;
       }
@@ -416,11 +421,11 @@ function VnpayCheckoutContent({
       void runVerify(extractVnpayReturnParams(url));
       return false;
     }
-    return isAllowedVnpayNavigationUrl(url);
+    return isAllowedVnpayNavigationUrl(url, { trustedReturnOrigin });
   };
 
   const handleNavigationChange = (navState: WebViewNavigation) => {
-    if (isVnpayReturnUrl(navState.url)) {
+    if (isVnpayReturnUrl(navState.url, { trustedReturnOrigin })) {
       handleInterceptUrl(navState.url);
     }
   };
@@ -482,6 +487,7 @@ function VnpayCheckoutContent({
 export function VnpayCheckoutModal({
   visible,
   paymentUrl,
+  trustedReturnOrigin = env.EXPO_PUBLIC_API_URL,
   title = 'Thanh toán VNPay',
   isSandboxSpike = false,
   onVerifyReturn,
@@ -495,6 +501,7 @@ export function VnpayCheckoutModal({
         <VnpayCheckoutContent
           key={paymentUrl}
           paymentUrl={paymentUrl}
+          trustedReturnOrigin={trustedReturnOrigin}
           title={title}
           isSandboxSpike={isSandboxSpike}
           onVerifyReturn={onVerifyReturn}
