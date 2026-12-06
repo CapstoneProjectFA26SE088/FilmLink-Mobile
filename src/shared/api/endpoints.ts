@@ -1,7 +1,12 @@
 import { z } from 'zod';
 import {
+  type ActivePrintSizeResponse,
+  ActivePrintSizeResponseSchema,
   type AskChatbotQuestionRequest,
   AskChatbotQuestionRequestSchema,
+  BuyerSalePageSchema,
+  type BuyerSaleResponse,
+  BuyerSaleResponseSchema,
   type CancellationQuoteResponse,
   CancellationQuoteResponseSchema,
   type CancelServiceOrderRequest,
@@ -16,6 +21,10 @@ import {
   ChatbotMessagesParamsSchema,
   type ConsignmentBookingResponse,
   ConsignmentBookingResponseSchema,
+  type ConsignmentItemDetailResponse,
+  ConsignmentItemDetailResponseSchema,
+  ConsignmentItemOverviewPageSchema,
+  type ConsignmentItemOverviewResponse,
   type ConsignmentListingDetailResponse,
   ConsignmentListingDetailResponseSchema,
   type ConsignmentListingListParams,
@@ -30,8 +39,12 @@ import {
   CreateConsignmentBookingRequestSchema,
   type CreateConsignmentPurchaseRequest,
   CreateConsignmentPurchaseRequestSchema,
+  type CreateFilmSimulationRequest,
+  CreateFilmSimulationRequestSchema,
   type CreateNegativePreviewSessionData,
   CreateNegativePreviewSessionDataSchema,
+  type CreateOrderPaymentUrlRequest,
+  CreateOrderPaymentUrlRequestSchema,
   type CreatePreviewPrintOrderRequest,
   CreatePreviewPrintOrderRequestSchema,
   type CreateServiceOrderRequest,
@@ -46,6 +59,8 @@ import {
   FilmFormatResponseSchema,
   type FilmProcessResponse,
   FilmProcessResponseSchema,
+  type FilmSimulationResponse,
+  FilmSimulationResponseSchema,
   type FilmStockResponse,
   FilmStockResponseSchema,
   type ForgotPasswordRequest,
@@ -58,6 +73,8 @@ import {
   LoginRequestSchema,
   type LogoutRequest,
   LogoutRequestSchema,
+  type MarkAllNotificationsReadResponse,
+  MarkAllNotificationsReadResponseSchema,
   type NegativePreviewDownloadResponse,
   NegativePreviewDownloadResponseSchema,
   type NegativePreviewSessionListParams,
@@ -73,6 +90,8 @@ import {
   NotificationListParamsSchema,
   NotificationPageSchema,
   type PageResponse,
+  type PaginationParams,
+  PaginationParamsSchema,
   type PaymentLink,
   PaymentLinkSchema,
   type PaymentResponse,
@@ -81,6 +100,8 @@ import {
   PaymentReturnResponseSchema,
   type PayoutAccountResponse,
   PayoutAccountResponseSchema,
+  PayoutPageSchema,
+  type PayoutResponse,
   PositiveIdSchema,
   type PreviewPrintOrderQuoteResponse,
   PreviewPrintOrderQuoteResponseSchema,
@@ -108,10 +129,22 @@ import {
   ResetPasswordRequestSchema,
   type ResetTokenResponse,
   ResetTokenResponseSchema,
+  type ScanPrintProfileRangesResponse,
+  ScanPrintProfileRangesResponseSchema,
+  type ScanPrintProfileResponse,
+  ScanPrintProfileResponseSchema,
   type ScheduleChangeAnswerRequest,
   ScheduleChangeAnswerRequestSchema,
   type SearchFilmArchiveParams,
   SearchFilmArchiveParamsSchema,
+  type SellerBookingListParams,
+  SellerBookingListParamsSchema,
+  SellerBookingSummaryPageSchema,
+  type SellerBookingSummaryResponse,
+  type SellerItemListParams,
+  SellerItemListParamsSchema,
+  SellerSaleSummaryPageSchema,
+  type SellerSaleSummaryResponse,
   type ServiceOrderDetailResponse,
   ServiceOrderDetailResponseSchema,
   type ServiceOrderListParams,
@@ -124,8 +157,12 @@ import {
   type ServiceOrderSummaryResponse,
   type ServiceTypeResponse,
   ServiceTypeResponseSchema,
+  SimulationFilmStockListSchema,
+  type SimulationFilmStockResponse,
   type SubmitServiceOrderRequest,
   SubmitServiceOrderRequestSchema,
+  type SuggestScanPrintProfileRequest,
+  SuggestScanPrintProfileRequestSchema,
   type UnlockNegativePreviewDownloadRequest,
   UnlockNegativePreviewDownloadRequestSchema,
   type UnlockNegativePreviewDownloadResponse,
@@ -154,6 +191,7 @@ const FilmFormatListSchema = z.array(FilmFormatResponseSchema);
 const FilmProcessListSchema = z.array(FilmProcessResponseSchema);
 const ServiceTypeListSchema = z.array(ServiceTypeResponseSchema);
 const FilmStockListSchema = z.array(FilmStockResponseSchema);
+const ActivePrintSizeListSchema = z.array(ActivePrintSizeResponseSchema);
 const PrintSizeListSchema = z.array(PrintSizeResponseSchema);
 const LabPrintPriceTierListSchema = z.array(LabPrintPriceTierResponseSchema);
 const PaymentResponseListSchema = z.array(PaymentResponseSchema);
@@ -215,7 +253,10 @@ export type FilmLinkApi = {
   readonly createVnpaySandboxUrl: (
     payload: VnpaySandboxUrlRequest,
   ) => Promise<VnpaySandboxUrlResponse>;
-  readonly createOrderPaymentUrl: (serviceOrderId: number) => Promise<PaymentLink>;
+  readonly createOrderPaymentUrl: (
+    serviceOrderId: number,
+    payload?: CreateOrderPaymentUrlRequest,
+  ) => Promise<PaymentLink>;
   readonly verifyVnpayReturn: (params: VnpayReturnQueryParams) => Promise<PaymentReturnResponse>;
   readonly fetchPaymentsByOrder: (serviceOrderId: number) => Promise<readonly PaymentResponse[]>;
   readonly fetchPaymentByCode: (transactionCode: string) => Promise<PaymentResponse>;
@@ -224,7 +265,7 @@ export type FilmLinkApi = {
   ) => Promise<PageResponse<NotificationItemResponse>>;
   readonly fetchUnreadNotificationCount: () => Promise<UnreadNotificationCountResponse>;
   readonly markNotificationRead: (notificationId: number) => Promise<NotificationItemResponse>;
-  readonly markAllNotificationsRead: () => Promise<undefined>;
+  readonly markAllNotificationsRead: () => Promise<MarkAllNotificationsReadResponse>;
   readonly registerPushToken: (payload: RegisterPushTokenRequest) => Promise<undefined>;
   readonly deletePushToken: (payload: DeletePushTokenRequest) => Promise<undefined>;
   readonly createNegativePreviewSession: (
@@ -280,6 +321,34 @@ export type FilmLinkApi = {
   readonly updateMyPayoutAccount: (
     payload: UpdatePayoutAccountRequest,
   ) => Promise<PayoutAccountResponse>;
+  readonly fetchActivePrintSizes: () => Promise<readonly ActivePrintSizeResponse[]>;
+  readonly suggestScanPrintProfile: (
+    payload: SuggestScanPrintProfileRequest,
+  ) => Promise<ScanPrintProfileResponse>;
+  readonly fetchScanPrintProfileRanges: () => Promise<ScanPrintProfileRangesResponse>;
+  readonly fetchSimulationFilmStocks: () => Promise<readonly SimulationFilmStockResponse[]>;
+  readonly createFilmSimulation: (
+    payload: CreateFilmSimulationRequest,
+    file: Omit<MultipartFile, 'field'>,
+  ) => Promise<FilmSimulationResponse>;
+  readonly fetchFilmSimulation: (simulationId: number) => Promise<FilmSimulationResponse>;
+  readonly fetchSellerConsignmentBookings: (
+    params?: SellerBookingListParams,
+  ) => Promise<PageResponse<SellerBookingSummaryResponse>>;
+  readonly fetchSellerConsignmentItems: (
+    params?: SellerItemListParams,
+  ) => Promise<PageResponse<ConsignmentItemOverviewResponse>>;
+  readonly fetchSellerConsignmentItemDetail: (
+    itemId: number,
+  ) => Promise<ConsignmentItemDetailResponse>;
+  readonly fetchSellerConsignmentSales: (
+    params?: PaginationParams,
+  ) => Promise<PageResponse<SellerSaleSummaryResponse>>;
+  readonly fetchBuyerConsignmentSales: (
+    params?: PaginationParams,
+  ) => Promise<PageResponse<BuyerSaleResponse>>;
+  readonly fetchBuyerConsignmentSaleDetail: (saleId: number) => Promise<BuyerSaleResponse>;
+  readonly fetchMyPayouts: (params?: PaginationParams) => Promise<PageResponse<PayoutResponse>>;
 };
 
 export function createFilmLinkApi(client: HttpClient): FilmLinkApi {
@@ -437,9 +506,10 @@ export function createFilmLinkApi(client: HttpClient): FilmLinkApi {
         VnpaySandboxUrlRequestSchema.parse(payload),
         VnpaySandboxUrlResponseSchema,
       ),
-    createOrderPaymentUrl: (serviceOrderId) => {
+    createOrderPaymentUrl: (serviceOrderId, payload) => {
       const id = PositiveIdSchema.parse(serviceOrderId);
-      return client.post(`/payments/by-order/${id}/payment-url`, {}, PaymentLinkSchema);
+      const body = payload ? CreateOrderPaymentUrlRequestSchema.parse(payload) : {};
+      return client.post(`/payments/by-order/${id}/payment-url`, body, PaymentLinkSchema);
     },
     verifyVnpayReturn: (params) =>
       client.get('/payments/vnpay/return', PaymentReturnResponseSchema, {
@@ -464,7 +534,8 @@ export function createFilmLinkApi(client: HttpClient): FilmLinkApi {
       const id = PositiveIdSchema.parse(notificationId);
       return client.patch(`/notifications/${id}/read`, {}, NotificationItemResponseSchema);
     },
-    markAllNotificationsRead: () => client.post('/notifications/read-all', {}, NoContentSchema),
+    markAllNotificationsRead: () =>
+      client.patch('/notifications/read-all', {}, MarkAllNotificationsReadResponseSchema),
     registerPushToken: (payload) =>
       client.post(
         '/notifications/push-tokens',
@@ -596,5 +667,64 @@ export function createFilmLinkApi(client: HttpClient): FilmLinkApi {
         UpdatePayoutAccountRequestSchema.parse(payload),
         PayoutAccountResponseSchema,
       ),
+    fetchActivePrintSizes: () =>
+      client.get('/print-sizes', ActivePrintSizeListSchema, { auth: false }),
+    suggestScanPrintProfile: (payload) =>
+      client.post(
+        '/ai/scan-print-profiles',
+        SuggestScanPrintProfileRequestSchema.parse(payload),
+        ScanPrintProfileResponseSchema,
+      ),
+    fetchScanPrintProfileRanges: () =>
+      client.get('/ai/scan-print-profiles/ranges', ScanPrintProfileRangesResponseSchema),
+    fetchSimulationFilmStocks: () =>
+      client.get('/ai/simulations/film-stocks', SimulationFilmStockListSchema),
+    createFilmSimulation: (payload, file) => {
+      const parsed = CreateFilmSimulationRequestSchema.parse(payload);
+      return client.multipartPost(
+        '/ai/simulations',
+        {
+          fields: {
+            filmStockId: String(parsed.filmStockId),
+            formatPreset: parsed.formatPreset,
+            pushPullStops: String(parsed.pushPullStops),
+          },
+          files: [{ ...file, field: 'file' }],
+        },
+        FilmSimulationResponseSchema,
+      );
+    },
+    fetchFilmSimulation: (simulationId) => {
+      const id = PositiveIdSchema.parse(simulationId);
+      return client.get(`/ai/simulations/${id}`, FilmSimulationResponseSchema);
+    },
+    fetchSellerConsignmentBookings: (params) => {
+      const query = SellerBookingListParamsSchema.parse(params ?? {});
+      return client.get('/consignments/bookings', SellerBookingSummaryPageSchema, { query });
+    },
+    fetchSellerConsignmentItems: (params) => {
+      const query = SellerItemListParamsSchema.parse(params ?? {});
+      return client.get('/consignments/items', ConsignmentItemOverviewPageSchema, { query });
+    },
+    fetchSellerConsignmentItemDetail: (itemId) => {
+      const id = PositiveIdSchema.parse(itemId);
+      return client.get(`/consignments/items/${id}`, ConsignmentItemDetailResponseSchema);
+    },
+    fetchSellerConsignmentSales: (params) => {
+      const query = PaginationParamsSchema.parse(params ?? {});
+      return client.get('/consignments/sales', SellerSaleSummaryPageSchema, { query });
+    },
+    fetchBuyerConsignmentSales: (params) => {
+      const query = PaginationParamsSchema.parse(params ?? {});
+      return client.get('/consignment-sales', BuyerSalePageSchema, { query });
+    },
+    fetchBuyerConsignmentSaleDetail: (saleId) => {
+      const id = PositiveIdSchema.parse(saleId);
+      return client.get(`/consignment-sales/${id}`, BuyerSaleResponseSchema);
+    },
+    fetchMyPayouts: (params) => {
+      const query = PaginationParamsSchema.parse(params ?? {});
+      return client.get('/me/payouts', PayoutPageSchema, { query });
+    },
   };
 }

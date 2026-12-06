@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { IsoTimestampSchema, PositiveIdSchema } from './common';
+import { createPageResponseSchema, IsoTimestampSchema, PositiveIdSchema } from './common';
 
 export const VnpaySandboxUrlRequestSchema = z.object({
   amountVnd: z.number().int().min(10_000).max(50_000_000),
@@ -129,3 +129,40 @@ export const PayoutAccountResponseSchema = z.object({
   updatedAt: IsoTimestampSchema,
 });
 export type PayoutAccountResponse = z.infer<typeof PayoutAccountResponseSchema>;
+
+export const PayoutItemResponseSchema = z.object({
+  id: PositiveIdSchema,
+  serviceOrderId: PositiveIdSchema.nullable(),
+  consignmentSaleId: PositiveIdSchema.nullable(),
+  amountVnd: z.number().int(),
+});
+export type PayoutItemResponse = z.infer<typeof PayoutItemResponseSchema>;
+
+export const PayoutResponseSchema = z.object({
+  id: PositiveIdSchema,
+  payoutCode: z.string().min(1),
+  recipientType: z.string().min(1),
+  filmLabId: PositiveIdSchema.nullable(),
+  recipientAccountId: PositiveIdSchema.nullable(),
+  amountVnd: z.number().int().nonnegative(),
+  status: z.string().min(1),
+  bankName: z.string().nullable(),
+  bankAccountNumber: z.string().nullable(),
+  accountHolderName: z.string().nullable(),
+  receiptBlobKey: z.string().nullable(),
+  receiptUrl: z.string().nullable(),
+  executedByAccountId: PositiveIdSchema.nullable(),
+  paidAt: IsoTimestampSchema.nullable(),
+  failureReason: z.string().nullable(),
+  version: z.number().int().nonnegative(),
+  createdAt: IsoTimestampSchema,
+  updatedAt: IsoTimestampSchema,
+  items: z.array(PayoutItemResponseSchema),
+});
+export type PayoutResponse = z.infer<typeof PayoutResponseSchema>;
+export const PayoutPageSchema = createPageResponseSchema(PayoutResponseSchema);
+
+export const CreateOrderPaymentUrlRequestSchema = z.object({
+  returnUrl: z.string().max(500).nullable().optional(),
+});
+export type CreateOrderPaymentUrlRequest = z.infer<typeof CreateOrderPaymentUrlRequestSchema>;
