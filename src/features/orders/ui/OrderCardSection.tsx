@@ -51,11 +51,13 @@ import {
   canAnswerScheduleChangeOrder,
   canCancelOrder,
   canConfirmReceiptOrder,
+  canPayOrder,
   computeOrderProgressPct,
   formatCancellationQuoteSummary,
   isSignedUrlExpiredError,
   mapOrderApiError,
   type OrderStageTimelineItem,
+  resolvePayableAmountVnd,
   SCHEDULE_CHANGE_ACTIVE_CHOICES,
   validateCancelReason,
   validateScheduleChangeInput,
@@ -391,9 +393,11 @@ async function resolveOrderPaymentCheckoutUrl(
   amountVnd: number,
   orderDetail: ServiceOrderDetailResponse | undefined,
 ): Promise<ResolvedOrderPaymentUrl> {
-  const embeddedUrl = extractEmbeddedOrderPaymentUrl(orderDetail?.payment);
-  if (embeddedUrl) {
-    return { url: embeddedUrl, isSandboxSpike: false };
+  if (orderDetail?.status !== ServiceOrderStatus.AWAITING_TOP_UP) {
+    const embeddedUrl = extractEmbeddedOrderPaymentUrl(orderDetail?.payment);
+    if (embeddedUrl) {
+      return { url: embeddedUrl, isSandboxSpike: false };
+    }
   }
   try {
     const link = await filmLinkApi.createOrderPaymentUrl(orderId);
@@ -419,6 +423,7 @@ function OrderPaymentSection({
   orderId,
   orderCode,
   amountVnd,
+  isTopUp,
   orderDetail,
   onResetNotice,
   onPaymentNotice,
@@ -428,6 +433,7 @@ function OrderPaymentSection({
   readonly orderId: number;
   readonly orderCode: string;
   readonly amountVnd: number;
+  readonly isTopUp: boolean;
   readonly orderDetail: ServiceOrderDetailResponse | undefined;
   readonly onResetNotice: () => void;
   readonly onPaymentNotice: (notice: {
@@ -464,7 +470,13 @@ function OrderPaymentSection({
     <VStack gap="xs">
       <Button
         testID={`orders.pay.${orderId}`}
-        label={vnpayMutation.isPending ? 'Đang kết nối VNPay...' : 'Thanh toán VNPay Sandbox'}
+        label={
+          vnpayMutation.isPending
+            ? 'Đang kết nối VNPay...'
+            : isTopUp
+              ? 'Thanh toán chênh lệch (VNPay)'
+              : 'Thanh toán VNPay Sandbox'
+        }
         size="sm"
         variant="primary"
         loading={vnpayMutation.isPending}
@@ -965,6 +977,25 @@ function OrderLiveSyncBanner({
   );
 }
 
+function OrderTopUpBanner({
+  orderId,
+  liveStatus,
+  outstandingVnd,
+}: {
+  readonly orderId: number;
+  readonly liveStatus: ServiceOrderStatus;
+  readonly outstandingVnd: number | null;
+}) {
+  const hasOutstanding = outstandingVnd !== null && outstandingVnd > 0;
+  if (liveStatus !== ServiceOrderStatus.AWAITING_TOP_UP && !hasOutstanding) {
+    return null;
+  }
+  const message = hasOutstanding
+    ? `Phát sinh chênh lệch ${formatVnd(outstandingVnd)} sau kiểm đếm. Vui lòng thanh toán bổ sung qua VNPay.`
+    : 'Đơn đang chờ thanh toán phần chênh lệch phát sinh qua VNPay.';
+  return <Alert testID={`orders.top-up.${orderId}`} tone="warning" message={message} />;
+}
+
 export function OrderCardSection({
   order,
   defaultExpanded,
@@ -994,7 +1025,7 @@ export function OrderCardSection({
   const detailQuery = useQuery({
     queryKey: filmLinkQueryKeys.orders.detail(order.id),
     queryFn: () => filmLinkApi.fetchServiceOrderDetail(order.id),
-    enabled: expanded,
+    enabled: expanded || order.status === ServiceOrderStatus.AWAITING_TOP_UP,
     staleTime: ORDER_STALE_TIME_MS,
     refetchInterval: (query) =>
       resolveOrderDetailPollInterval({
@@ -1006,6 +1037,8 @@ export function OrderCardSection({
 
   const liveStatus = detailQuery.data?.status ?? order.status;
   const displayAmount = order.finalTotalVnd ?? order.estimatedTotalVnd;
+  const outstandingVnd = detailQuery.data?.outstandingVnd ?? null;
+  const payableAmount = resolvePayableAmountVnd(displayAmount, liveStatus, detailQuery.data);
   const returnAt = order.promisedReturnAt ?? order.expectedReturnAt;
 
   return (
@@ -1040,11 +1073,18 @@ export function OrderCardSection({
           dataUpdatedAt={detailQuery.dataUpdatedAt}
         />
 
-        {liveStatus === ServiceOrderStatus.AWAITING_PAYMENT ? (
+        <OrderTopUpBanner
+          orderId={order.id}
+          liveStatus={liveStatus}
+          outstandingVnd={outstandingVnd}
+        />
+
+        {canPayOrder(liveStatus) ? (
           <OrderPaymentSection
             orderId={order.id}
             orderCode={order.orderCode}
-            amountVnd={displayAmount}
+            amountVnd={payableAmount}
+            isTopUp={liveStatus === ServiceOrderStatus.AWAITING_TOP_UP}
             orderDetail={detailQuery.data}
             paymentNotice={paymentNotice}
             onResetNotice={() => setPaymentNotice(null)}

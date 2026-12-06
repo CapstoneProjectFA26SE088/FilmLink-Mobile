@@ -1,4 +1,9 @@
-import type { CancellationQuoteResponse, OrderStageRecord, PageResponse } from '@/shared/api';
+import type {
+  CancellationQuoteResponse,
+  OrderStageRecord,
+  PageResponse,
+  ServiceOrderDetailResponse,
+} from '@/shared/api';
 import {
   ErrorCode,
   PROCESSING_STAGE_LABELS,
@@ -240,6 +245,53 @@ export function mapOrderApiError(error: unknown): string {
   }
   const detail = getErrorMessage(error);
   return detail || 'Không thể tải dữ liệu đơn hàng. Vui lòng thử lại.';
+}
+
+export function canPayOrder(status: ServiceOrderStatus): boolean {
+  return (
+    status === ServiceOrderStatus.AWAITING_PAYMENT || status === ServiceOrderStatus.AWAITING_TOP_UP
+  );
+}
+
+export function resolvePayableAmountVnd(
+  summaryAmountVnd: number,
+  status: ServiceOrderStatus,
+  detail?: Pick<
+    ServiceOrderDetailResponse,
+    'outstandingVnd' | 'finalTotalVnd' | 'estimatedTotalVnd'
+  >,
+): number {
+  if (
+    status === ServiceOrderStatus.AWAITING_TOP_UP &&
+    detail?.outstandingVnd !== null &&
+    detail?.outstandingVnd !== undefined &&
+    detail.outstandingVnd > 0
+  ) {
+    return detail.outstandingVnd;
+  }
+  return detail?.finalTotalVnd ?? detail?.estimatedTotalVnd ?? summaryAmountVnd;
+}
+
+export function formatFileSizeLabel(bytes: number | null | undefined): string {
+  if (bytes === null || bytes === undefined || Number.isNaN(bytes) || bytes < 0) {
+    return '—';
+  }
+  if (bytes < 1024) {
+    return `${Math.round(bytes)} B`;
+  }
+  const kb = bytes / 1024;
+  if (kb < 1024) {
+    return `${kb.toFixed(1)} KB`;
+  }
+  return `${(kb / 1024).toFixed(2)} MB`;
+}
+
+export function formatSha256Short(checksum: string | null | undefined): string {
+  if (!checksum) {
+    return '—';
+  }
+  const trimmed = checksum.trim();
+  return trimmed.length > 14 ? `${trimmed.slice(0, 8)}…${trimmed.slice(-6)}` : trimmed;
 }
 
 export type LegacyOrderSummary = ServiceOrder;

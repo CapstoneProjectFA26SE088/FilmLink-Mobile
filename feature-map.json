@@ -171,7 +171,8 @@
         "orders.archive-detail.error",
         "orders.archive-detail.loading",
         "orders.archive-detail.retry",
-        "orders.archive-detail.open-full-res"
+        "orders.archive-detail.open-full-res",
+        "orders.archive-detail.provenance"
       ],
       "invariants": [
         "BR-07: Tracks 6 sequential lab processing stages, order cancellation, receipt confirmation (DELIVERED -> CLOSED), and paginated orders",
