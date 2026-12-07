@@ -506,7 +506,7 @@ export function ConsignmentMineSection({
         title="Tiếp tục thanh toán ký gửi VNPay"
         onVerifyReturn={verifyVnpayReturn}
         onCompleted={async (result) => {
-          if ((result.success || result.responseCode === '00') && resumeSaleId !== null) {
+          if (result.success && resumeSaleId !== null) {
             await onUpdatePurchaseStatus(resumeSaleId, ConsignmentSaleStatus.AWAITING_HANDOVER);
             void queryClient.invalidateQueries({
               queryKey: filmLinkQueryKeys.consignmentPrivate.all,
