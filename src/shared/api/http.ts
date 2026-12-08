@@ -30,6 +30,7 @@ export type MultipartFile = {
 
 export type MultipartParts = {
   readonly data?: unknown;
+  readonly fields?: Readonly<Record<string, string | number | boolean>>;
   readonly files?: readonly MultipartFile[];
 };
 
@@ -140,6 +141,11 @@ export function buildMultipartFormData(
         ? new Blob([json], { type: 'application/json' })
         : ({ string: json, type: 'application/json' } as unknown as Blob);
     formData.append('data', jsonPart);
+  }
+  if (parts.fields !== undefined) {
+    for (const [key, value] of Object.entries(parts.fields)) {
+      formData.append(key, String(value));
+    }
   }
   for (const file of parts.files ?? []) {
     if (platform === 'web' && file.blob !== undefined) {

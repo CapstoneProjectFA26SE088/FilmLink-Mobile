@@ -55,11 +55,19 @@ export {
   toDraftAccountKey,
   type WebDraftStorageLike,
 } from './draft-storage';
-export { formatDateTimeVn, formatDateVn, formatVnd, VIETNAM_TIMEZONE } from './formatters';
+export {
+  formatDateTimeVn,
+  formatDateVn,
+  formatFileSize,
+  formatVnd,
+  shortSha256,
+  VIETNAM_TIMEZONE,
+} from './formatters';
 export {
   ALLOWED_NEGATIVE_MIME_TYPES,
   type AllowedNegativeMimeType,
   captureNegativeFromCamera,
+  captureSimulationImageFromCamera,
   clearAllDraftMediaFiles,
   DRAFT_MEDIA_SUBDIR,
   type MediaPickOutcome,
@@ -70,6 +78,7 @@ export {
   type PickedNegativeAsset,
   persistDraftMediaFile,
   pickNegativeFromLibrary,
+  pickSimulationImageFromLibrary,
   removeDraftMediaFile,
   saveRemotePositiveToLibrary,
   validateNegativeAsset,

@@ -30,6 +30,20 @@ export const PublicScanOptionSchema = z.object({
 });
 export type PublicScanOption = z.infer<typeof PublicScanOptionSchema>;
 
+export const PublicPrintPriceTierSchema = z.object({
+  minQuantity: z.number().int().min(1).max(500),
+  unitPriceVnd: z.number().int().min(1),
+});
+export type PublicPrintPriceTier = z.infer<typeof PublicPrintPriceTierSchema>;
+
+export const PublicPrintSizePriceSchema = z.object({
+  printSizeId: PositiveIdSchema,
+  code: z.string().min(1),
+  displayName: z.string().min(1),
+  tiers: z.array(PublicPrintPriceTierSchema),
+});
+export type PublicPrintSizePrice = z.infer<typeof PublicPrintSizePriceSchema>;
+
 export const PublicServicePackageSchema = z.object({
   id: PositiveIdSchema,
   packageName: z.string().min(1),
@@ -72,6 +86,7 @@ export const PublicFilmLabResponseSchema = z.object({
   openingHours: z.array(FilmLabOpeningHourSchema),
   images: z.array(FilmLabImageResponseSchema),
   packages: z.array(PublicServicePackageSchema),
+  printPrices: z.array(PublicPrintSizePriceSchema).optional().default([]),
 });
 export type PublicFilmLabResponse = z.infer<typeof PublicFilmLabResponseSchema>;
 

@@ -15,7 +15,11 @@ import {
 } from '@/shared/ui';
 import { mapOrderApiError } from '../model/orders';
 
-function ArchiveRollSummaryCard({ roll }: { readonly roll: FilmArchiveRollSummaryResponse }) {
+export function ArchiveRollSummaryCard({
+  roll,
+}: {
+  readonly roll: FilmArchiveRollSummaryResponse;
+}) {
   const stockTitle = roll.filmStockName ?? 'Dòng phim không còn trong danh mục';
   const formatTitle = roll.filmFormatName ?? 'Khổ phim';
 

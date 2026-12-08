@@ -217,6 +217,8 @@ export const ErrorCode = {
   LAB_PACKAGE_NAME_DUPLICATE: 'LAB_PACKAGE_NAME_DUPLICATE',
   LAB_PACKAGE_MASTERDATA_INACTIVE: 'LAB_PACKAGE_MASTERDATA_INACTIVE',
   LAB_SCAN_OPTION_IN_USE: 'LAB_SCAN_OPTION_IN_USE',
+  LAB_PRINT_SIZE_NOT_ACTIVE: 'LAB_PRINT_SIZE_NOT_ACTIVE',
+  LAB_PRINT_PRICE_BASE_TIER_MISSING: 'LAB_PRINT_PRICE_BASE_TIER_MISSING',
   MACHINE_NOT_FOUND: 'MACHINE_NOT_FOUND',
   MACHINE_CODE_DUPLICATE: 'MACHINE_CODE_DUPLICATE',
   MACHINE_MASTERDATA_INACTIVE: 'MACHINE_MASTERDATA_INACTIVE',
@@ -235,6 +237,7 @@ export const ErrorCode = {
   ORDER_PROMISED_DATE_TOO_EARLY: 'ORDER_PROMISED_DATE_TOO_EARLY',
   ORDER_STAGE_OUT_OF_ORDER: 'ORDER_STAGE_OUT_OF_ORDER',
   ORDER_ROLL_NOT_FOUND: 'ORDER_ROLL_NOT_FOUND',
+  ORDER_PRINT_SIZE_NOT_OFFERED: 'ORDER_PRINT_SIZE_NOT_OFFERED',
   ARCHIVE_LINK_UNREACHABLE: 'ARCHIVE_LINK_UNREACHABLE',
   ARCHIVE_DELIVERY_INCOMPLETE: 'ARCHIVE_DELIVERY_INCOMPLETE',
   ARCHIVE_PREVIEW_INVALID: 'ARCHIVE_PREVIEW_INVALID',
@@ -244,6 +247,7 @@ export const ErrorCode = {
   PAYMENT_NOT_FOUND: 'PAYMENT_NOT_FOUND',
   PAYMENT_INVALID_STATE: 'PAYMENT_INVALID_STATE',
   PAYMENT_ACCESS_DENIED: 'PAYMENT_ACCESS_DENIED',
+  NOTIFICATION_NOT_FOUND: 'NOTIFICATION_NOT_FOUND',
   STORAGE_FILE_TYPE_NOT_ALLOWED: 'STORAGE_FILE_TYPE_NOT_ALLOWED',
   STORAGE_FILE_TOO_LARGE: 'STORAGE_FILE_TOO_LARGE',
   STORAGE_LINK_INVALID: 'STORAGE_LINK_INVALID',
@@ -256,6 +260,10 @@ export const ErrorCode = {
   SYSTEM_PARAMETER_READ_ONLY: 'SYSTEM_PARAMETER_READ_ONLY',
   AI_PROVIDER_UNAVAILABLE: 'AI_PROVIDER_UNAVAILABLE',
   AI_CHAT_SESSION_NOT_FOUND: 'AI_CHAT_SESSION_NOT_FOUND',
+  AI_PROFILE_NOT_RELEVANT: 'AI_PROFILE_NOT_RELEVANT',
+  AI_SIMULATION_NOT_AVAILABLE: 'AI_SIMULATION_NOT_AVAILABLE',
+  AI_SIMULATION_NOT_FOUND: 'AI_SIMULATION_NOT_FOUND',
+  AI_SIMULATION_EXPIRED: 'AI_SIMULATION_EXPIRED',
   AI_NEGATIVE_INVALID_IMAGE: 'AI_NEGATIVE_INVALID_IMAGE',
   AI_PREVIEW_SESSION_NOT_FOUND: 'AI_PREVIEW_SESSION_NOT_FOUND',
   AI_PREVIEW_SESSION_EXPIRED: 'AI_PREVIEW_SESSION_EXPIRED',
@@ -452,6 +460,12 @@ export const ConsignmentPaymentMethod = {
 export type ConsignmentPaymentMethod =
   (typeof ConsignmentPaymentMethod)[keyof typeof ConsignmentPaymentMethod];
 
+export const CONSIGNMENT_PAYMENT_METHOD_LABELS: Readonly<Record<ConsignmentPaymentMethod, string>> =
+  {
+    [ConsignmentPaymentMethod.ONLINE]: 'Thanh toán trực tuyến (VNPay)',
+    [ConsignmentPaymentMethod.PAY_AT_LAB]: 'Thanh toán tại Lab',
+  };
+
 export const ConsignmentHandoverMethod = {
   PICKUP_AT_LAB: 'PICKUP_AT_LAB',
   DELIVERY: 'DELIVERY',
@@ -469,3 +483,48 @@ export const ConsignmentSaleStatus = {
 } as const;
 export type ConsignmentSaleStatus =
   (typeof ConsignmentSaleStatus)[keyof typeof ConsignmentSaleStatus];
+
+export const PaperSurface = {
+  GLOSS: 'GLOSS',
+  LUSTRE: 'LUSTRE',
+  MATTE: 'MATTE',
+} as const;
+export type PaperSurface = (typeof PaperSurface)[keyof typeof PaperSurface];
+
+export const PAPER_SURFACE_LABELS: Readonly<Record<PaperSurface, string>> = {
+  [PaperSurface.GLOSS]: 'Bóng (Gloss)',
+  [PaperSurface.LUSTRE]: 'Bán mờ (Lustre)',
+  [PaperSurface.MATTE]: 'Mờ (Matte)',
+};
+
+export const ProfileSource = {
+  AI: 'AI',
+  LAB_DEFAULT: 'LAB_DEFAULT',
+  NEUTRAL: 'NEUTRAL',
+  MANUAL: 'MANUAL',
+} as const;
+export type ProfileSource = (typeof ProfileSource)[keyof typeof ProfileSource];
+
+export const PROFILE_SOURCE_LABELS: Readonly<Record<ProfileSource, string>> = {
+  [ProfileSource.AI]: 'Gợi ý AI',
+  [ProfileSource.LAB_DEFAULT]: 'Mặc định Lab',
+  [ProfileSource.NEUTRAL]: 'Trung tính',
+  [ProfileSource.MANUAL]: 'Tự chỉnh',
+};
+
+export const PAYOUT_STATUS_LABELS: Readonly<Record<string, string>> = {
+  PENDING: 'Đang chờ chi trả',
+  PROCESSING: 'Đang chuyển khoản',
+  PAID: 'Đã chi trả',
+  FAILED: 'Chi trả thất bại',
+  CANCELLED: 'Đã hủy',
+};
+
+export const SimulationFormatPreset = {
+  FORMAT_35MM: '35MM',
+  FORMAT_120_645: '120_645',
+  FORMAT_120_66: '120_66',
+  FORMAT_120_67: '120_67',
+} as const;
+export type SimulationFormatPreset =
+  (typeof SimulationFormatPreset)[keyof typeof SimulationFormatPreset];

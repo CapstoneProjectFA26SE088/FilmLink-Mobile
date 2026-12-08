@@ -1,10 +1,11 @@
-import type { ConsignmentListingSummaryResponse } from '@/shared/api';
+import type { ConsignmentListingListParams, ConsignmentListingSummaryResponse } from '@/shared/api';
 import {
   ConditionCheckCode,
   ConditionCheckResult,
   ConditionConclusion,
   ConditionGrade,
   ConsignmentBookingStatus,
+  ConsignmentItemStatus,
   ConsignmentItemType,
   ConsignmentSaleStatus,
   ErrorCode,
@@ -46,6 +47,41 @@ export const CONSIGNMENT_GRADE_FILTERS: readonly {
   { value: ConditionGrade.B, label: 'Hạng B' },
   { value: ConditionGrade.C, label: 'Hạng C' },
   { value: ConditionGrade.D, label: 'Hạng D' },
+];
+
+export type ConsignmentPriceRangeFilter = 'ALL' | 'UNDER_2M' | 'BETWEEN_2M_5M' | 'OVER_5M';
+
+export const CONSIGNMENT_PRICE_RANGE_FILTERS: readonly {
+  readonly value: ConsignmentPriceRangeFilter;
+  readonly label: string;
+}[] = [
+  { value: 'ALL', label: 'Mọi mức giá' },
+  { value: 'UNDER_2M', label: 'Dưới 2tr' },
+  { value: 'BETWEEN_2M_5M', label: '2tr – 5tr' },
+  { value: 'OVER_5M', label: 'Trên 5tr' },
+];
+
+export type ConsignmentSortOption = 'newest' | 'price';
+
+export const CONSIGNMENT_SORT_OPTIONS: readonly {
+  readonly value: ConsignmentSortOption;
+  readonly label: string;
+}[] = [
+  { value: 'newest', label: 'Mới đăng' },
+  { value: 'price', label: 'Giá thấp trước' },
+];
+
+export type ConsignmentMineSectionFilter = 'all' | 'bookings' | 'items' | 'sales' | 'purchases';
+
+export const CONSIGNMENT_MINE_SECTION_FILTERS: readonly {
+  readonly value: ConsignmentMineSectionFilter;
+  readonly label: string;
+}[] = [
+  { value: 'all', label: 'Tất cả' },
+  { value: 'bookings', label: 'Lịch hẹn' },
+  { value: 'items', label: 'Thiết bị' },
+  { value: 'sales', label: 'Doanh số & Chi trả' },
+  { value: 'purchases', label: 'Đơn mua' },
 ];
 
 const ITEM_TYPE_LABELS: Readonly<Record<ConsignmentItemType, string>> = {
@@ -101,6 +137,20 @@ const BOOKING_STATUS_LABELS: Readonly<Record<ConsignmentBookingStatus, string>> 
   [ConsignmentBookingStatus.CHECKED_IN]: 'Đã nhận máy tại Lab',
   [ConsignmentBookingStatus.CANCELLED]: 'Đã hủy',
   [ConsignmentBookingStatus.MISSED]: 'Trễ hẹn',
+};
+
+const ITEM_STATUS_LABELS: Readonly<Record<ConsignmentItemStatus, string>> = {
+  [ConsignmentItemStatus.AWAITING_DROP_OFF]: 'Chờ mang tới Lab',
+  [ConsignmentItemStatus.AWAITING_INSPECTION]: 'Đang kiểm định',
+  [ConsignmentItemStatus.AWAITING_SELLER_CONFIRMATION]: 'Chờ bạn chốt giá',
+  [ConsignmentItemStatus.NEGOTIATING]: 'Đang thương lượng giá',
+  [ConsignmentItemStatus.READY_TO_LIST]: 'Sẵn sàng đăng bán',
+  [ConsignmentItemStatus.LISTED]: 'Đang mở bán',
+  [ConsignmentItemStatus.SOLD]: 'Đã bán',
+  [ConsignmentItemStatus.AWAITING_COLLECTION]: 'Chờ nhận lại thiết bị',
+  [ConsignmentItemStatus.COLLECTED]: 'Đã nhận lại thiết bị',
+  [ConsignmentItemStatus.CANCELLED]: 'Đã hủy',
+  [ConsignmentItemStatus.LOST_OR_DAMAGED]: 'Thất lạc / hư hỏng',
 };
 
 const SALE_STATUS_LABELS: Readonly<Record<ConsignmentSaleStatus, string>> = {
@@ -159,6 +209,46 @@ export function filterPublicListings(
   });
 }
 
+export function resolvePriceRangeBounds(range: ConsignmentPriceRangeFilter): {
+  readonly minPriceVnd?: number;
+  readonly maxPriceVnd?: number;
+} {
+  switch (range) {
+    case 'UNDER_2M':
+      return { maxPriceVnd: 1_999_999 };
+    case 'BETWEEN_2M_5M':
+      return { minPriceVnd: 2_000_000, maxPriceVnd: 5_000_000 };
+    case 'OVER_5M':
+      return { minPriceVnd: 5_000_000 };
+    default:
+      return {};
+  }
+}
+
+export function buildListingFilterParams({
+  itemType,
+  grade,
+  priceRange,
+  filmLabId,
+  sort,
+}: {
+  readonly itemType: ConsignmentItemType | 'ALL';
+  readonly grade: ConditionGrade | 'ALL';
+  readonly priceRange: ConsignmentPriceRangeFilter;
+  readonly filmLabId: number | 'ALL';
+  readonly sort: ConsignmentSortOption;
+}): Omit<ConsignmentListingListParams, 'page' | 'size'> {
+  const { minPriceVnd, maxPriceVnd } = resolvePriceRangeBounds(priceRange);
+  return {
+    ...(itemType !== 'ALL' ? { itemType } : {}),
+    ...(grade !== 'ALL' ? { grade } : {}),
+    ...(filmLabId !== 'ALL' ? { filmLabId } : {}),
+    ...(minPriceVnd !== undefined ? { minPriceVnd } : {}),
+    ...(maxPriceVnd !== undefined ? { maxPriceVnd } : {}),
+    ...(sort !== 'newest' ? { sort } : {}),
+  };
+}
+
 export function buildUpcomingBookingDates(
   now: Date = new Date(),
   count: number = 7,
@@ -209,6 +299,10 @@ export function getCheckResultTone(result: ConditionCheckResult): BadgeTone {
 
 export function getBookingStatusLabel(status: ConsignmentBookingStatus): string {
   return BOOKING_STATUS_LABELS[status];
+}
+
+export function getConsignmentItemStatusLabel(status: ConsignmentItemStatus): string {
+  return ITEM_STATUS_LABELS[status];
 }
 
 export function getSaleStatusLabel(status: ConsignmentSaleStatus): string {

@@ -11,7 +11,19 @@ export {
   validateChatbotQuestion,
 } from './model/ai-advisor';
 export {
+  formatSimulationFormatLabel,
+  formatSimulationPushPullLabel,
+  formatSimulationStockLabel,
+  mapSimulationApiError,
+  SIMULATION_FORMAT_PRESET_OPTIONS,
+  SIMULATION_PUSH_PULL_STOPS,
+  type SimulationPushPullStop,
+  shortSimulationSha256,
+  validateSimulationSubmission,
+} from './model/simulation';
+export {
   type AiAdvisorMode,
   AiAdvisorScreen,
   type AiAdvisorScreenProps,
+  type AiAdvisorStudioMode,
 } from './ui/AiAdvisorScreen';

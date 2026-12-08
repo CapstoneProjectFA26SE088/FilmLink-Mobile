@@ -93,21 +93,32 @@ export function normalizeNegativeMimeType(
   return null;
 }
 
+function formatSubjectMessages(subject: string) {
+  return {
+    invalidType: `Chỉ hỗ trợ ${subject} định dạng JPEG hoặc PNG.`,
+    invalidSize: `Kích thước tệp ${subject} không hợp lệ.`,
+    tooLarge: `Tệp ${subject} vượt quá giới hạn tối đa 10 MB.`,
+    copyFailed: `Không thể lưu bản sao ${subject} tạm thời.`,
+  };
+}
+
 export function validateNegativeAsset(
   mimeType: string | null | undefined,
   fileName: string | null | undefined,
   fileSizeBytes: number | null | undefined,
+  subject = 'ảnh âm bản',
 ): NegativeValidationResult {
+  const messages = formatSubjectMessages(subject);
   const normalized = normalizeNegativeMimeType(mimeType, fileName);
   if (normalized === null) {
-    return { ok: false, message: 'Chỉ hỗ trợ ảnh âm bản định dạng JPEG hoặc PNG.' };
+    return { ok: false, message: messages.invalidType };
   }
   if (fileSizeBytes !== null && fileSizeBytes !== undefined) {
     if (!Number.isFinite(fileSizeBytes) || fileSizeBytes <= 0) {
-      return { ok: false, message: 'Kích thước tệp ảnh âm bản không hợp lệ.' };
+      return { ok: false, message: messages.invalidSize };
     }
     if (fileSizeBytes > NEGATIVE_MAX_FILE_BYTES) {
-      return { ok: false, message: 'Ảnh âm bản vượt quá giới hạn tối đa 10 MB.' };
+      return { ok: false, message: messages.tooLarge };
     }
   }
   return { ok: true, mimeType: normalized };
@@ -174,12 +185,13 @@ export function clearAllDraftMediaFiles(platform: string = Platform.OS): void {
 async function processPickedAsset(
   asset: ImagePicker.ImagePickerAsset,
   platform: string,
+  subject = 'ảnh âm bản',
 ): Promise<MediaPickOutcome> {
   const fallbackFromUri = asset.uri.split(/[?#]/)[0]?.split(/[\\/]/).pop()?.trim() ?? '';
   const rawName = asset.fileName?.trim() || asset.file?.name?.trim() || fallbackFromUri;
   const rawMime = asset.mimeType ?? asset.file?.type ?? null;
   const rawSize = asset.fileSize ?? asset.file?.size ?? null;
-  const validation = validateNegativeAsset(rawMime, rawName, rawSize);
+  const validation = validateNegativeAsset(rawMime, rawName, rawSize, subject);
   if (!validation.ok) {
     return { kind: 'invalid', message: validation.message };
   }
@@ -189,7 +201,7 @@ async function processPickedAsset(
   try {
     persistedUri = await persistDraftMediaFile(asset.uri, safeName, platform);
   } catch {
-    return { kind: 'invalid', message: 'Không thể lưu bản sao ảnh âm bản tạm thời.' };
+    return { kind: 'invalid', message: formatSubjectMessages(subject).copyFailed };
   }
   const pickedAsset: PickedNegativeAsset = {
     uri: persistedUri,
@@ -201,50 +213,101 @@ async function processPickedAsset(
   return { kind: 'picked', asset: pickedAsset };
 }
 
-export async function captureNegativeFromCamera(
-  platform: string = Platform.OS,
+type ImageSourceMode = 'camera' | 'library';
+
+type ImagePickCopy = {
+  readonly subject: string;
+  readonly deniedMessage: string;
+  readonly failedMessage: string;
+};
+
+async function pickOrCaptureImage(
+  mode: ImageSourceMode,
+  copy: ImagePickCopy,
+  platform: string,
 ): Promise<MediaPickOutcome> {
   try {
-    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    const permission =
+      mode === 'camera'
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      return { kind: 'denied', message: 'Cần cấp quyền máy ảnh để chụp ảnh âm bản phim.' };
+      return { kind: 'denied', message: copy.deniedMessage };
     }
-    const result = await ImagePicker.launchCameraAsync({
-      mediaTypes: ['images'],
-      quality: 0.92,
-      allowsEditing: false,
-    });
+    const result =
+      mode === 'camera'
+        ? await ImagePicker.launchCameraAsync({
+            mediaTypes: ['images'],
+            quality: 0.92,
+            allowsEditing: false,
+          })
+        : await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: ['images'],
+            quality: 1,
+            allowsEditing: false,
+          });
     const firstAsset = result.assets?.[0];
     if (result.canceled || !firstAsset) {
       return { kind: 'cancelled' };
     }
-    return await processPickedAsset(firstAsset, platform);
+    return await processPickedAsset(firstAsset, platform, copy.subject);
   } catch {
-    return { kind: 'invalid', message: 'Không thể chụp ảnh âm bản từ máy ảnh.' };
+    return { kind: 'invalid', message: copy.failedMessage };
   }
 }
 
-export async function pickNegativeFromLibrary(
+export function captureNegativeFromCamera(
   platform: string = Platform.OS,
 ): Promise<MediaPickOutcome> {
-  try {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      return { kind: 'denied', message: 'Cần cấp quyền thư viện ảnh để chọn ảnh âm bản phim.' };
-    }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      quality: 1,
-      allowsEditing: false,
-    });
-    const firstAsset = result.assets?.[0];
-    if (result.canceled || !firstAsset) {
-      return { kind: 'cancelled' };
-    }
-    return await processPickedAsset(firstAsset, platform);
-  } catch {
-    return { kind: 'invalid', message: 'Không thể chọn ảnh âm bản từ thư viện.' };
-  }
+  return pickOrCaptureImage(
+    'camera',
+    {
+      subject: 'ảnh âm bản',
+      deniedMessage: 'Cần cấp quyền máy ảnh để chụp ảnh âm bản phim.',
+      failedMessage: 'Không thể chụp ảnh âm bản từ máy ảnh.',
+    },
+    platform,
+  );
+}
+
+export function pickNegativeFromLibrary(platform: string = Platform.OS): Promise<MediaPickOutcome> {
+  return pickOrCaptureImage(
+    'library',
+    {
+      subject: 'ảnh âm bản',
+      deniedMessage: 'Cần cấp quyền thư viện ảnh để chọn ảnh âm bản phim.',
+      failedMessage: 'Không thể chọn ảnh âm bản từ thư viện.',
+    },
+    platform,
+  );
+}
+
+export function captureSimulationImageFromCamera(
+  platform: string = Platform.OS,
+): Promise<MediaPickOutcome> {
+  return pickOrCaptureImage(
+    'camera',
+    {
+      subject: 'ảnh mẫu',
+      deniedMessage: 'Cần cấp quyền máy ảnh để chụp ảnh thử giả lập Film.',
+      failedMessage: 'Không thể chụp ảnh từ máy ảnh.',
+    },
+    platform,
+  );
+}
+
+export function pickSimulationImageFromLibrary(
+  platform: string = Platform.OS,
+): Promise<MediaPickOutcome> {
+  return pickOrCaptureImage(
+    'library',
+    {
+      subject: 'ảnh mẫu',
+      deniedMessage: 'Cần cấp quyền thư viện ảnh để chọn ảnh thử giả lập Film.',
+      failedMessage: 'Không thể chọn ảnh từ thư viện.',
+    },
+    platform,
+  );
 }
 
 async function saveNativePositiveToLibrary(

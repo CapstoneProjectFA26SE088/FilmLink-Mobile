@@ -4,13 +4,16 @@ import { filmLinkQueryKeys } from './query-keys';
 
 export const PRIVATE_QUERY_ROOTS = [
   filmLinkQueryKeys.accounts.all,
+  filmLinkQueryKeys.ai.all,
   filmLinkQueryKeys.orders.all,
   filmLinkQueryKeys.archive.all,
   filmLinkQueryKeys.chatbot.all,
+  filmLinkQueryKeys.consignmentPrivate.all,
   filmLinkQueryKeys.negativePreview.all,
   filmLinkQueryKeys.notifications.all,
   filmLinkQueryKeys.payments.all,
   filmLinkQueryKeys.payoutAccount.all,
+  filmLinkQueryKeys.payouts.all,
 ] as const;
 
 export function purgePrivateQueryCache(queryClient: QueryClient | undefined): void {

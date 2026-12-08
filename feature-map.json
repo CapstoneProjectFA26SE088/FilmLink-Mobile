@@ -86,7 +86,8 @@
         "home.retry",
         "home.loading",
         "home.open-orders",
-        "home.open-services"
+        "home.open-services",
+        "home.open-notifications"
       ],
       "invariants": [
         "Summarizes live active vs completed service orders from GET /orders",
@@ -135,6 +136,22 @@
         "services.booking.pickup-start",
         "services.booking.pickup-end",
         "services.booking.note",
+        "services.booking.print-unavailable",
+        "services.booking.print-card",
+        "services.booking.print-add",
+        "services.booking.profile-card",
+        "services.booking.profile-badge",
+        "services.booking.profile-open",
+        "services.booking.profile-clear",
+        "services.booking.profile-modal",
+        "services.booking.profile-close",
+        "services.booking.profile-prompt",
+        "services.booking.profile-suggest",
+        "services.booking.profile-reset",
+        "services.booking.profile-error",
+        "services.booking.profile-fallback",
+        "services.booking.profile-clamped",
+        "services.booking.profile-apply",
         "services.booking.quote-summary",
         "services.booking.quote",
         "services.booking.submit"
@@ -170,7 +187,8 @@
         "orders.archive-detail.error",
         "orders.archive-detail.loading",
         "orders.archive-detail.retry",
-        "orders.archive-detail.open-full-res"
+        "orders.archive-detail.open-full-res",
+        "orders.archive-detail.provenance"
       ],
       "invariants": [
         "BR-07: Tracks 6 sequential lab processing stages, order cancellation, receipt confirmation (DELIVERED -> CLOSED), and paginated orders",
@@ -236,7 +254,31 @@
         "marketplace.mine.offer-success",
         "marketplace.mine.offer-submit",
         "marketplace.mine.receipts-empty",
-        "marketplace.mine.payment-error"
+        "marketplace.mine.payment-error",
+        "marketplace.mine.bookings-card",
+        "marketplace.mine.bookings-error",
+        "marketplace.mine.bookings-empty",
+        "marketplace.mine.items-card",
+        "marketplace.mine.items-error",
+        "marketplace.mine.items-empty",
+        "marketplace.mine.item-detail",
+        "marketplace.mine.item-detail-error",
+        "marketplace.mine.item-detail-close",
+        "marketplace.mine.item-accept-offer",
+        "marketplace.mine.item-accept-error",
+        "marketplace.mine.item-accept-success",
+        "marketplace.mine.item-decline-reason",
+        "marketplace.mine.sales-card",
+        "marketplace.mine.sales-error",
+        "marketplace.mine.sales-empty",
+        "marketplace.mine.payouts-error",
+        "marketplace.mine.payouts-empty",
+        "marketplace.mine.buyer-sales-card",
+        "marketplace.mine.buyer-sales-error",
+        "marketplace.mine.buyer-sales-empty",
+        "marketplace.mine.buyer-sale-detail",
+        "marketplace.mine.buyer-sale-cancel-reason",
+        "marketplace.mine.buyer-sale-open-listing"
       ],
       "invariants": [
         "UC45 & UC46: Books Lab consignment inspection slots with live slot checks and Seller payout bank account warning",
@@ -322,11 +364,25 @@
         "ai.chat.send",
         "ai.chat.new-session",
         "ai.chat.open-services",
-        "ai.back"
+        "ai.back",
+        "ai.simulation.container",
+        "ai.simulation.auth-required",
+        "ai.simulation.login",
+        "ai.simulation.pick-library",
+        "ai.simulation.pick-camera",
+        "ai.simulation.clear-image",
+        "ai.simulation.source-preview",
+        "ai.simulation.stocks-error",
+        "ai.simulation.retry-stocks",
+        "ai.simulation.error",
+        "ai.simulation.submit",
+        "ai.simulation.clear-compare",
+        "ai.simulation.result",
+        "ai.simulation.notice"
       ],
       "invariants": [
         "Connects to live RAG Chatbot (/chatbot/questions & /chatbot/sessions/{id}/messages) with per-account session history, citations, and fallback notice",
-        "Split into 2 inline tabs in /(tabs)/ai (Trợ lý Chat | Quét Âm bản) with sticky bottom chat composer"
+        "Includes inline mode switch (Hỏi đáp AI | Giả lập Film) integrating deterministic F-25 Film Simulation Studio (/ai/simulations*) alongside /(tabs)/ai tabs"
       ]
     },
     {
@@ -409,12 +465,38 @@
         "profile.password.submit",
         "profile.password.error",
         "profile.password.success",
-        "profile.logout"
+        "profile.logout",
+        "profile.open-notifications"
       ],
       "invariants": [
         "Persists Light, Dark, and System color mode selection on-device across restarts and sign-out",
         "Displays Profile Hero, theme swatch selector, and collapsed-by-default personal info and security accordions",
         "UC06: Enforces 2-100 char full name validation on profile save"
+      ]
+    },
+    {
+      "id": "notifications",
+      "title": "Notifications Inbox",
+      "route": "/notifications",
+      "routeFile": "src/app/notifications.tsx",
+      "entry": "src/features/notifications/ui/NotificationsScreen.tsx",
+      "testIDs": [
+        "notifications.screen",
+        "notifications.auth-required",
+        "notifications.login",
+        "notifications.back",
+        "notifications.mark-all",
+        "notifications.action-error",
+        "notifications.error",
+        "notifications.retry",
+        "notifications.loading",
+        "notifications.empty",
+        "notifications.load-more"
+      ],
+      "invariants": [
+        "Polls GET /notifications/unread-count every 60s when authenticated and refreshes on focus",
+        "Supports paginated VirtualizedScreenList inbox with unreadOnly filter, individual PATCH /{id}/read, PATCH /read-all, and safe relative route navigation",
+        "Enforces fail-closed internal linkPath validation before navigation"
       ]
     }
   ]

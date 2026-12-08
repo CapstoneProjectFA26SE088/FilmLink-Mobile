@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { type Href, router, useLocalSearchParams } from 'expo-router';
+import { useRef } from 'react';
 import {
   type FilmArchiveRollResponse,
   filmLinkApi,
@@ -26,7 +27,12 @@ import {
   Text,
   VStack,
 } from '@/shared/ui';
-import { isSignedUrlExpiredError, mapOrderApiError } from '../model/orders';
+import {
+  formatFileSizeLabel,
+  formatSha256Short,
+  isSignedUrlExpiredError,
+  mapOrderApiError,
+} from '../model/orders';
 
 function parseArchiveRollId(raw: string | undefined): number | null {
   if (!raw) {
@@ -129,6 +135,7 @@ export function ArchiveRollDetailScreen() {
       void detailQuery.refetch();
     }
   });
+  const retriedPreviewUrlsRef = useRef<Set<string>>(new Set());
 
   const sortedPreviews = [...(detailQuery.data?.previews ?? [])].sort(
     (a, b) => a.frameNumber - b.frameNumber,
@@ -213,6 +220,13 @@ export function ArchiveRollDetailScreen() {
             <ArchiveMetadataCard detail={detailQuery.data} />
             <ArchiveFullResolutionCard detail={detailQuery.data} />
             <Text variant="heading">Khung ảnh xem trước ({sortedPreviews.length})</Text>
+            {sortedPreviews.length > 0 ? (
+              <Alert
+                testID="orders.archive-detail.provenance"
+                tone="info"
+                message="Ảnh xem trước gắn watermark bảo vệ bản quyền FilmLink kèm mã kiểm chứng SHA-256."
+              />
+            ) : null}
             {sortedPreviews.length === 0 ? (
               <Card tone="muted">
                 <Text variant="secondary" tone="muted">
@@ -226,12 +240,23 @@ export function ArchiveRollDetailScreen() {
                     <HStack justify="between" align="center" gap="xs" className="flex-wrap">
                       <Badge label={`Khung #${frame.frameNumber}`} tone="neutral" />
                       <Text variant="caption" tone="muted">
-                        {frame.widthPx} × {frame.heightPx} px
+                        {frame.widthPx} × {frame.heightPx} px ·{' '}
+                        {formatFileSizeLabel(frame.sizeBytes)}
                       </Text>
                     </HStack>
+                    <Text variant="caption" tone="muted">
+                      SHA-256: {formatSha256Short(frame.checksumSha256)}
+                    </Text>
                     <MediaImage
                       uri={frame.url}
                       accessibilityLabel={`Khung ảnh ${frame.frameNumber}`}
+                      onError={() => {
+                        if (retriedPreviewUrlsRef.current.has(frame.url)) {
+                          return;
+                        }
+                        retriedPreviewUrlsRef.current.add(frame.url);
+                        void detailQuery.refetch();
+                      }}
                     />
                     <Button
                       testID={`orders.archive-detail.preview-ai.${frame.id}`}

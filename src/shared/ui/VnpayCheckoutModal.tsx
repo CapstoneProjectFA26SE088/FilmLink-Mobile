@@ -145,7 +145,7 @@ function VnpayResultBody({
   readonly onRefreshStatus: () => void;
   readonly onDone: () => void;
 }) {
-  const isSuccess = result.success || result.responseCode === '00';
+  const isSuccess = Boolean(result.success);
   const summaryMessage = result.message?.trim() || describeVnpayResponseCode(result.responseCode);
   const orderText = formatVnpayOrderLabel(
     result.serviceOrderId,
@@ -495,21 +495,23 @@ export function VnpayCheckoutModal({
   onRefreshStatus,
   onClose,
 }: VnpayCheckoutModalProps) {
+  if (!visible || !paymentUrl) {
+    return null;
+  }
+
   return (
-    <Modal visible={visible && Boolean(paymentUrl)} animationType="slide" onRequestClose={onClose}>
-      {visible && paymentUrl ? (
-        <VnpayCheckoutContent
-          key={paymentUrl}
-          paymentUrl={paymentUrl}
-          trustedReturnOrigin={trustedReturnOrigin}
-          title={title}
-          isSandboxSpike={isSandboxSpike}
-          onVerifyReturn={onVerifyReturn}
-          onCompleted={onCompleted}
-          onRefreshStatus={onRefreshStatus}
-          onClose={onClose}
-        />
-      ) : null}
+    <Modal visible animationType="slide" onRequestClose={onClose}>
+      <VnpayCheckoutContent
+        key={paymentUrl}
+        paymentUrl={paymentUrl}
+        trustedReturnOrigin={trustedReturnOrigin}
+        title={title}
+        isSandboxSpike={isSandboxSpike}
+        onVerifyReturn={onVerifyReturn}
+        onCompleted={onCompleted}
+        onRefreshStatus={onRefreshStatus}
+        onClose={onClose}
+      />
     </Modal>
   );
 }

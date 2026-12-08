@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
+  type AnyOrderPrintLine,
   type CancellationQuoteResponse,
   type FilmRollResponse,
   filmLinkApi,
@@ -9,7 +10,6 @@ import {
   isLiveSyncOrderStatus,
   ORDER_STALE_TIME_MS,
   type OrderHandoverResponse,
-  type OrderPrintLineResponse,
   type PaymentReturnResponse,
   resolveOrderDetailPollInterval,
   type ServiceOrderDetailResponse,
@@ -18,6 +18,10 @@ import {
 import {
   FILM_ROLL_STATUS_LABELS,
   HANDOVER_POINT_LABELS,
+  PAPER_SURFACE_LABELS,
+  PaperSurface,
+  PROFILE_SOURCE_LABELS,
+  ScheduleChangeChoice,
   SERVICE_ORDER_STATUS_LABELS,
   ServiceOrderStatus,
   ServiceOrderType,
@@ -47,14 +51,19 @@ import {
 } from '@/shared/ui';
 import {
   buildOrderStageTimeline,
+  canAnswerScheduleChangeOrder,
   canCancelOrder,
   canConfirmReceiptOrder,
+  canPayOrder,
   computeOrderProgressPct,
   formatCancellationQuoteSummary,
   isSignedUrlExpiredError,
   mapOrderApiError,
   type OrderStageTimelineItem,
+  resolvePayableAmountVnd,
+  SCHEDULE_CHANGE_ACTIVE_CHOICES,
   validateCancelReason,
+  validateScheduleChangeInput,
 } from '../model/orders';
 
 function resolveStatusBadgeTone(status: ServiceOrderStatus): BadgeTone {
@@ -132,7 +141,96 @@ function OrderTimelineSection({
   );
 }
 
-function OrderRollsSection({ rolls }: { readonly rolls: readonly FilmRollResponse[] }) {
+function OrderRollRowItem({
+  roll,
+  onRefreshSignedUrls,
+}: {
+  readonly roll: FilmRollResponse;
+  readonly onRefreshSignedUrls: () => void;
+}) {
+  const stockLabel = roll.filmStockNameText ?? `Danh mục #${roll.filmStockId ?? '-'}`;
+  const stopsLabel = roll.pushPullStops > 0 ? `+${roll.pushPullStops}` : String(roll.pushPullStops);
+  const archiveRollId = roll.archiveRollId;
+  const retriedUrlsRef = useRef<Set<string>>(new Set());
+  const scanSourceLabel = roll.scanProfileSource
+    ? PROFILE_SOURCE_LABELS[roll.scanProfileSource]
+    : 'Xác nhận';
+
+  const handlePhotoError = (uri: string) => {
+    if (retriedUrlsRef.current.has(uri)) {
+      return;
+    }
+    retriedUrlsRef.current.add(uri);
+    onRefreshSignedUrls();
+  };
+
+  return (
+    <VStack gap="xs">
+      <HStack justify="between" align="center" gap="sm">
+        <VStack gap="none" className="flex-1 min-w-0">
+          <Text variant="caption">
+            Cuộn #{roll.rollSequence} · {stockLabel}
+          </Text>
+          <Text variant="caption" tone="muted">
+            {roll.exposureCount} kiểu · ISO {roll.shootingIso ?? 'Mặc định'} · Push/Pull{' '}
+            {stopsLabel}
+          </Text>
+          {roll.scanProfile ? (
+            <Text variant="caption" tone="secondary">
+              Profile Scan ({scanSourceLabel}): Nhiệt {roll.scanProfile.temperature} · Tint{' '}
+              {roll.scanProfile.tint} · Bão hòa {roll.scanProfile.saturation} · Tương phản{' '}
+              {roll.scanProfile.contrast} · EV {roll.scanProfile.density.toFixed(1)}
+            </Text>
+          ) : null}
+        </VStack>
+        <Badge label={FILM_ROLL_STATUS_LABELS[roll.status]} tone="neutral" />
+      </HStack>
+      {archiveRollId !== null ? (
+        <Button
+          testID={`orders.roll-archive.${archiveRollId}`}
+          label="Mở Lưu trữ số cuộn này"
+          size="sm"
+          variant="secondary"
+          onPress={() =>
+            router.push({
+              pathname: '/archive/[archiveRollId]',
+              params: { archiveRollId: String(archiveRollId) },
+            })
+          }
+        />
+      ) : null}
+      {roll.damageNote || roll.damagePhotos.length > 0 ? (
+        <VStack gap="xs">
+          <Alert
+            testID={`orders.roll-damage.${roll.id}`}
+            tone="warning"
+            message={
+              roll.damageNote
+                ? `Sự cố cuộn phim: ${roll.damageNote}`
+                : 'Phòng Lab đã đính kèm ảnh ghi nhận sự cố cuộn phim.'
+            }
+          />
+          {roll.damagePhotos.map((photo) => (
+            <MediaImage
+              key={photo.id}
+              uri={photo.url}
+              accessibilityLabel={`Ảnh sự cố cuộn ${roll.rollSequence}-${photo.id}`}
+              onError={() => handlePhotoError(photo.url)}
+            />
+          ))}
+        </VStack>
+      ) : null}
+    </VStack>
+  );
+}
+
+function OrderRollsSection({
+  rolls,
+  onRefreshSignedUrls,
+}: {
+  readonly rolls: readonly FilmRollResponse[];
+  readonly onRefreshSignedUrls: () => void;
+}) {
   if (rolls.length === 0) {
     return null;
   }
@@ -140,71 +238,81 @@ function OrderRollsSection({ rolls }: { readonly rolls: readonly FilmRollRespons
     <Card tone="muted">
       <VStack gap="xs">
         <Text variant="secondary">Chi tiết cuộn phim ({rolls.length})</Text>
-        {rolls.map((roll) => {
-          const stockLabel = roll.filmStockNameText ?? `Danh mục #${roll.filmStockId ?? '-'}`;
-          const stopsLabel =
-            roll.pushPullStops > 0 ? `+${roll.pushPullStops}` : String(roll.pushPullStops);
-          const archiveRollId = roll.archiveRollId;
-          return (
-            <VStack key={roll.id} gap="xs">
-              <HStack justify="between" align="center" gap="sm">
-                <VStack gap="none" className="flex-1 min-w-0">
-                  <Text variant="caption">
-                    Cuộn #{roll.rollSequence} · {stockLabel}
-                  </Text>
-                  <Text variant="caption" tone="muted">
-                    {roll.exposureCount} kiểu · ISO {roll.shootingIso ?? 'Mặc định'} · Push/Pull{' '}
-                    {stopsLabel}
-                  </Text>
-                </VStack>
-                <Badge label={FILM_ROLL_STATUS_LABELS[roll.status]} tone="neutral" />
-              </HStack>
-              {archiveRollId !== null ? (
-                <Button
-                  testID={`orders.roll-archive.${archiveRollId}`}
-                  label="Mở Lưu trữ số cuộn này"
-                  size="sm"
-                  variant="secondary"
-                  onPress={() =>
-                    router.push({
-                      pathname: '/archive/[archiveRollId]',
-                      params: { archiveRollId: String(archiveRollId) },
-                    })
-                  }
-                />
-              ) : null}
-              {roll.damageNote || roll.damagePhotos.length > 0 ? (
-                <VStack gap="xs">
-                  <Alert
-                    testID={`orders.roll-damage.${roll.id}`}
-                    tone="warning"
-                    message={
-                      roll.damageNote
-                        ? `Sự cố cuộn phim: ${roll.damageNote}`
-                        : 'Phòng Lab đã đính kèm ảnh ghi nhận sự cố cuộn phim.'
-                    }
-                  />
-                  {roll.damagePhotos.map((photo) => (
-                    <MediaImage
-                      key={photo.id}
-                      uri={photo.url}
-                      accessibilityLabel={`Ảnh sự cố cuộn ${roll.rollSequence}-${photo.id}`}
-                    />
-                  ))}
-                </VStack>
-              ) : null}
-            </VStack>
-          );
-        })}
+        {rolls.map((roll) => (
+          <OrderRollRowItem key={roll.id} roll={roll} onRefreshSignedUrls={onRefreshSignedUrls} />
+        ))}
       </VStack>
     </Card>
   );
 }
 
+function resolvePrintLineDisplay(line: AnyOrderPrintLine) {
+  const code = 'code' in line ? (line.code ?? `#${line.printSizeId}`) : line.printSizeCode;
+  const displayName =
+    'displayName' in line
+      ? (line.displayName ?? `Khổ in #${line.printSizeId}`)
+      : line.printSizeName;
+  const hasDimensions =
+    'widthMm' in line && 'heightMm' in line && line.widthMm !== null && line.heightMm !== null;
+  return {
+    code,
+    displayName,
+    noteText: 'note' in line ? line.note : null,
+    rollSeq: 'rollSequence' in line ? line.rollSequence : null,
+    dimensions: hasDimensions ? `${line.widthMm}×${line.heightMm} mm · ` : '',
+    billable: 'billable' in line ? line.billable : true,
+    printProfile: 'printProfile' in line ? line.printProfile : null,
+    profileSource: 'printProfileSource' in line ? line.printProfileSource : null,
+  };
+}
+
+function OrderPrintLineRowItem({ line }: { readonly line: AnyOrderPrintLine }) {
+  const info = resolvePrintLineDisplay(line);
+  const profileSourceLabel = info.profileSource
+    ? PROFILE_SOURCE_LABELS[info.profileSource]
+    : 'Xác nhận';
+  const paperSurfaceLabel = info.printProfile
+    ? PAPER_SURFACE_LABELS[info.printProfile.paperSurface ?? PaperSurface.LUSTRE]
+    : null;
+  return (
+    <VStack gap="none">
+      <HStack justify="between" align="center" gap="sm">
+        <VStack gap="none" className="flex-1 min-w-0">
+          <Text variant="caption">
+            Khổ {info.code} · {info.displayName}
+            {info.rollSeq !== null ? ` · Cuộn #${info.rollSeq}` : ''}
+          </Text>
+          <Text variant="caption" tone="muted">
+            {info.dimensions}Số lượng: {line.quantity} ảnh · Đơn giá {formatVnd(line.unitPriceVnd)}
+          </Text>
+          {info.printProfile ? (
+            <Text variant="caption" tone="secondary">
+              Profile In ({profileSourceLabel}): Sáng {info.printProfile.brightness} · CMY{' '}
+              {info.printProfile.cyan}/{info.printProfile.magenta}/{info.printProfile.yellow} · Giấy{' '}
+              {paperSurfaceLabel}
+            </Text>
+          ) : null}
+        </VStack>
+        <Badge
+          label={info.billable ? formatVnd(line.amountVnd) : 'Không tính phí'}
+          tone={info.billable ? 'brand' : 'warning'}
+        />
+      </HStack>
+      {info.noteText ? (
+        <Text variant="caption" tone="muted">
+          Ghi chú: {info.noteText}
+        </Text>
+      ) : null}
+    </VStack>
+  );
+}
+
 function OrderPrintLinesSection({
   printLines,
+  printSubtotalVnd,
 }: {
-  readonly printLines: readonly OrderPrintLineResponse[];
+  readonly printLines: readonly AnyOrderPrintLine[];
+  readonly printSubtotalVnd?: number;
 }) {
   if (printLines.length === 0) {
     return null;
@@ -212,26 +320,14 @@ function OrderPrintLinesSection({
   return (
     <Card tone="muted">
       <VStack gap="xs">
-        <Text variant="secondary">Chi tiết ảnh in ({printLines.length})</Text>
+        <HStack justify="between" align="center" gap="xs">
+          <Text variant="secondary">Chi tiết ảnh in ({printLines.length})</Text>
+          {typeof printSubtotalVnd === 'number' && printSubtotalVnd > 0 ? (
+            <Badge label={`Tính phí: ${formatVnd(printSubtotalVnd)}`} tone="brand" />
+          ) : null}
+        </HStack>
         {printLines.map((line) => (
-          <VStack key={line.id} gap="none">
-            <HStack justify="between" align="center" gap="sm">
-              <VStack gap="none" className="flex-1 min-w-0">
-                <Text variant="caption">
-                  Khổ {line.printSizeCode} · {line.printSizeName}
-                </Text>
-                <Text variant="caption" tone="muted">
-                  Số lượng: {line.quantity} ảnh · Đơn giá {formatVnd(line.unitPriceVnd)}
-                </Text>
-              </VStack>
-              <Badge label={formatVnd(line.amountVnd)} tone="brand" />
-            </HStack>
-            {line.note ? (
-              <Text variant="caption" tone="muted">
-                Ghi chú: {line.note}
-              </Text>
-            ) : null}
-          </VStack>
+          <OrderPrintLineRowItem key={line.id} line={line} />
         ))}
       </VStack>
     </Card>
@@ -341,8 +437,11 @@ function OrderDetailContent({
         />
       ) : null}
       <OrderTimelineSection timeline={timeline} />
-      <OrderRollsSection rolls={detail.rolls} />
-      <OrderPrintLinesSection printLines={detail.printLines} />
+      <OrderRollsSection rolls={detail.rolls} onRefreshSignedUrls={onRefreshSignedUrls} />
+      <OrderPrintLinesSection
+        printLines={detail.printLines}
+        printSubtotalVnd={detail.printSubtotalVnd}
+      />
       <OrderHandoversSection
         orderId={orderId}
         handovers={detail.handovers}
@@ -361,7 +460,7 @@ function formatVnpayReceiptNotice(result: PaymentReturnResponse): {
   readonly isSuccess: boolean;
   readonly message: string;
 } {
-  const isSuccess = result.success || result.responseCode === '00';
+  const isSuccess = Boolean(result.success);
   const txnSuffix = result.transactionCode ? ` · Mã GD: ${result.transactionCode}` : '';
   const amountSuffix = result.amountVnd !== null ? ` · ${formatVnd(result.amountVnd)}` : '';
   if (isSuccess) {
@@ -382,9 +481,11 @@ async function resolveOrderPaymentCheckoutUrl(
   amountVnd: number,
   orderDetail: ServiceOrderDetailResponse | undefined,
 ): Promise<ResolvedOrderPaymentUrl> {
-  const embeddedUrl = extractEmbeddedOrderPaymentUrl(orderDetail?.payment);
-  if (embeddedUrl) {
-    return { url: embeddedUrl, isSandboxSpike: false };
+  if (orderDetail?.status !== ServiceOrderStatus.AWAITING_TOP_UP) {
+    const embeddedUrl = extractEmbeddedOrderPaymentUrl(orderDetail?.payment);
+    if (embeddedUrl) {
+      return { url: embeddedUrl, isSandboxSpike: false };
+    }
   }
   try {
     const link = await filmLinkApi.createOrderPaymentUrl(orderId);
@@ -410,6 +511,7 @@ function OrderPaymentSection({
   orderId,
   orderCode,
   amountVnd,
+  isTopUp,
   orderDetail,
   onResetNotice,
   onPaymentNotice,
@@ -419,6 +521,7 @@ function OrderPaymentSection({
   readonly orderId: number;
   readonly orderCode: string;
   readonly amountVnd: number;
+  readonly isTopUp: boolean;
   readonly orderDetail: ServiceOrderDetailResponse | undefined;
   readonly onResetNotice: () => void;
   readonly onPaymentNotice: (notice: {
@@ -455,7 +558,13 @@ function OrderPaymentSection({
     <VStack gap="xs">
       <Button
         testID={`orders.pay.${orderId}`}
-        label={vnpayMutation.isPending ? 'Đang kết nối VNPay...' : 'Thanh toán VNPay Sandbox'}
+        label={
+          vnpayMutation.isPending
+            ? 'Đang kết nối VNPay...'
+            : isTopUp
+              ? 'Thanh toán chênh lệch (VNPay)'
+              : 'Thanh toán VNPay Sandbox'
+        }
         size="sm"
         variant="primary"
         loading={vnpayMutation.isPending}
@@ -720,6 +829,167 @@ function OrderCancelSection({
   );
 }
 
+function OrderScheduleChangeSection({ orderId }: { readonly orderId: number }) {
+  const queryClient = useQueryClient();
+  const [isOpen, setIsOpen] = useState(false);
+  const [changeIdText, setChangeIdText] = useState('');
+  const [choice, setChoice] = useState<
+    typeof ScheduleChangeChoice.WAIT | typeof ScheduleChangeChoice.CANCEL
+  >(ScheduleChangeChoice.WAIT);
+  const [note, setNote] = useState('');
+  const [validationError, setValidationError] = useState<string | null>(null);
+  const [submittedNotice, setSubmittedNotice] = useState<string | null>(null);
+
+  const scheduleMutation = useMutation({
+    mutationFn: (payload: {
+      readonly changeId: number;
+      readonly choice: ScheduleChangeChoice;
+      readonly note?: string;
+    }) =>
+      filmLinkApi.answerScheduleChange(orderId, payload.changeId, {
+        choice: payload.choice,
+        note: payload.note,
+      }),
+    onSuccess: async () => {
+      setSubmittedNotice('Đã gửi phản hồi dời lịch tới Phòng Lab.');
+      setChangeIdText('');
+      setNote('');
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.orders.all }),
+        queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.orders.detail(orderId) }),
+      ]);
+    },
+  });
+
+  if (!isOpen) {
+    return (
+      <Button
+        testID={`orders.schedule-toggle.${orderId}`}
+        label="Phản hồi dời lịch Lab"
+        size="sm"
+        variant="outline"
+        onPress={() => {
+          setValidationError(null);
+          setSubmittedNotice(null);
+          setIsOpen(true);
+        }}
+      />
+    );
+  }
+
+  const handleSubmit = async () => {
+    const validated = validateScheduleChangeInput(changeIdText, note);
+    if (validated.error !== null) {
+      setValidationError(validated.error);
+      return;
+    }
+    setValidationError(null);
+    setSubmittedNotice(null);
+    await scheduleMutation
+      .mutateAsync({
+        changeId: validated.changeId,
+        choice,
+        note: validated.note,
+      })
+      .catch(() => undefined);
+  };
+
+  const errorText =
+    validationError ?? (scheduleMutation.isError ? mapOrderApiError(scheduleMutation.error) : null);
+
+  return (
+    <Card testID={`orders.schedule-card.${orderId}`} tone="muted">
+      <VStack gap="sm">
+        <Text variant="secondary">Phản hồi đề xuất dời lịch từ Phòng Lab</Text>
+        <Input
+          testID={`orders.schedule-change-id.${orderId}`}
+          label="Mã yêu cầu dời lịch (ID)"
+          value={changeIdText}
+          onChangeText={(text) => {
+            setValidationError(null);
+            setSubmittedNotice(null);
+            setChangeIdText(text);
+          }}
+          keyboardType="numeric"
+          placeholder="Ví dụ: 12"
+        />
+        <VStack gap="xs">
+          <Text variant="caption" tone="muted">
+            Chọn phương án xử lý
+          </Text>
+          <HStack gap="xs">
+            {SCHEDULE_CHANGE_ACTIVE_CHOICES.map((option) => (
+              <Button
+                key={option.choice}
+                testID={`orders.schedule-choice.${option.choice.toLowerCase()}.${orderId}`}
+                label={option.label}
+                size="sm"
+                variant={choice === option.choice ? 'primary' : 'outline'}
+                className="flex-1"
+                onPress={() => {
+                  setValidationError(null);
+                  setChoice(option.choice);
+                }}
+              />
+            ))}
+            <Button
+              testID={`orders.schedule-choice.transfer.${orderId}`}
+              label="Chuyển Lab"
+              size="sm"
+              variant="outline"
+              className="flex-1"
+              disabled
+              onPress={() => undefined}
+            />
+          </HStack>
+          <Text variant="caption" tone="muted">
+            Chức năng chuyển sang Lab khác (TRANSFER) hiện đang tạm khóa.
+          </Text>
+        </VStack>
+        <Input
+          testID={`orders.schedule-note.${orderId}`}
+          label="Ghi chú (tùy chọn, tối đa 300 ký tự)"
+          value={note}
+          onChangeText={(text) => {
+            setValidationError(null);
+            setNote(text);
+          }}
+          multiline
+          placeholder="Ví dụ: Đồng ý chờ Lab hoàn thiện thêm 2 ngày."
+        />
+        {errorText ? (
+          <Alert testID={`orders.schedule-error.${orderId}`} tone="danger" message={errorText} />
+        ) : null}
+        {submittedNotice ? (
+          <Alert
+            testID={`orders.schedule-success.${orderId}`}
+            tone="success"
+            message={submittedNotice}
+          />
+        ) : null}
+        <HStack gap="xs">
+          <Button
+            testID={`orders.schedule-submit.${orderId}`}
+            label={scheduleMutation.isPending ? 'Đang gửi...' : 'Gửi phản hồi'}
+            size="sm"
+            variant="primary"
+            className="flex-1"
+            loading={scheduleMutation.isPending}
+            onPress={() => void handleSubmit()}
+          />
+          <Button
+            testID={`orders.schedule-close.${orderId}`}
+            label="Đóng"
+            size="sm"
+            variant="ghost"
+            onPress={() => setIsOpen(false)}
+          />
+        </HStack>
+      </VStack>
+    </Card>
+  );
+}
+
 function OrderExpandedSection({
   orderId,
   isLoading,
@@ -795,6 +1065,25 @@ function OrderLiveSyncBanner({
   );
 }
 
+function OrderTopUpBanner({
+  orderId,
+  liveStatus,
+  outstandingVnd,
+}: {
+  readonly orderId: number;
+  readonly liveStatus: ServiceOrderStatus;
+  readonly outstandingVnd: number | null;
+}) {
+  const hasOutstanding = outstandingVnd !== null && outstandingVnd > 0;
+  if (liveStatus !== ServiceOrderStatus.AWAITING_TOP_UP && !hasOutstanding) {
+    return null;
+  }
+  const message = hasOutstanding
+    ? `Phát sinh chênh lệch ${formatVnd(outstandingVnd)} sau kiểm đếm. Vui lòng thanh toán bổ sung qua VNPay.`
+    : 'Đơn đang chờ thanh toán phần chênh lệch phát sinh qua VNPay.';
+  return <Alert testID={`orders.top-up.${orderId}`} tone="warning" message={message} />;
+}
+
 export function OrderCardSection({
   order,
   defaultExpanded,
@@ -824,7 +1113,7 @@ export function OrderCardSection({
   const detailQuery = useQuery({
     queryKey: filmLinkQueryKeys.orders.detail(order.id),
     queryFn: () => filmLinkApi.fetchServiceOrderDetail(order.id),
-    enabled: expanded,
+    enabled: expanded || order.status === ServiceOrderStatus.AWAITING_TOP_UP,
     staleTime: ORDER_STALE_TIME_MS,
     refetchInterval: (query) =>
       resolveOrderDetailPollInterval({
@@ -836,6 +1125,8 @@ export function OrderCardSection({
 
   const liveStatus = detailQuery.data?.status ?? order.status;
   const displayAmount = order.finalTotalVnd ?? order.estimatedTotalVnd;
+  const outstandingVnd = detailQuery.data?.outstandingVnd ?? null;
+  const payableAmount = resolvePayableAmountVnd(displayAmount, liveStatus, detailQuery.data);
   const returnAt = order.promisedReturnAt ?? order.expectedReturnAt;
 
   return (
@@ -870,11 +1161,18 @@ export function OrderCardSection({
           dataUpdatedAt={detailQuery.dataUpdatedAt}
         />
 
-        {liveStatus === ServiceOrderStatus.AWAITING_PAYMENT ? (
+        <OrderTopUpBanner
+          orderId={order.id}
+          liveStatus={liveStatus}
+          outstandingVnd={outstandingVnd}
+        />
+
+        {canPayOrder(liveStatus) ? (
           <OrderPaymentSection
             orderId={order.id}
             orderCode={order.orderCode}
-            amountVnd={displayAmount}
+            amountVnd={payableAmount}
+            isTopUp={liveStatus === ServiceOrderStatus.AWAITING_TOP_UP}
             orderDetail={detailQuery.data}
             paymentNotice={paymentNotice}
             onResetNotice={() => setPaymentNotice(null)}
@@ -885,6 +1183,10 @@ export function OrderCardSection({
 
         {canConfirmReceiptOrder(liveStatus) ? (
           <OrderConfirmReceiptSection orderId={order.id} />
+        ) : null}
+
+        {canAnswerScheduleChangeOrder(liveStatus) ? (
+          <OrderScheduleChangeSection orderId={order.id} />
         ) : null}
 
         {canCancelOrder(liveStatus) ? (

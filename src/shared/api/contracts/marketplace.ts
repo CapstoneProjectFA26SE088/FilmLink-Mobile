@@ -29,9 +29,14 @@ import { PaymentLinkSchema } from './payments';
 export const LocalDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 export const ConsignmentListingListParamsSchema = z.object({
+  itemType: z.enum(ConsignmentItemType).optional(),
+  minPriceVnd: z.number().int().nonnegative().optional(),
+  maxPriceVnd: z.number().int().nonnegative().optional(),
+  grade: z.enum(ConditionGrade).optional(),
+  filmLabId: PositiveIdSchema.optional(),
   page: z.number().int().nonnegative().optional(),
   size: z.number().int().min(1).max(100).optional(),
-  sort: z.string().min(1).optional(),
+  sort: z.enum(['price', 'newest']).optional(),
 });
 export type ConsignmentListingListParams = z.infer<typeof ConsignmentListingListParamsSchema>;
 
@@ -193,6 +198,7 @@ export const CreateConsignmentPurchaseRequestSchema = z.object({
   idempotencyKey: UuidSchema,
   paymentMethod: z.enum(ConsignmentPaymentMethod),
   handoverMethod: z.enum(ConsignmentHandoverMethod),
+  returnUrl: z.string().max(500).nullable().optional(),
 });
 export type CreateConsignmentPurchaseRequest = z.infer<
   typeof CreateConsignmentPurchaseRequestSchema
@@ -237,3 +243,136 @@ export const ConsignmentSaleResponseSchema = z.object({
   createdAt: IsoTimestampSchema,
 });
 export type ConsignmentSaleResponse = z.infer<typeof ConsignmentSaleResponseSchema>;
+
+export const BuyerSaleListingBriefSchema = z.object({
+  id: PositiveIdSchema,
+  title: z.string().min(1).nullable(),
+  thumbnailUrl: z.string().nullable(),
+});
+export type BuyerSaleListingBrief = z.infer<typeof BuyerSaleListingBriefSchema>;
+
+export const BuyerSaleResponseSchema = z.object({
+  id: PositiveIdSchema,
+  saleCode: z.string().min(1),
+  status: z.enum(ConsignmentSaleStatus),
+  listing: BuyerSaleListingBriefSchema.nullable(),
+  listingId: PositiveIdSchema.nullable(),
+  listingTitle: z.string().nullable(),
+  thumbnailUrl: z.string().nullable(),
+  filmLabId: PositiveIdSchema.nullable(),
+  labName: z.string().nullable(),
+  paymentMethod: z.enum(ConsignmentPaymentMethod),
+  handoverMethod: z.enum(ConsignmentHandoverMethod),
+  totalVnd: z.number().int().nonnegative(),
+  paymentDueAt: IsoTimestampSchema,
+  handedOverAt: IsoTimestampSchema.nullable(),
+  cancellationReason: z.string().nullable(),
+});
+export type BuyerSaleResponse = z.infer<typeof BuyerSaleResponseSchema>;
+export const BuyerSalePageSchema = createPageResponseSchema(BuyerSaleResponseSchema);
+
+export const PendingOfferResponseSchema = z.object({
+  id: PositiveIdSchema,
+  roundNumber: z.number().int().positive(),
+  offeredByParty: z.enum(PriceOfferParty),
+  priceVnd: z.number().int().nonnegative(),
+  justification: z.string(),
+  responseDueAt: IsoTimestampSchema,
+});
+export type PendingOfferResponse = z.infer<typeof PendingOfferResponseSchema>;
+
+export const ListingBriefResponseSchema = z.object({
+  id: PositiveIdSchema,
+  status: z.enum(ConsignmentListingStatus),
+  priceVnd: z.number().int().nonnegative(),
+});
+export type ListingBriefResponse = z.infer<typeof ListingBriefResponseSchema>;
+
+export const ConsignmentItemOverviewResponseSchema = z.object({
+  id: PositiveIdSchema,
+  itemName: z.string().min(1),
+  itemType: z.enum(ConsignmentItemType),
+  status: z.enum(ConsignmentItemStatus),
+  closingReason: z.enum(ConsignmentClosingReason).nullable(),
+  filmLabId: PositiveIdSchema.nullable(),
+  labName: z.string().nullable(),
+  sellerAccountId: PositiveIdSchema.nullable(),
+  sellerName: z.string().nullable(),
+  grade: z.enum(ConditionGrade).nullable(),
+  desiredPriceVnd: z.number().int().nonnegative().nullable(),
+  agreedPriceVnd: z.number().int().nonnegative().nullable(),
+  pendingOffer: PendingOfferResponseSchema.nullable(),
+  listing: ListingBriefResponseSchema.nullable(),
+  listingId: PositiveIdSchema.nullable(),
+  listingStatus: z.enum(ConsignmentListingStatus).nullable(),
+  saleStatus: z.enum(ConsignmentSaleStatus).nullable(),
+  sellerPayoutVnd: z.number().int().nonnegative().nullable(),
+});
+export type ConsignmentItemOverviewResponse = z.infer<typeof ConsignmentItemOverviewResponseSchema>;
+export const ConsignmentItemOverviewPageSchema = createPageResponseSchema(
+  ConsignmentItemOverviewResponseSchema,
+);
+
+export const ConsignmentItemDetailResponseSchema = z.object({
+  item: ConsignmentItemOverviewResponseSchema,
+  sellerName: z.string().min(1).nullable(),
+  sellerPhone: z.string().nullable(),
+  sellerDescription: z.string().nullable(),
+  offers: z.array(PriceOfferResponseSchema),
+  conditionReport: ConditionReportResponseSchema.nullable(),
+});
+export type ConsignmentItemDetailResponse = z.infer<typeof ConsignmentItemDetailResponseSchema>;
+
+export const SellerBookingSummaryResponseSchema = z.object({
+  id: PositiveIdSchema,
+  bookingCode: z.string().min(1),
+  filmLabId: PositiveIdSchema,
+  labName: z.string().min(1).nullable(),
+  slotStartAt: IsoTimestampSchema,
+  slotEndAt: IsoTimestampSchema,
+  status: z.enum(ConsignmentBookingStatus),
+  checkedInAt: IsoTimestampSchema.nullable(),
+  itemCount: z.number().int().nonnegative(),
+});
+export type SellerBookingSummaryResponse = z.infer<typeof SellerBookingSummaryResponseSchema>;
+export const SellerBookingSummaryPageSchema = createPageResponseSchema(
+  SellerBookingSummaryResponseSchema,
+);
+
+export const SellerSaleSummaryResponseSchema = z.object({
+  id: PositiveIdSchema,
+  saleCode: z.string().min(1),
+  itemName: z.string().min(1).nullable(),
+  status: z.enum(ConsignmentSaleStatus),
+  itemPriceVnd: z.number().int().nonnegative(),
+  consignmentFeeVnd: z.number().int().nonnegative(),
+  commissionVnd: z.number().int().nonnegative(),
+  sellerPayoutVnd: z.number().int().nonnegative(),
+  handedOverAt: IsoTimestampSchema.nullable(),
+  returnWindowEndsAt: IsoTimestampSchema.nullable(),
+  payoutStatus: z.string().nullable(),
+});
+export type SellerSaleSummaryResponse = z.infer<typeof SellerSaleSummaryResponseSchema>;
+export const SellerSaleSummaryPageSchema = createPageResponseSchema(
+  SellerSaleSummaryResponseSchema,
+);
+
+export const SellerBookingListParamsSchema = z.object({
+  status: z.enum(ConsignmentBookingStatus).optional(),
+  page: z.number().int().nonnegative().optional(),
+  size: z.number().int().min(1).max(100).optional(),
+});
+export type SellerBookingListParams = z.infer<typeof SellerBookingListParamsSchema>;
+
+export const SellerItemListParamsSchema = z.object({
+  status: z.enum(ConsignmentItemStatus).optional(),
+  page: z.number().int().nonnegative().optional(),
+  size: z.number().int().min(1).max(100).optional(),
+});
+export type SellerItemListParams = z.infer<typeof SellerItemListParamsSchema>;
+
+export const PaginationParamsSchema = z.object({
+  page: z.number().int().nonnegative().optional(),
+  size: z.number().int().min(1).max(100).optional(),
+});
+export type PaginationParams = z.infer<typeof PaginationParamsSchema>;

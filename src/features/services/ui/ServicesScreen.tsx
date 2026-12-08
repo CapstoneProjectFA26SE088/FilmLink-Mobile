@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { Keyboard, View } from 'react-native';
 import {
   CATALOG_STALE_TIME_MS,
-  type CatalogItemResponse,
   filmLinkApi,
   filmLinkQueryKeys,
   type PublicFilmLabResponse,
@@ -29,6 +28,7 @@ import {
   Screen,
   SegmentedControl,
   Text,
+  VirtualizedScreenList,
   VStack,
 } from '@/shared/ui';
 import {
@@ -193,6 +193,23 @@ function LabDetailSection({
           ))}
         </VStack>
       )}
+      {labDetail.printPrices.length > 0 ? (
+        <Card tone="muted" className="p-3">
+          <VStack gap="xs">
+            <Text variant="secondary">
+              Bảng giá in ảnh tại Lab ({labDetail.printPrices.length} khổ)
+            </Text>
+            {labDetail.printPrices.map((size) => (
+              <Text key={size.printSizeId} variant="caption" tone="muted">
+                {size.code}:{' '}
+                {size.tiers
+                  .map((tier) => `từ ${tier.minQuantity} tấm ${formatVnd(tier.unitPriceVnd)}`)
+                  .join(' · ')}
+              </Text>
+            ))}
+          </VStack>
+        </Card>
+      ) : null}
     </VStack>
   );
 }
@@ -270,95 +287,6 @@ function LabSummaryCard({
         ) : null}
       </VStack>
     </Card>
-  );
-}
-
-function ServicesDirectorySection({
-  search,
-  onChangeSearch,
-  appliedFilters,
-  filterOpen,
-  onToggleFilter,
-  onApplyFilters,
-  processes,
-  formats,
-  serviceTypes,
-  filteredLabs,
-  activeLabId,
-  comparedLabIds,
-  labDetail,
-  isLoadingLabs,
-  isLoadingDetail,
-  hasError,
-  selectedPackageId,
-  onResetFilters,
-  onInspectLab,
-  onToggleCompare,
-  onSelectPackage,
-}: {
-  readonly search: string;
-  readonly onChangeSearch: (value: string) => void;
-  readonly appliedFilters: DirectoryFilterValues;
-  readonly filterOpen: boolean;
-  readonly onToggleFilter: () => void;
-  readonly onApplyFilters: (filters: DirectoryFilterValues) => void;
-  readonly processes: readonly CatalogItemResponse[];
-  readonly formats: readonly CatalogItemResponse[];
-  readonly serviceTypes: readonly CatalogItemResponse[];
-  readonly filteredLabs: readonly PublicFilmLabSummaryResponse[];
-  readonly activeLabId: number | null;
-  readonly comparedLabIds: ReadonlySet<number>;
-  readonly labDetail: PublicFilmLabResponse | null;
-  readonly isLoadingLabs: boolean;
-  readonly isLoadingDetail: boolean;
-  readonly hasError: boolean;
-  readonly selectedPackageId: number | null;
-  readonly onResetFilters: () => void;
-  readonly onInspectLab: (labId: number) => void;
-  readonly onToggleCompare: (lab: PublicFilmLabSummaryResponse) => void;
-  readonly onSelectPackage: (lab: PublicFilmLabResponse, pkg: PublicServicePackage) => void;
-}) {
-  return (
-    <VStack gap="md">
-      <DirectoryFilterPanel
-        search={search}
-        onChangeSearch={onChangeSearch}
-        appliedFilters={appliedFilters}
-        expanded={filterOpen}
-        serviceTypes={serviceTypes}
-        processes={processes}
-        formats={formats}
-        onToggle={onToggleFilter}
-        onApply={onApplyFilters}
-      />
-
-      {!isLoadingLabs && !hasError && filteredLabs.length === 0 ? (
-        <EmptyState
-          testID="services.empty"
-          actionTestID="services.reset-filters"
-          title="Không tìm thấy Phòng Lab phù hợp"
-          description="Hãy thử đặt lại bộ lọc dịch vụ, quy trình hóa chất hoặc khổ phim."
-          actionLabel="Xóa bộ lọc"
-          icon={<Icon name="search" size="lg" tone="muted" />}
-          onAction={onResetFilters}
-        />
-      ) : (
-        filteredLabs.map((lab) => (
-          <LabSummaryCard
-            key={lab.id}
-            lab={lab}
-            isActive={activeLabId === lab.id}
-            isCompared={comparedLabIds.has(lab.id)}
-            labDetail={labDetail}
-            isLoadingDetail={isLoadingDetail}
-            selectedPackageId={selectedPackageId}
-            onInspectLab={onInspectLab}
-            onToggleCompare={onToggleCompare}
-            onSelectPackage={onSelectPackage}
-          />
-        ))
-      )}
-    </VStack>
   );
 }
 
@@ -485,6 +413,29 @@ function useServicesCatalogQueries() {
   });
 
   return { processesQuery, formatsQuery, serviceTypesQuery };
+}
+
+function ServicesDirectoryEmpty({
+  show,
+  onReset,
+}: {
+  readonly show: boolean;
+  readonly onReset: () => void;
+}) {
+  if (!show) {
+    return null;
+  }
+  return (
+    <EmptyState
+      testID="services.empty"
+      actionTestID="services.reset-filters"
+      title="Không tìm thấy Phòng Lab phù hợp"
+      description="Hãy thử đặt lại bộ lọc dịch vụ, quy trình hóa chất hoặc khổ phim."
+      actionLabel="Xóa bộ lọc"
+      icon={<Icon name="search" size="lg" tone="muted" />}
+      onAction={onReset}
+    />
+  );
 }
 
 export function ServicesScreen() {
@@ -694,88 +645,15 @@ export function ServicesScreen() {
     onClearCompare: handleClearCompare,
   });
 
-  return (
-    <Screen
-      testID="services.screen"
-      scroll
-      edges="top"
-      footer={compareFooter}
-      refreshing={resolveServicesRefreshing(
-        labsQuery.isRefetching,
-        activeLabId,
-        labDetailQuery.isRefetching,
-      )}
-      onRefresh={handleRefresh}
-    >
-      <VStack gap="md">
-        <VStack gap="none" className="pt-2">
-          <Text variant="title">Dịch vụ Phòng Lab</Text>
-          <Text variant="caption" tone="muted">
-            Tìm phòng tối xác minh & Đặt lịch tráng scan
-          </Text>
-        </VStack>
+  const refreshing = resolveServicesRefreshing(
+    labsQuery.isRefetching,
+    activeLabId,
+    labDetailQuery.isRefetching,
+  );
 
-        <SegmentedControl
-          testIDPrefix="services.tab"
-          options={[
-            { value: 'directory', label: 'Danh bạ Lab', count: filteredLabs.length },
-            { value: 'booking', label: 'Phiếu đặt tráng scan' },
-          ]}
-          value={activeTab}
-          onChange={handleTabChange}
-        />
-
-        <ServicesStatusBanner
-          error={activeError}
-          isLoading={labsQuery.isLoading || isDetailLoadingForBooking}
-          onRetry={handleRetry}
-        />
-
-        {activeTab === 'directory' ? (
-          <VStack gap="md">
-            <DraftRecoveryBanner
-              testID="services.directory.draft-recovery"
-              visible={hasRecoverableDraft}
-              pendingRetry={pendingRetry}
-              lastErrorDetail={lastErrorDetail}
-              lastSavedAt={lastSavedAt}
-              onRestore={handleRestoreDirectoryDraft}
-              onDiscard={() => void clearDraft()}
-            />
-            <ServicesDirectorySection
-              search={search}
-              onChangeSearch={handleSearchChange}
-              appliedFilters={appliedFilters}
-              filterOpen={filterOpen}
-              onToggleFilter={handleToggleFilterPanel}
-              onApplyFilters={handleApplyFilters}
-              processes={processes}
-              formats={formats}
-              serviceTypes={serviceTypes}
-              filteredLabs={filteredLabs}
-              activeLabId={activeLabId}
-              comparedLabIds={comparedLabIds}
-              labDetail={resolvedLab}
-              isLoadingLabs={labsQuery.isLoading}
-              isLoadingDetail={labDetailQuery.isLoading}
-              hasError={Boolean(activeError)}
-              selectedPackageId={resolvedPackage?.id ?? null}
-              onResetFilters={handleResetFilters}
-              onInspectLab={handleInspectLab}
-              onToggleCompare={handleToggleCompare}
-              onSelectPackage={handleSelectPackage}
-            />
-          </VStack>
-        ) : (
-          <BookingWizardSection
-            selectedLab={resolvedLab}
-            selectedPackage={resolvedPackage}
-            onChooseLab={() => handleTabChange('directory')}
-            onOrderCreated={handleOrderCreated}
-          />
-        )}
-      </VStack>
-
+  const footerContent = (
+    <>
+      {compareFooter}
       <LabCompareModal
         visible={compareModalOpen}
         labs={comparedLabs}
@@ -791,6 +669,119 @@ export function ServicesScreen() {
         onSelectPackage={handleSelectPackageFromCompare}
         onClose={() => setCompareModalOpen(false)}
       />
+    </>
+  );
+
+  const sharedTopSection = (
+    <>
+      <VStack gap="none" className="pt-2">
+        <Text variant="title">Dịch vụ Phòng Lab</Text>
+        <Text variant="caption" tone="muted">
+          Tìm phòng tối xác minh & Đặt lịch tráng scan
+        </Text>
+      </VStack>
+
+      <SegmentedControl
+        testIDPrefix="services.tab"
+        options={[
+          { value: 'directory', label: 'Danh bạ Lab', count: filteredLabs.length },
+          { value: 'booking', label: 'Phiếu đặt tráng scan' },
+        ]}
+        value={activeTab}
+        onChange={handleTabChange}
+      />
+
+      <ServicesStatusBanner
+        error={activeError}
+        isLoading={labsQuery.isLoading || isDetailLoadingForBooking}
+        onRetry={handleRetry}
+      />
+    </>
+  );
+
+  if (activeTab === 'directory') {
+    return (
+      <VirtualizedScreenList
+        testID="services.screen"
+        edges="top"
+        footer={footerContent}
+        refreshing={refreshing}
+        onRefresh={handleRefresh}
+        data={filteredLabs}
+        extraData={{
+          activeLabId,
+          comparedLabIds,
+          resolvedLab,
+          isLoadingDetail: labDetailQuery.isLoading,
+          selectedPackageId: resolvedPackage?.id ?? null,
+        }}
+        keyExtractor={(lab) => String(lab.id)}
+        ListHeaderComponent={
+          <VStack gap="md" className="pb-3">
+            {sharedTopSection}
+            <DraftRecoveryBanner
+              testID="services.directory.draft-recovery"
+              visible={hasRecoverableDraft}
+              pendingRetry={pendingRetry}
+              lastErrorDetail={lastErrorDetail}
+              lastSavedAt={lastSavedAt}
+              onRestore={handleRestoreDirectoryDraft}
+              onDiscard={() => void clearDraft()}
+            />
+            <DirectoryFilterPanel
+              search={search}
+              onChangeSearch={handleSearchChange}
+              appliedFilters={appliedFilters}
+              expanded={filterOpen}
+              serviceTypes={serviceTypes}
+              processes={processes}
+              formats={formats}
+              onToggle={handleToggleFilterPanel}
+              onApply={handleApplyFilters}
+            />
+          </VStack>
+        }
+        ListEmptyComponent={
+          <ServicesDirectoryEmpty
+            show={!labsQuery.isLoading && !activeError}
+            onReset={handleResetFilters}
+          />
+        }
+        renderItem={({ item: lab }) => (
+          <LabSummaryCard
+            lab={lab}
+            isActive={activeLabId === lab.id}
+            isCompared={comparedLabIds.has(lab.id)}
+            labDetail={resolvedLab}
+            isLoadingDetail={labDetailQuery.isLoading}
+            selectedPackageId={resolvedPackage?.id ?? null}
+            onInspectLab={handleInspectLab}
+            onToggleCompare={handleToggleCompare}
+            onSelectPackage={handleSelectPackage}
+          />
+        )}
+      />
+    );
+  }
+
+  return (
+    <Screen
+      testID="services.screen"
+      scroll
+      edges="top"
+      footer={footerContent}
+      refreshing={refreshing}
+      onRefresh={handleRefresh}
+    >
+      <VStack gap="md">
+        {sharedTopSection}
+        <BookingWizardSection
+          selectedLab={resolvedLab}
+          selectedPackage={resolvedPackage}
+          onChooseLab={() => handleTabChange('directory')}
+          onOrderCreated={handleOrderCreated}
+        />
+      </VStack>
     </Screen>
   );
 }

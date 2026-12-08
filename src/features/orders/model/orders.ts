@@ -1,13 +1,26 @@
-import type { CancellationQuoteResponse, OrderStageRecord, PageResponse } from '@/shared/api';
+import type {
+  CancellationQuoteResponse,
+  OrderStageRecord,
+  PageResponse,
+  ServiceOrderDetailResponse,
+} from '@/shared/api';
 import {
   ErrorCode,
   PROCESSING_STAGE_LABELS,
   PROCESSING_STAGE_ORDER,
   type ProcessingStage,
+  ScheduleChangeChoice,
   type ServiceOrder,
   ServiceOrderStatus,
 } from '@/shared/domain';
-import { formatVnd, getErrorMessage, isNetworkError, normalizeProblemDetail } from '@/shared/lib';
+import {
+  formatFileSize,
+  formatVnd,
+  getErrorMessage,
+  isNetworkError,
+  normalizeProblemDetail,
+  shortSha256,
+} from '@/shared/lib';
 
 export type OrderFilterTab = 'active' | 'archive' | 'all';
 
@@ -62,6 +75,42 @@ export function formatCancellationQuoteSummary(
 
 export function canConfirmReceiptOrder(status: ServiceOrderStatus): boolean {
   return status === ServiceOrderStatus.DELIVERED;
+}
+
+export const SCHEDULE_CHANGE_ACTIVE_CHOICES: ReadonlyArray<{
+  readonly choice: typeof ScheduleChangeChoice.WAIT | typeof ScheduleChangeChoice.CANCEL;
+  readonly label: string;
+}> = [
+  { choice: ScheduleChangeChoice.WAIT, label: 'Chờ tiếp tục' },
+  { choice: ScheduleChangeChoice.CANCEL, label: 'Hủy đơn hàng' },
+];
+
+export function canAnswerScheduleChangeOrder(status: ServiceOrderStatus): boolean {
+  return (
+    status === ServiceOrderStatus.AWAITING_MACHINE_ASSIGNMENT ||
+    status === ServiceOrderStatus.IN_PROCESSING
+  );
+}
+
+export function validateScheduleChangeInput(
+  changeIdText: string,
+  note: string,
+):
+  | { readonly error: string }
+  | { readonly error: null; readonly changeId: number; readonly note?: string } {
+  const parsedId = Number(changeIdText.trim());
+  if (!Number.isInteger(parsedId) || parsedId <= 0) {
+    return { error: 'Mã yêu cầu dời lịch phải là số nguyên dương.' };
+  }
+  const trimmedNote = note.trim();
+  if (trimmedNote.length > 300) {
+    return { error: 'Ghi chú phản hồi không được vượt quá 300 ký tự.' };
+  }
+  return {
+    error: null,
+    changeId: parsedId,
+    note: trimmedNote.length > 0 ? trimmedNote : undefined,
+  };
 }
 
 export function validateCancelReason(reason: string): string | null {
@@ -203,6 +252,39 @@ export function mapOrderApiError(error: unknown): string {
   }
   const detail = getErrorMessage(error);
   return detail || 'Không thể tải dữ liệu đơn hàng. Vui lòng thử lại.';
+}
+
+export function canPayOrder(status: ServiceOrderStatus): boolean {
+  return (
+    status === ServiceOrderStatus.AWAITING_PAYMENT || status === ServiceOrderStatus.AWAITING_TOP_UP
+  );
+}
+
+export function resolvePayableAmountVnd(
+  summaryAmountVnd: number,
+  status: ServiceOrderStatus,
+  detail?: Pick<
+    ServiceOrderDetailResponse,
+    'outstandingVnd' | 'finalTotalVnd' | 'estimatedTotalVnd'
+  >,
+): number {
+  if (
+    status === ServiceOrderStatus.AWAITING_TOP_UP &&
+    detail?.outstandingVnd !== null &&
+    detail?.outstandingVnd !== undefined &&
+    detail.outstandingVnd > 0
+  ) {
+    return detail.outstandingVnd;
+  }
+  return detail?.finalTotalVnd ?? detail?.estimatedTotalVnd ?? summaryAmountVnd;
+}
+
+export function formatFileSizeLabel(bytes: number | null | undefined): string {
+  return formatFileSize(bytes);
+}
+
+export function formatSha256Short(checksum: string | null | undefined): string {
+  return shortSha256(checksum, 8, 6);
 }
 
 export type LegacyOrderSummary = ServiceOrder;

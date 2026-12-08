@@ -34,6 +34,8 @@ import {
   IconButton,
   Input,
   Screen,
+  SegmentedControl,
+  type SegmentedOption,
   Text,
   VStack,
 } from '@/shared/ui';
@@ -45,6 +47,7 @@ import {
   mapChatbotApiError,
   validateChatbotQuestion,
 } from '../model/ai-advisor';
+import { FilmSimulationSection } from './FilmSimulationSection';
 
 const INITIAL_AI_ADVISOR_DRAFT: AiAdvisorDraft = {
   sessionId: null,
@@ -85,6 +88,12 @@ function MessageBubbleCard({ message }: { readonly message: ChatbotDisplayMessag
 }
 
 export type AiAdvisorMode = 'tab' | 'modal';
+export type AiAdvisorStudioMode = 'chat' | 'simulation';
+
+const AI_STUDIO_MODE_OPTIONS: readonly SegmentedOption<AiAdvisorStudioMode>[] = [
+  { value: 'chat', label: 'Hỏi đáp AI' },
+  { value: 'simulation', label: 'Giả lập Film' },
+];
 
 export type AiAdvisorScreenProps = {
   readonly mode?: AiAdvisorMode;
@@ -93,6 +102,7 @@ export type AiAdvisorScreenProps = {
 
 function AiAdvisorHeader({
   mode,
+  isChatMode,
   historyCount,
   historyOpen,
   canStartNew,
@@ -100,6 +110,7 @@ function AiAdvisorHeader({
   onNewSession,
 }: {
   readonly mode: AiAdvisorMode;
+  readonly isChatMode: boolean;
   readonly historyCount: number;
   readonly historyOpen: boolean;
   readonly canStartNew: boolean;
@@ -111,25 +122,29 @@ function AiAdvisorHeader({
       <VStack gap="none" className="flex-1 min-w-0">
         <Text variant="title">Trợ lý AI FilmLink</Text>
         <Text variant="caption" tone="muted">
-          Hỏi đáp Cẩm nang Chuyên gia theo phiên
+          {isChatMode
+            ? 'Hỏi đáp Cẩm nang Chuyên gia theo phiên'
+            : 'Giả lập màu film tất định trước khi chụp'}
         </Text>
       </VStack>
       <HStack gap="xs" align="center">
-        <Button
-          testID="ai.chat.history-toggle"
-          label={historyCount > 0 ? `Lịch sử (${historyCount})` : 'Lịch sử'}
-          icon={
-            <Icon
-              name={historyOpen ? 'chevron-up-outline' : 'time-outline'}
-              size="sm"
-              tone={historyOpen ? 'inverse' : 'default'}
-            />
-          }
-          variant={historyOpen ? 'primary' : 'outline'}
-          size="sm"
-          onPress={onToggleHistory}
-        />
-        {canStartNew ? (
+        {isChatMode ? (
+          <Button
+            testID="ai.chat.history-toggle"
+            label={historyCount > 0 ? `Lịch sử (${historyCount})` : 'Lịch sử'}
+            icon={
+              <Icon
+                name={historyOpen ? 'chevron-up-outline' : 'time-outline'}
+                size="sm"
+                tone={historyOpen ? 'inverse' : 'default'}
+              />
+            }
+            variant={historyOpen ? 'primary' : 'outline'}
+            size="sm"
+            onPress={onToggleHistory}
+          />
+        ) : null}
+        {isChatMode && canStartNew ? (
           <Button
             testID="ai.chat.new-session"
             label="+ Mới"
@@ -439,6 +454,7 @@ export function AiAdvisorScreen({ mode = 'tab', tabSwitcher }: AiAdvisorScreenPr
     accountId: user?.id ?? null,
   });
 
+  const [studioMode, setStudioMode] = useState<AiAdvisorStudioMode>('chat');
   const [liveTurns, setLiveTurns] = useState<readonly LiveChatbotTurn[]>([]);
   const [latestFallback, setLatestFallback] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -561,6 +577,7 @@ export function AiAdvisorScreen({ mode = 'tab', tabSwitcher }: AiAdvisorScreenPr
         <VStack gap="sm" className="w-full max-w-lg self-center">
           <AiAdvisorHeader
             mode={mode}
+            isChatMode={studioMode === 'chat'}
             historyCount={sessions.length}
             historyOpen={historyOpen}
             canStartNew={activeSessionId !== null || messagesQuery.isError}
@@ -568,7 +585,13 @@ export function AiAdvisorScreen({ mode = 'tab', tabSwitcher }: AiAdvisorScreenPr
             onNewSession={handleResetSession}
           />
           {tabSwitcher}
-          {historyOpen ? (
+          <SegmentedControl<AiAdvisorStudioMode>
+            testIDPrefix="ai.studio"
+            options={AI_STUDIO_MODE_OPTIONS}
+            value={studioMode}
+            onChange={setStudioMode}
+          />
+          {studioMode === 'chat' && historyOpen ? (
             <ChatHistoryPanel
               sessions={sessions}
               activeSessionId={activeSessionId}
@@ -579,38 +602,48 @@ export function AiAdvisorScreen({ mode = 'tab', tabSwitcher }: AiAdvisorScreenPr
         </VStack>
       </View>
 
-      <AiAdvisorScrollBody
-        scrollRef={scrollRef}
-        isAuthenticated={isAuthenticated}
-        activeSessionId={activeSessionId}
-        isLoadingHistory={messagesQuery.isLoading}
-        hasRecoverableDraft={hasRecoverableDraft}
-        pendingRetry={pendingRetry}
-        lastErrorDetail={lastErrorDetail}
-        lastSavedAt={lastSavedAt}
-        displayMessages={displayMessages}
-        showEmptySuggestions={showEmptySuggestions}
-        hasFallbackNotice={hasFallbackNotice}
-        displayedError={displayedError}
-        isSubmitting={askMutation.isPending}
-        onRestoreDraft={() => {
-          setValidationError(null);
-          void restoreDraft();
-        }}
-        onResetSession={handleResetSession}
-        onSelectPrompt={(suggestion) => void handleSend(suggestion)}
-        onOpenServices={handleOpenServices}
-      />
+      {studioMode === 'simulation' ? (
+        <FilmSimulationSection
+          key={user?.id ?? 'guest'}
+          isAuthenticated={isAuthenticated}
+          onRequireLogin={() => router.push('/(auth)/login')}
+        />
+      ) : (
+        <>
+          <AiAdvisorScrollBody
+            scrollRef={scrollRef}
+            isAuthenticated={isAuthenticated}
+            activeSessionId={activeSessionId}
+            isLoadingHistory={messagesQuery.isLoading}
+            hasRecoverableDraft={hasRecoverableDraft}
+            pendingRetry={pendingRetry}
+            lastErrorDetail={lastErrorDetail}
+            lastSavedAt={lastSavedAt}
+            displayMessages={displayMessages}
+            showEmptySuggestions={showEmptySuggestions}
+            hasFallbackNotice={hasFallbackNotice}
+            displayedError={displayedError}
+            isSubmitting={askMutation.isPending}
+            onRestoreDraft={() => {
+              setValidationError(null);
+              void restoreDraft();
+            }}
+            onResetSession={handleResetSession}
+            onSelectPrompt={(suggestion) => void handleSend(suggestion)}
+            onOpenServices={handleOpenServices}
+          />
 
-      <ChatStickyComposer
-        prompt={draft.prompt}
-        isPending={askMutation.isPending}
-        onChangePrompt={(prompt) => {
-          setValidationError(null);
-          updateDraft((prev) => ({ ...prev, prompt }));
-        }}
-        onSend={() => void handleSend()}
-      />
+          <ChatStickyComposer
+            prompt={draft.prompt}
+            isPending={askMutation.isPending}
+            onChangePrompt={(prompt) => {
+              setValidationError(null);
+              updateDraft((prev) => ({ ...prev, prompt }));
+            }}
+            onSend={() => void handleSend()}
+          />
+        </>
+      )}
     </Screen>
   );
 }
