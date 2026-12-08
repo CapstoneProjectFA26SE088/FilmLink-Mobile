@@ -43,6 +43,7 @@ yarn-error.*
 # verification, playwright & test outputs
 coverage/
 reports/
+artifacts/
 graphify-out/
 .playwright-cli/
 playwright-report/

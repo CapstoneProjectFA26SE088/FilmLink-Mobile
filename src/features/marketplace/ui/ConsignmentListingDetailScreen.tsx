@@ -552,7 +552,7 @@ export function ConsignmentListingDetailScreen() {
         title="Thanh toán ký gửi VNPay"
         onVerifyReturn={verifyVnpayReturn}
         onCompleted={async (result) => {
-          if ((result.success || result.responseCode === '00') && createdSale) {
+          if (result.success && createdSale) {
             await updatePurchaseStatus(createdSale.id, ConsignmentSaleStatus.AWAITING_HANDOVER);
             void queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.marketplace.all });
           }
