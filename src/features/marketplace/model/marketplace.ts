@@ -84,6 +84,43 @@ export const CONSIGNMENT_MINE_SECTION_FILTERS: readonly {
   { value: 'purchases', label: 'Đơn mua' },
 ];
 
+export const CONSIGNMENT_BOOKING_STATUS_FILTERS: readonly {
+  readonly value: ConsignmentBookingStatus | 'ALL';
+  readonly label: string;
+}[] = [
+  { value: 'ALL', label: 'Tất cả' },
+  { value: ConsignmentBookingStatus.BOOKED, label: 'Đã đặt lịch' },
+  { value: ConsignmentBookingStatus.CHECKED_IN, label: 'Đã nhận máy tại Lab' },
+  { value: ConsignmentBookingStatus.CANCELLED, label: 'Đã hủy' },
+  { value: ConsignmentBookingStatus.MISSED, label: 'Trễ hẹn' },
+];
+
+export const CONSIGNMENT_ITEM_STATUS_FILTERS: readonly {
+  readonly value: ConsignmentItemStatus | 'ALL';
+  readonly label: string;
+}[] = [
+  { value: 'ALL', label: 'Tất cả' },
+  { value: ConsignmentItemStatus.AWAITING_DROP_OFF, label: 'Chờ mang tới Lab' },
+  { value: ConsignmentItemStatus.AWAITING_INSPECTION, label: 'Đang kiểm định' },
+  { value: ConsignmentItemStatus.AWAITING_SELLER_CONFIRMATION, label: 'Chờ bạn chốt giá' },
+  { value: ConsignmentItemStatus.NEGOTIATING, label: 'Đang thương lượng giá' },
+  { value: ConsignmentItemStatus.READY_TO_LIST, label: 'Sẵn sàng đăng bán' },
+  { value: ConsignmentItemStatus.LISTED, label: 'Đang mở bán' },
+  { value: ConsignmentItemStatus.SOLD, label: 'Đã bán' },
+  { value: ConsignmentItemStatus.AWAITING_COLLECTION, label: 'Chờ nhận lại thiết bị' },
+  { value: ConsignmentItemStatus.COLLECTED, label: 'Đã nhận lại thiết bị' },
+  { value: ConsignmentItemStatus.CANCELLED, label: 'Đã hủy' },
+  { value: ConsignmentItemStatus.LOST_OR_DAMAGED, label: 'Thất lạc / hư hỏng' },
+];
+
+export type EstimatedOfferSplit = {
+  readonly consignmentFeeRate: number;
+  readonly consignmentFeeVnd: number;
+  readonly commissionRate: number;
+  readonly commissionVnd: number;
+  readonly sellerPayoutVnd: number;
+};
+
 const ITEM_TYPE_LABELS: Readonly<Record<ConsignmentItemType, string>> = {
   [ConsignmentItemType.CAMERA_BODY]: 'Thân máy',
   [ConsignmentItemType.LENS]: 'Ống kính',
@@ -209,6 +246,47 @@ export function filterPublicListings(
   });
 }
 
+export function filterConsignmentListingsByKeyword(
+  listings: readonly ConsignmentListingSummaryResponse[],
+  keyword: string,
+): readonly ConsignmentListingSummaryResponse[] {
+  const normalized = keyword.trim().toLowerCase();
+  if (!normalized) {
+    return listings;
+  }
+  return listings.filter((listing) => {
+    const typeLabel = listing.itemType ? ITEM_TYPE_LABELS[listing.itemType].toLowerCase() : '';
+    const labName = (listing.labName ?? '').toLowerCase();
+    return (
+      listing.title.toLowerCase().includes(normalized) ||
+      labName.includes(normalized) ||
+      typeLabel.includes(normalized)
+    );
+  });
+}
+
+export function computeEstimatedOfferSplit(
+  priceVnd: number,
+  feeRatePercent = 10,
+  commissionRatePercent = 5,
+): EstimatedOfferSplit {
+  const safePrice = Number.isFinite(priceVnd) ? Math.max(0, Math.round(priceVnd)) : 0;
+  const safeFeeRate = Number.isFinite(feeRatePercent) ? Math.max(0, feeRatePercent) : 0;
+  const safeCommissionRate = Number.isFinite(commissionRatePercent)
+    ? Math.max(0, commissionRatePercent)
+    : 0;
+  const consignmentFeeVnd = Math.round((safePrice * safeFeeRate) / 100);
+  const commissionVnd = Math.round((safePrice * safeCommissionRate) / 100);
+  const sellerPayoutVnd = Math.max(0, safePrice - consignmentFeeVnd - commissionVnd);
+  return {
+    consignmentFeeRate: safeFeeRate,
+    consignmentFeeVnd,
+    commissionRate: safeCommissionRate,
+    commissionVnd,
+    sellerPayoutVnd,
+  };
+}
+
 export function resolvePriceRangeBounds(range: ConsignmentPriceRangeFilter): {
   readonly minPriceVnd?: number;
   readonly maxPriceVnd?: number;
@@ -317,6 +395,11 @@ const CONSIGNMENT_ERROR_MESSAGES: readonly (readonly [ErrorCode, string])[] = [
     ErrorCode.CONSIGNMENT_BOOKING_LIMIT_EXCEEDED,
     'Bạn đã đạt giới hạn lịch hẹn ký gửi đang chờ kiểm định.',
   ],
+  [ErrorCode.CONSIGNMENT_BOOKING_NOT_FOUND, 'Không tìm thấy lịch hẹn ký gửi tương ứng.'],
+  [
+    ErrorCode.CONSIGNMENT_CHECK_CODE_INVALID,
+    'Hạng mục kiểm định không phù hợp với loại thiết bị đã chọn.',
+  ],
   [ErrorCode.CONSIGNMENT_OFFER_NOT_FOUND, 'Không tìm thấy đề xuất giá thuộc tài khoản của bạn.'],
   [ErrorCode.CONSIGNMENT_LISTING_NOT_FOUND, 'Tin đăng ký gửi không tồn tại hoặc đã ngừng mở bán.'],
   [ErrorCode.CONSIGNMENT_ITEM_NOT_FOUND, 'Không tìm thấy thiết bị ký gửi hoặc biên bản kiểm định.'],
@@ -339,6 +422,10 @@ const CONSIGNMENT_ERROR_MESSAGES: readonly (readonly [ErrorCode, string])[] = [
   [ErrorCode.PAYMENT_NOT_FOUND, 'Không tìm thấy giao dịch thanh toán tương ứng.'],
   [ErrorCode.LAB_NOT_FOUND, 'Không tìm thấy Film Lab được chọn.'],
   [ErrorCode.PAYOUT_ACCOUNT_NOT_FOUND, 'Bạn chưa thiết lập tài khoản ngân hàng nhận tiền ký gửi.'],
+  [
+    ErrorCode.PAYOUT_ACCOUNT_REQUIRED,
+    'Bạn cần thiết lập tài khoản ngân hàng nhận tiền ký gửi trước khi thực hiện.',
+  ],
 ];
 
 export function mapConsignmentApiError(

@@ -23,14 +23,30 @@ import {
 } from '@/shared/api';
 import {
   CONSIGNMENT_PAYMENT_METHOD_LABELS,
+  type ConsignmentBookingStatus,
   ConsignmentItemStatus,
   type ConsignmentPaymentMethod,
   ConsignmentSaleStatus,
   PAYOUT_STATUS_LABELS,
 } from '@/shared/domain';
-import { formatDateTimeVn, formatVnd } from '@/shared/lib';
-import { Alert, Badge, Button, Card, HStack, MediaImage, Text, VStack } from '@/shared/ui';
+import { formatDateTimeVn, formatVnd, openSafeExternalUrl } from '@/shared/lib';
 import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  FilterChipGroup,
+  HStack,
+  type ImageLightboxItem,
+  ImageLightboxModal,
+  MediaImage,
+  Text,
+  VStack,
+} from '@/shared/ui';
+import {
+  CONSIGNMENT_BOOKING_STATUS_FILTERS,
+  CONSIGNMENT_ITEM_STATUS_FILTERS,
+  computeEstimatedOfferSplit,
   formatConsignmentSlotRange,
   getBookingStatusLabel,
   getCheckCodeLabel,
@@ -75,6 +91,7 @@ function SellerOfferBox({
   if (!offer) {
     return null;
   }
+  const split = computeEstimatedOfferSplit(offer.priceVnd);
   return (
     <Card>
       <VStack gap="xs">
@@ -85,13 +102,44 @@ function SellerOfferBox({
         <Text variant="caption" tone="muted">
           Hạn phản hồi: {formatDateTimeVn(offer.responseDueAt)}
         </Text>
-        <Button
-          testID="marketplace.mine.item-accept-offer"
-          label={isPending ? 'Đang xác nhận...' : 'Chấp nhận đề xuất giá'}
-          size="sm"
-          disabled={isPending}
-          onPress={() => onAccept(offer.id)}
-        />
+        <VStack gap="none">
+          <Text variant="caption" tone="secondary">
+            Ước tính tham khảo theo phí mặc định {split.consignmentFeeRate}% + hoa hồng{' '}
+            {split.commissionRate}%:
+          </Text>
+          <Text variant="caption" tone="muted">
+            Phí ký gửi: -{formatVnd(split.consignmentFeeVnd)} · Hoa hồng: -
+            {formatVnd(split.commissionVnd)} · Thực nhận dự kiến: {formatVnd(split.sellerPayoutVnd)}
+          </Text>
+        </VStack>
+        <HStack gap="xs" align="center" className="flex-wrap">
+          <Button
+            testID="marketplace.mine.item-accept-offer"
+            label={isPending ? 'Đang xác nhận...' : 'Chấp nhận đề xuất giá'}
+            size="sm"
+            disabled={isPending}
+            onPress={() => onAccept(offer.id)}
+          />
+          <Button
+            testID="marketplace.mine.item-counter-offer"
+            label="Đề xuất lại"
+            size="sm"
+            variant="outline"
+            disabled
+            onPress={() => {}}
+          />
+          <Button
+            testID="marketplace.mine.item-decline-offer"
+            label="Từ chối"
+            size="sm"
+            variant="ghost"
+            disabled
+            onPress={() => {}}
+          />
+        </HStack>
+        <Text variant="caption" tone="muted">
+          Tính năng thương lượng lại đang được hoàn thiện.
+        </Text>
       </VStack>
     </Card>
   );
@@ -106,6 +154,7 @@ function SellerConditionReportSummary({
   readonly itemName: string;
   readonly onPhotoError: (uri: string) => void;
 }) {
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   if (!report) {
     return (
       <Text variant="caption" tone="muted">
@@ -113,10 +162,37 @@ function SellerConditionReportSummary({
       </Text>
     );
   }
-  const previewUri = report.photos[0]?.downloadUrl ?? null;
+  const photos = [...report.photos]
+    .filter((photo): photo is typeof photo & { readonly downloadUrl: string } =>
+      Boolean(photo.downloadUrl),
+    )
+    .sort((a, b) => a.displayOrder - b.displayOrder);
+  const lightboxItems: readonly ImageLightboxItem[] = photos.map((photo, index) => ({
+    uri: photo.downloadUrl,
+    caption: `${itemName} · Ảnh kiểm định ${index + 1}/${photos.length}`,
+  }));
+
   return (
     <VStack gap="xs">
-      <Text variant="caption">Kiểm định: {getConditionConclusionLabel(report.conclusion)}</Text>
+      <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+        <Text variant="caption">Kiểm định: {getConditionConclusionLabel(report.conclusion)}</Text>
+        {report.overallGrade ? (
+          <Badge label={getConditionGradeLabel(report.overallGrade)} tone="info" />
+        ) : null}
+      </HStack>
+      {report.correctedItemName ? (
+        <Text variant="caption">Tên chuẩn xác tại Lab: {report.correctedItemName}</Text>
+      ) : null}
+      {report.discrepancyNote ? (
+        <Text variant="caption" tone="secondary">
+          Ghi chú đối chiếu: {report.discrepancyNote}
+        </Text>
+      ) : null}
+      {report.filmExpiryDate ? (
+        <Text variant="caption" tone="secondary">
+          Hạn phim ghi nhận: {report.filmExpiryDate}
+        </Text>
+      ) : null}
       {report.declineReason ? (
         <Alert
           testID="marketplace.mine.item-decline-reason"
@@ -124,19 +200,31 @@ function SellerConditionReportSummary({
           message={report.declineReason}
         />
       ) : null}
-      {report.checks.slice(0, 6).map((check) => (
+      {report.checks.map((check) => (
         <Text key={check.checkCode} variant="caption" tone="muted">
           • {getCheckCodeLabel(check.checkCode)}: {getCheckResultLabel(check.result)}
+          {check.note ? ` (${check.note})` : ''}
         </Text>
       ))}
-      {previewUri ? (
+      {photos.map((photo, index) => (
         <MediaImage
-          uri={previewUri}
-          accessibilityLabel={itemName}
+          key={photo.id}
+          testID={`marketplace.mine.item-photo.${index}`}
+          uri={photo.downloadUrl}
+          accessibilityLabel={`${itemName} ảnh kiểm định ${index + 1}`}
           className="h-36 w-full rounded-lg"
-          onError={() => onPhotoError(previewUri)}
+          onPress={() => setLightboxIndex(index)}
+          onError={() => onPhotoError(photo.downloadUrl)}
         />
-      ) : null}
+      ))}
+      <ImageLightboxModal
+        visible={lightboxIndex !== null}
+        items={lightboxItems}
+        initialIndex={lightboxIndex ?? 0}
+        title="Ảnh kiểm định thiết bị"
+        onClose={() => setLightboxIndex(null)}
+        testIDPrefix="marketplace.mine.item-lightbox"
+      />
     </VStack>
   );
 }
@@ -346,6 +434,10 @@ function SellerSaleRow({ sale }: { readonly sale: SellerSaleSummaryResponse }) {
           Thực nhận: {formatVnd(sale.sellerPayoutVnd)} (Giá bán {formatVnd(sale.itemPriceVnd)})
         </Text>
         <Text variant="caption" tone="muted">
+          Phí ký gửi: {formatVnd(sale.consignmentFeeVnd)} · Hoa hồng:{' '}
+          {formatVnd(sale.commissionVnd)}
+        </Text>
+        <Text variant="caption" tone="muted">
           Chi trả: {payoutLabel}
         </Text>
       </VStack>
@@ -354,7 +446,21 @@ function SellerSaleRow({ sale }: { readonly sale: SellerSaleSummaryResponse }) {
 }
 
 function PayoutRow({ payout }: { readonly payout: PayoutResponse }) {
+  const [receiptError, setReceiptError] = useState<string | null>(null);
   const statusLabel = PAYOUT_STATUS_LABELS[payout.status] ?? payout.status;
+  const receiptUrl = payout.status === 'PAID' ? payout.receiptUrl : null;
+  const handleOpenReceipt = () => {
+    if (!receiptUrl) {
+      return;
+    }
+    void openSafeExternalUrl(receiptUrl).then((opened) => {
+      if (!opened) {
+        setReceiptError('Liên kết biên lai không hợp lệ hoặc không thể mở trên thiết bị.');
+      } else {
+        setReceiptError(null);
+      }
+    });
+  };
   return (
     <Card tone="muted">
       <VStack gap="xs">
@@ -368,6 +474,22 @@ function PayoutRow({ payout }: { readonly payout: PayoutResponse }) {
         <Text variant="caption" tone="muted">
           {payout.bankName ?? 'Ngân hàng'} · {formatDateTimeVn(payout.paidAt ?? payout.createdAt)}
         </Text>
+        {receiptUrl ? (
+          <Button
+            testID={`marketplace.mine.payout-receipt.${payout.id}`}
+            label="Xem biên lai chi trả"
+            size="sm"
+            variant="outline"
+            onPress={handleOpenReceipt}
+          />
+        ) : null}
+        {receiptError ? (
+          <Alert
+            testID={`marketplace.mine.payout-receipt-error.${payout.id}`}
+            tone="warning"
+            message={receiptError}
+          />
+        ) : null}
       </VStack>
     </Card>
   );
@@ -534,9 +656,12 @@ function LiveListSection({
 
 export function SellerBookingsLiveCard() {
   const [page, setPage] = useState(0);
+  const [statusFilter, setStatusFilter] = useState<ConsignmentBookingStatus | 'ALL'>('ALL');
+  const bookingParams =
+    statusFilter === 'ALL' ? { page, size: 20 } : { status: statusFilter, page, size: 20 };
   const bookingsQuery = useQuery({
-    queryKey: filmLinkQueryKeys.consignmentPrivate.bookings({ page, size: 20 }),
-    queryFn: () => fetchSellerConsignmentBookings({ page, size: 20 }),
+    queryKey: filmLinkQueryKeys.consignmentPrivate.bookings(bookingParams),
+    queryFn: () => fetchSellerConsignmentBookings(bookingParams),
   });
 
   const bookings = bookingsQuery.data?.content ?? [];
@@ -547,6 +672,17 @@ export function SellerBookingsLiveCard() {
     <Card testID="marketplace.mine.bookings-card">
       <VStack gap="sm">
         <Text variant="heading">Lịch hẹn ký gửi trên hệ thống</Text>
+        <FilterChipGroup
+          testIDPrefix="marketplace.mine.bookings-status"
+          label="Trạng thái lịch hẹn"
+          options={CONSIGNMENT_BOOKING_STATUS_FILTERS}
+          value={statusFilter}
+          onChange={(nextStatus) => {
+            setStatusFilter(nextStatus);
+            setPage(0);
+          }}
+          scrollable
+        />
         <LiveListSection
           isPending={bookingsQuery.isPending}
           isError={bookingsQuery.isError}
@@ -583,10 +719,13 @@ export function SellerBookingsLiveCard() {
 
 export function SellerItemsLiveCard() {
   const [page, setPage] = useState(0);
+  const [statusFilter, setStatusFilter] = useState<ConsignmentItemStatus | 'ALL'>('ALL');
   const [selectedItemId, setSelectedItemId] = useState<number | null>(null);
+  const itemParams =
+    statusFilter === 'ALL' ? { page, size: 20 } : { status: statusFilter, page, size: 20 };
   const itemsQuery = useQuery({
-    queryKey: filmLinkQueryKeys.consignmentPrivate.items({ page, size: 20 }),
-    queryFn: () => fetchSellerConsignmentItems({ page, size: 20 }),
+    queryKey: filmLinkQueryKeys.consignmentPrivate.items(itemParams),
+    queryFn: () => fetchSellerConsignmentItems(itemParams),
   });
 
   const items = itemsQuery.data?.content ?? [];
@@ -597,6 +736,18 @@ export function SellerItemsLiveCard() {
     <Card testID="marketplace.mine.items-card">
       <VStack gap="sm">
         <Text variant="heading">Thiết bị ký gửi của bạn</Text>
+        <FilterChipGroup
+          testIDPrefix="marketplace.mine.items-status"
+          label="Trạng thái thiết bị"
+          options={CONSIGNMENT_ITEM_STATUS_FILTERS}
+          value={statusFilter}
+          onChange={(nextStatus) => {
+            setStatusFilter(nextStatus);
+            setPage(0);
+            setSelectedItemId(null);
+          }}
+          scrollable
+        />
         <LiveListSection
           isPending={itemsQuery.isPending}
           isError={itemsQuery.isError}

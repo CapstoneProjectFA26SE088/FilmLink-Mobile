@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
   fetchConsignmentListings,
@@ -9,13 +9,16 @@ import {
 } from '@/shared/api';
 import { authStore, type ConditionGrade, type ConsignmentItemType } from '@/shared/domain';
 import { useConsignmentHistory, useRefreshOnFocus } from '@/shared/hooks';
-import { useStore } from '@/shared/lib';
+import { firstRouteParam, type RawRouteParam, useStore } from '@/shared/lib';
+import { useTheme } from '@/shared/theme';
 import {
   Alert,
   Button,
   Card,
   EmptyState,
   FilterChipGroup,
+  Icon,
+  Input,
   Screen,
   SegmentedControl,
   Text,
@@ -30,11 +33,21 @@ import {
   CONSIGNMENT_SORT_OPTIONS,
   type ConsignmentPriceRangeFilter,
   type ConsignmentSortOption,
+  filterConsignmentListingsByKeyword,
   mapConsignmentApiError,
 } from '../model/marketplace';
 import { ConsignmentFormSection } from './ConsignmentFormSection';
 import { ConsignmentMineSection } from './ConsignmentMineSection';
 import { ListingCardSection } from './ListingCardSection';
+
+type MarketplaceTab = 'catalog' | 'consign' | 'mine';
+
+function resolveMarketplaceTab(raw: string | undefined): MarketplaceTab {
+  if (raw === 'consign' || raw === 'mine') {
+    return raw;
+  }
+  return 'catalog';
+}
 
 const CATALOG_PAGE_SIZE = 20;
 
@@ -95,6 +108,7 @@ function MarketplaceCatalogHeader({
   activeTab,
   totalCount,
   myReceiptsCount,
+  searchKeyword,
   selectedItemType,
   selectedGrade,
   selectedPriceRange,
@@ -105,6 +119,7 @@ function MarketplaceCatalogHeader({
   showError,
   error,
   onChangeTab,
+  onChangeSearch,
   onSelectItemType,
   onSelectGrade,
   onSelectPriceRange,
@@ -112,9 +127,10 @@ function MarketplaceCatalogHeader({
   onSelectSort,
   onRetry,
 }: {
-  readonly activeTab: 'catalog' | 'consign' | 'mine';
+  readonly activeTab: MarketplaceTab;
   readonly totalCount: number;
   readonly myReceiptsCount: number;
+  readonly searchKeyword: string;
   readonly selectedItemType: ConsignmentItemType | 'ALL';
   readonly selectedGrade: ConditionGrade | 'ALL';
   readonly selectedPriceRange: ConsignmentPriceRangeFilter;
@@ -124,7 +140,8 @@ function MarketplaceCatalogHeader({
   readonly showLoading: boolean;
   readonly showError: boolean;
   readonly error: unknown;
-  readonly onChangeTab: (tab: 'catalog' | 'consign' | 'mine') => void;
+  readonly onChangeTab: (tab: MarketplaceTab) => void;
+  readonly onChangeSearch: (value: string) => void;
   readonly onSelectItemType: (value: ConsignmentItemType | 'ALL') => void;
   readonly onSelectGrade: (value: ConditionGrade | 'ALL') => void;
   readonly onSelectPriceRange: (value: ConsignmentPriceRangeFilter) => void;
@@ -132,6 +149,7 @@ function MarketplaceCatalogHeader({
   readonly onSelectSort: (value: ConsignmentSortOption) => void;
   readonly onRetry: () => void;
 }) {
+  const { palette } = useTheme();
   return (
     <VStack gap="md" className="pb-3">
       <MarketplaceTopSection
@@ -139,6 +157,14 @@ function MarketplaceCatalogHeader({
         totalCount={totalCount}
         myReceiptsCount={myReceiptsCount}
         onChangeTab={onChangeTab}
+      />
+      <Input
+        testID="marketplace.search"
+        label="Tìm nhanh thiết bị"
+        placeholder="Tìm theo tên máy, ống kính hoặc Film Lab..."
+        value={searchKeyword}
+        onChangeText={onChangeSearch}
+        icon={<Icon name="search" size={18} color={palette.textMuted} />}
       />
       <FilterChipGroup
         testIDPrefix="marketplace.type"
@@ -315,14 +341,18 @@ function MarketplaceSecondaryContent({
 }
 
 export function MarketplaceScreen() {
+  const params = useLocalSearchParams<{ tab?: RawRouteParam }>();
+  const paramTab = firstRouteParam(params.tab);
   const user = useStore(authStore, (state) => state.user);
-  const [activeTab, setActiveTab] = useState<'catalog' | 'consign' | 'mine'>('catalog');
+  const [tabOverride, setTabOverride] = useState<MarketplaceTab | null>(null);
+  const [searchKeyword, setSearchKeyword] = useState('');
   const [selectedItemType, setSelectedItemType] = useState<ConsignmentItemType | 'ALL'>('ALL');
   const [selectedGrade, setSelectedGrade] = useState<ConditionGrade | 'ALL'>('ALL');
   const [selectedPriceRange, setSelectedPriceRange] = useState<ConsignmentPriceRangeFilter>('ALL');
   const [selectedLabId, setSelectedLabId] = useState<string>('ALL');
   const [selectedSort, setSelectedSort] = useState<ConsignmentSortOption>('newest');
 
+  const activeTab = tabOverride ?? resolveMarketplaceTab(paramTab);
   const history = useConsignmentHistory({ accountId: user?.id ?? null });
 
   const serverFilterParams = useMemo(() => {
@@ -372,9 +402,13 @@ export function MarketplaceScreen() {
   useRefreshOnFocus(() => (activeTab === 'catalog' ? listingsQuery.refetch() : undefined));
 
   const allListings = listingsQuery.data?.pages.flatMap((page) => page.content) ?? [];
-  const visibleListings = allListings;
+  const visibleListings = useMemo(
+    () => filterConsignmentListingsByKeyword(allListings, searchKeyword),
+    [allListings, searchKeyword],
+  );
   const totalCount = listingsQuery.data?.pages[0]?.totalElements ?? allListings.length;
   const hasActiveFilter =
+    searchKeyword.trim().length > 0 ||
     selectedItemType !== 'ALL' ||
     selectedGrade !== 'ALL' ||
     selectedPriceRange !== 'ALL' ||
@@ -399,6 +433,7 @@ export function MarketplaceScreen() {
             activeTab={activeTab}
             totalCount={totalCount}
             myReceiptsCount={myReceiptsCount}
+            searchKeyword={searchKeyword}
             selectedItemType={selectedItemType}
             selectedGrade={selectedGrade}
             selectedPriceRange={selectedPriceRange}
@@ -408,7 +443,8 @@ export function MarketplaceScreen() {
             showLoading={isInitialLoading}
             showError={isInitialError}
             error={listingsQuery.error}
-            onChangeTab={setActiveTab}
+            onChangeTab={setTabOverride}
+            onChangeSearch={setSearchKeyword}
             onSelectItemType={setSelectedItemType}
             onSelectGrade={setSelectedGrade}
             onSelectPriceRange={setSelectedPriceRange}
@@ -425,6 +461,7 @@ export function MarketplaceScreen() {
             show={showEmpty}
             hasActiveFilter={hasActiveFilter}
             onResetFilters={() => {
+              setSearchKeyword('');
               setSelectedItemType('ALL');
               setSelectedGrade('ALL');
               setSelectedPriceRange('ALL');
@@ -454,13 +491,13 @@ export function MarketplaceScreen() {
           activeTab={activeTab}
           totalCount={totalCount}
           myReceiptsCount={myReceiptsCount}
-          onChangeTab={setActiveTab}
+          onChangeTab={setTabOverride}
         />
         <MarketplaceSecondaryContent
           activeTab={activeTab}
           isAuthenticated={Boolean(user)}
           history={history}
-          onChangeTab={setActiveTab}
+          onChangeTab={setTabOverride}
         />
       </VStack>
     </Screen>

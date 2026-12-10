@@ -38,6 +38,8 @@ import {
   Card,
   HStack,
   IconButton,
+  type ImageLightboxItem,
+  ImageLightboxModal,
   MediaImage,
   Screen,
   Text,
@@ -80,6 +82,7 @@ function ListingPhotosCard({
   readonly onExpiredMedia: () => void;
 }) {
   const retriedUrlsRef = useRef<Set<string>>(new Set());
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const photos = [...detail.conditionReport.photos]
     .filter((photo): photo is typeof photo & { readonly downloadUrl: string } =>
       Boolean(photo.downloadUrl),
@@ -104,16 +107,34 @@ function ListingPhotosCard({
     );
   }
 
+  const lightboxItems: readonly ImageLightboxItem[] = photos.map((photo, index) => ({
+    uri: photo.downloadUrl,
+    caption: `${detail.title} · Ảnh kiểm định ${index + 1}/${photos.length}`,
+  }));
+
   return (
     <VStack gap="sm">
       {photos.map((photo, index) => (
         <MediaImage
           key={photo.id}
+          testID={`marketplace.detail.photo.${index}`}
           uri={photo.downloadUrl}
           accessibilityLabel={`${detail.title} ảnh kiểm định ${index + 1}`}
+          onPress={() => setLightboxIndex(index)}
           onError={() => handleImageError(photo.downloadUrl)}
         />
       ))}
+      <Text variant="caption" tone="muted">
+        Nhấn vào ảnh để xem toàn màn hình.
+      </Text>
+      <ImageLightboxModal
+        visible={lightboxIndex !== null}
+        items={lightboxItems}
+        initialIndex={lightboxIndex ?? 0}
+        title="Ảnh kiểm định thiết bị"
+        onClose={() => setLightboxIndex(null)}
+        testIDPrefix="marketplace.detail.lightbox"
+      />
     </VStack>
   );
 }
@@ -319,11 +340,11 @@ function BuyerCheckoutSection({
             message="Tin đăng này chưa hỗ trợ nhận trực tiếp tại Lab nên chưa thể đặt mua qua ứng dụng."
           />
         ) : (
-          <Text variant="caption" tone="secondary">
-            {detail.isDeliveryAvailable
-              ? 'Phiên bản di động hiện hỗ trợ thanh toán online VNPay và nhận trực tiếp tại Lab giữ máy.'
-              : 'Thanh toán online qua VNPay và nhận máy trực tiếp tại Lab kiểm định.'}
-          </Text>
+          <Alert
+            testID="marketplace.detail.pickup-notice"
+            tone="info"
+            message="Đơn mua ký gửi thanh toán trực tuyến qua VNPay và nhận trực tiếp tại Film Lab giữ máy. Vui lòng đối chiếu kỹ biên bản kiểm định và ảnh thực tế trước khi xác nhận mua."
+          />
         )}
         {buyError ? (
           <Alert testID="marketplace.detail.buy-error" tone="danger" message={buyError} />

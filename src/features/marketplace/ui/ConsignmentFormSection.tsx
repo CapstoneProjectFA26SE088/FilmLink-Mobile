@@ -264,7 +264,7 @@ export function ConsignmentFormSection({
 }) {
   const user = useStore(authStore, (state) => state.user);
   const queryClient = useQueryClient();
-  const upcomingDates = useMemo(() => buildUpcomingBookingDates(new Date(), 7), []);
+  const upcomingDates = useMemo(() => buildUpcomingBookingDates(new Date(), 14), []);
   const todayVn = upcomingDates[0]?.value ?? '';
   const initialDraft = useMemo(() => createInitialConsignmentDraft(todayVn), [todayVn]);
 

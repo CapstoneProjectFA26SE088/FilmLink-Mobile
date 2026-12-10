@@ -250,7 +250,7 @@ function OfferAcceptCard() {
       <VStack gap="sm">
         <Text variant="heading">Chấp nhận đề xuất giá từ Lab</Text>
         <Text variant="caption" tone="muted">
-          Nhập mã đề xuất giá (Offer ID) từ email thông báo của Film Lab để chốt giá mở bán.
+          Nhập mã đề xuất giá (Offer ID) từ thông báo hoặc mục Thiết bị bên dưới để chốt giá mở bán.
         </Text>
         <Input
           testID="marketplace.mine.offer-id"
