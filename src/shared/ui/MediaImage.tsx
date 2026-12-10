@@ -1,6 +1,6 @@
 import { Image as ExpoImage } from 'expo-image';
 import { cssInterop } from 'nativewind';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { cn, isAllowedMediaUri } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
 
@@ -13,6 +13,7 @@ export type MediaImageProps = {
   readonly className?: string;
   readonly resizeMode?: 'cover' | 'contain';
   readonly onError?: () => void;
+  readonly onPress?: () => void;
 };
 
 export function MediaImage({
@@ -22,6 +23,7 @@ export function MediaImage({
   className,
   resizeMode = 'cover',
   onError,
+  onPress,
 }: MediaImageProps) {
   const { palette } = useTheme();
   if (!isAllowedMediaUri(uri)) {
@@ -35,7 +37,7 @@ export function MediaImage({
     );
   }
 
-  return (
+  const imageNode = (
     <ExpoImage
       testID={testID}
       source={{ uri }}
@@ -48,4 +50,21 @@ export function MediaImage({
       style={{ backgroundColor: palette.surfaceMuted }}
     />
   );
+
+  if (onPress) {
+    return (
+      <Pressable
+        testID={testID ? `${testID}.pressable` : undefined}
+        accessibilityRole="button"
+        accessibilityLabel={`Xem ảnh ${accessibilityLabel}`}
+        accessibilityHint="Nhấn để xem ảnh toàn màn hình"
+        onPress={onPress}
+        className="active:opacity-90"
+      >
+        {imageNode}
+      </Pressable>
+    );
+  }
+
+  return imageNode;
 }

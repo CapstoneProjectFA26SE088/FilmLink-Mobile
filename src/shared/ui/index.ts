@@ -22,6 +22,11 @@ export {
   type IconTone,
 } from './Icon';
 export { IconButton, type IconButtonProps } from './IconButton';
+export {
+  type ImageLightboxItem,
+  ImageLightboxModal,
+  type ImageLightboxModalProps,
+} from './ImageLightboxModal';
 export { Input, type InputProps } from './Input';
 export { MediaImage, type MediaImageProps } from './MediaImage';
 export {

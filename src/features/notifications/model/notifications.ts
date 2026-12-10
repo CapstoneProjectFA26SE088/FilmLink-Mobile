@@ -28,12 +28,17 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
 
 const DANGEROUS_SCHEME_PATTERN = /^[a-z][a-z0-9+.-]*:/i;
 
+const MARKETPLACE_MINE_ROUTE: Href = {
+  pathname: '/(tabs)/marketplace',
+  params: { tab: 'mine' },
+};
+
 const LINK_PATH_PREFIX_ROUTES: readonly (readonly [string, Href])[] = [
   ['/orders', '/(tabs)/orders'],
   ['/archive', '/(tabs)/orders'],
   ['/marketplace', '/(tabs)/marketplace'],
-  ['/consignments', '/(tabs)/marketplace'],
-  ['/payout', '/(tabs)/marketplace'],
+  ['/consignments', MARKETPLACE_MINE_ROUTE],
+  ['/payout', MARKETPLACE_MINE_ROUTE],
   ['/community', '/(tabs)/community'],
   ['/knowledge', '/(tabs)/community'],
   ['/workshops', '/(tabs)/community'],
@@ -49,8 +54,8 @@ const TARGET_TYPE_EXACT_ROUTES: Readonly<Record<string, Href>> = {
   SERVICE_ORDER: '/(tabs)/orders',
   ORDER: '/(tabs)/orders',
   PAYMENT: '/(tabs)/orders',
-  PAYOUT: '/(tabs)/marketplace',
-  COMMISSION_DEBT: '/(tabs)/marketplace',
+  PAYOUT: MARKETPLACE_MINE_ROUTE,
+  COMMISSION_DEBT: MARKETPLACE_MINE_ROUTE,
   ARTICLE: '/(tabs)/community',
   WORKSHOP: '/(tabs)/community',
   KNOWLEDGE_BASE: '/(tabs)/community',
@@ -89,7 +94,8 @@ function resolveRouteFromLinkPath(linkPath: string | null | undefined): Href | n
   if (!isSafeInternalLinkPath(linkPath)) {
     return null;
   }
-  const path = linkPath.trim().split('?')[0] ?? '';
+  const [rawPath = '', rawQuery = ''] = linkPath.trim().split('?');
+  const path = rawPath;
   const archiveId = extractNumericSegment(path, '/archive/');
   if (archiveId) {
     return { pathname: '/archive/[archiveRollId]', params: { archiveRollId: archiveId } };
@@ -97,6 +103,9 @@ function resolveRouteFromLinkPath(linkPath: string | null | undefined): Href | n
   const listingId = extractNumericSegment(path, '/marketplace/');
   if (listingId) {
     return { pathname: '/marketplace/[listingId]', params: { listingId } };
+  }
+  if (path === '/marketplace' && new URLSearchParams(rawQuery).get('tab') === 'mine') {
+    return MARKETPLACE_MINE_ROUTE;
   }
   const matched = LINK_PATH_PREFIX_ROUTES.find(([prefix]) => path.startsWith(prefix));
   return matched ? matched[1] : null;
@@ -125,7 +134,7 @@ function resolveRouteFromTargetType(
     return exactRoute;
   }
   if (normalized.startsWith('CONSIGNMENT')) {
-    return '/(tabs)/marketplace';
+    return MARKETPLACE_MINE_ROUTE;
   }
   if (normalized.startsWith('COMMUNITY')) {
     return '/(tabs)/community';

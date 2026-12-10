@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { type Href, router, useLocalSearchParams } from 'expo-router';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import {
   type FilmArchiveRollResponse,
   filmLinkApi,
@@ -22,6 +22,7 @@ import {
   Card,
   HStack,
   IconButton,
+  ImageLightboxModal,
   MediaImage,
   Screen,
   Text,
@@ -136,10 +137,15 @@ export function ArchiveRollDetailScreen() {
     }
   });
   const retriedPreviewUrlsRef = useRef<Set<string>>(new Set());
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   const sortedPreviews = [...(detailQuery.data?.previews ?? [])].sort(
     (a, b) => a.frameNumber - b.frameNumber,
   );
+  const lightboxItems = sortedPreviews.map((frame) => ({
+    uri: frame.url,
+    caption: `Khung #${frame.frameNumber} · ${frame.widthPx} × ${frame.heightPx} px`,
+  }));
 
   return (
     <Screen
@@ -234,7 +240,7 @@ export function ArchiveRollDetailScreen() {
                 </Text>
               </Card>
             ) : (
-              sortedPreviews.map((frame) => (
+              sortedPreviews.map((frame, index) => (
                 <Card key={frame.id} tone="muted">
                   <VStack gap="xs">
                     <HStack justify="between" align="center" gap="xs" className="flex-wrap">
@@ -248,8 +254,10 @@ export function ArchiveRollDetailScreen() {
                       SHA-256: {formatSha256Short(frame.checksumSha256)}
                     </Text>
                     <MediaImage
+                      testID={`orders.archive-detail.preview.${frame.id}`}
                       uri={frame.url}
                       accessibilityLabel={`Khung ảnh ${frame.frameNumber}`}
+                      onPress={() => setLightboxIndex(index)}
                       onError={() => {
                         if (retriedPreviewUrlsRef.current.has(frame.url)) {
                           return;
@@ -277,6 +285,14 @@ export function ArchiveRollDetailScreen() {
           </VStack>
         ) : null}
       </VStack>
+      <ImageLightboxModal
+        visible={lightboxIndex !== null}
+        items={lightboxItems}
+        initialIndex={lightboxIndex ?? 0}
+        title={detailQuery.data?.filmStockName ?? 'Khung ảnh xem trước'}
+        onClose={() => setLightboxIndex(null)}
+        testIDPrefix="orders.archive-detail.lightbox"
+      />
     </Screen>
   );
 }
