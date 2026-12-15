@@ -205,7 +205,7 @@ function OrdersListEmpty({
         testID="orders.archive.empty"
         actionTestID="orders.archive.go-services"
         title="Chưa có cuộn phim nào trong Lưu trữ số"
-        description="Khi Phòng Lab giao file scan ở bước QC, ảnh xem trước và link full-res sẽ tự động xuất hiện tại đây."
+        description="Khi Phòng Lab giao file scan ở bước QC, ảnh xem trước sẽ tự động xuất hiện tại đây."
         actionLabel="Đặt tráng & scan ngay"
         icon={<Icon name="images-outline" size="xl" tone="muted" />}
         onAction={() => router.push('/(tabs)/services')}

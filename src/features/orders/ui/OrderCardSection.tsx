@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { memo, useRef, useState } from 'react';
 import {
   type AnyOrderPrintLine,
   type CancellationQuoteResponse,
@@ -1084,7 +1084,7 @@ function OrderTopUpBanner({
   return <Alert testID={`orders.top-up.${orderId}`} tone="warning" message={message} />;
 }
 
-export function OrderCardSection({
+export const OrderCardSection = memo(function OrderCardSection({
   order,
   defaultExpanded,
   isCancelOpen,
@@ -1221,4 +1221,4 @@ export function OrderCardSection({
       </VStack>
     </Card>
   );
-}
+});

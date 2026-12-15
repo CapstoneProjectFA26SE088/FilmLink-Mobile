@@ -7,14 +7,8 @@ import {
   filmLinkQueryKeys,
   SIGNED_URL_STALE_TIME_MS,
 } from '@/shared/api';
-import { useRefreshOnFocus } from '@/shared/hooks';
-import {
-  firstRouteParam,
-  formatDateTimeVn,
-  formatDateVn,
-  openSafeExternalUrl,
-  type RawRouteParam,
-} from '@/shared/lib';
+import { useDeferredMount, useRefreshOnFocus } from '@/shared/hooks';
+import { firstRouteParam, formatDateTimeVn, formatDateVn, type RawRouteParam } from '@/shared/lib';
 import {
   Alert,
   Badge,
@@ -87,36 +81,72 @@ function ArchiveMetadataCard({ detail }: { readonly detail: FilmArchiveRollRespo
   );
 }
 
-function ArchiveFullResolutionCard({ detail }: { readonly detail: FilmArchiveRollResponse }) {
-  const link = detail.fullResolutionLink;
-
+function ArchivePreviewFramesSection({
+  sortedPreviews,
+  isFramesReady,
+  onSelectFrame,
+  onImageError,
+}: {
+  readonly sortedPreviews: FilmArchiveRollResponse['previews'];
+  readonly isFramesReady: boolean;
+  readonly onSelectFrame: (index: number) => void;
+  readonly onImageError: (url: string) => void;
+}) {
+  if (!isFramesReady) {
+    return (
+      <Card tone="muted">
+        <Text variant="caption" tone="muted">
+          Đang chuẩn bị danh sách khung ảnh xem trước...
+        </Text>
+      </Card>
+    );
+  }
+  if (sortedPreviews.length === 0) {
+    return (
+      <Card tone="muted">
+        <Text variant="secondary" tone="muted">
+          Chưa có khung ảnh xem trước nào được tải lên.
+        </Text>
+      </Card>
+    );
+  }
   return (
-    <Card>
-      <VStack gap="sm">
-        <Text variant="heading">File gốc độ phân giải cao (Full-Resolution)</Text>
-        {link ? (
-          <>
+    <>
+      {sortedPreviews.map((frame, index) => (
+        <Card key={frame.id} tone="muted">
+          <VStack gap="xs">
+            <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+              <Badge label={`Khung #${frame.frameNumber}`} tone="neutral" />
+              <Text variant="caption" tone="muted">
+                {frame.widthPx} × {frame.heightPx} px · {formatFileSizeLabel(frame.sizeBytes)}
+              </Text>
+            </HStack>
             <Text variant="caption" tone="muted">
-              {detail.linkVerifiedAt
-                ? `Đã kiểm tra link lúc ${formatDateTimeVn(detail.linkVerifiedAt)}`
-                : 'Link tải file gốc từ Phòng Lab'}
+              SHA-256: {formatSha256Short(frame.checksumSha256)}
             </Text>
-            <Button
-              testID="orders.archive-detail.open-full-res"
-              label="Mở liên kết tải Full-Res"
-              variant="primary"
-              onPress={() => {
-                void openSafeExternalUrl(link);
-              }}
+            <MediaImage
+              testID={`orders.archive-detail.preview.${frame.id}`}
+              uri={frame.url}
+              accessibilityLabel={`Khung ảnh ${frame.frameNumber}`}
+              onPress={() => onSelectFrame(index)}
+              onError={() => onImageError(frame.url)}
             />
-          </>
-        ) : (
-          <Text variant="caption" tone="muted">
-            Chưa có liên kết file Full-Resolution cho cuộn phim này.
-          </Text>
-        )}
-      </VStack>
-    </Card>
+            <Button
+              testID={`orders.archive-detail.preview-ai.${frame.id}`}
+              label="Xem thử dương bản AI"
+              size="sm"
+              variant="secondary"
+              onPress={() =>
+                router.push({
+                  pathname: '/(modals)/negative-preview' as string,
+                  params: { scanFileId: String(frame.id) },
+                } as Href)
+              }
+            />
+          </VStack>
+        </Card>
+      ))}
+    </>
   );
 }
 
@@ -138,6 +168,7 @@ export function ArchiveRollDetailScreen() {
   });
   const retriedPreviewUrlsRef = useRef<Set<string>>(new Set());
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const isFramesReady = useDeferredMount(Boolean(detailQuery.data));
 
   const sortedPreviews = [...(detailQuery.data?.previews ?? [])].sort(
     (a, b) => a.frameNumber - b.frameNumber,
@@ -146,6 +177,14 @@ export function ArchiveRollDetailScreen() {
     uri: frame.url,
     caption: `Khung #${frame.frameNumber} · ${frame.widthPx} × ${frame.heightPx} px`,
   }));
+
+  const handlePreviewImageError = (url: string) => {
+    if (retriedPreviewUrlsRef.current.has(url)) {
+      return;
+    }
+    retriedPreviewUrlsRef.current.add(url);
+    void detailQuery.refetch();
+  };
 
   return (
     <Screen
@@ -171,7 +210,7 @@ export function ArchiveRollDetailScreen() {
             <VStack gap="none" className="flex-1 min-w-0">
               <Text variant="title">Lưu trữ số cuộn phim</Text>
               <Text variant="caption" tone="muted">
-                Ảnh xem trước JPEG & Liên kết tải gốc
+                Ảnh xem trước JPEG & thông tin cuộn phim
               </Text>
             </VStack>
           </HStack>
@@ -224,7 +263,6 @@ export function ArchiveRollDetailScreen() {
         {detailQuery.data ? (
           <VStack gap="md">
             <ArchiveMetadataCard detail={detailQuery.data} />
-            <ArchiveFullResolutionCard detail={detailQuery.data} />
             <Text variant="heading">Khung ảnh xem trước ({sortedPreviews.length})</Text>
             {sortedPreviews.length > 0 ? (
               <Alert
@@ -233,55 +271,12 @@ export function ArchiveRollDetailScreen() {
                 message="Ảnh xem trước gắn watermark bảo vệ bản quyền FilmLink kèm mã kiểm chứng SHA-256."
               />
             ) : null}
-            {sortedPreviews.length === 0 ? (
-              <Card tone="muted">
-                <Text variant="secondary" tone="muted">
-                  Chưa có khung ảnh xem trước nào được tải lên.
-                </Text>
-              </Card>
-            ) : (
-              sortedPreviews.map((frame, index) => (
-                <Card key={frame.id} tone="muted">
-                  <VStack gap="xs">
-                    <HStack justify="between" align="center" gap="xs" className="flex-wrap">
-                      <Badge label={`Khung #${frame.frameNumber}`} tone="neutral" />
-                      <Text variant="caption" tone="muted">
-                        {frame.widthPx} × {frame.heightPx} px ·{' '}
-                        {formatFileSizeLabel(frame.sizeBytes)}
-                      </Text>
-                    </HStack>
-                    <Text variant="caption" tone="muted">
-                      SHA-256: {formatSha256Short(frame.checksumSha256)}
-                    </Text>
-                    <MediaImage
-                      testID={`orders.archive-detail.preview.${frame.id}`}
-                      uri={frame.url}
-                      accessibilityLabel={`Khung ảnh ${frame.frameNumber}`}
-                      onPress={() => setLightboxIndex(index)}
-                      onError={() => {
-                        if (retriedPreviewUrlsRef.current.has(frame.url)) {
-                          return;
-                        }
-                        retriedPreviewUrlsRef.current.add(frame.url);
-                        void detailQuery.refetch();
-                      }}
-                    />
-                    <Button
-                      testID={`orders.archive-detail.preview-ai.${frame.id}`}
-                      label="Xem thử dương bản AI"
-                      size="sm"
-                      variant="secondary"
-                      onPress={() =>
-                        router.push({
-                          pathname: '/(modals)/negative-preview' as string,
-                          params: { scanFileId: String(frame.id) },
-                        } as Href)
-                      }
-                    />
-                  </VStack>
-                </Card>
-              ))
-            )}
+            <ArchivePreviewFramesSection
+              sortedPreviews={sortedPreviews}
+              isFramesReady={isFramesReady}
+              onSelectFrame={setLightboxIndex}
+              onImageError={handlePreviewImageError}
+            />
           </VStack>
         ) : null}
       </VStack>
