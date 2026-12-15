@@ -449,3 +449,41 @@ export function mapConsignmentApiError(
   }
   return getErrorMessage(error, fallback);
 }
+
+export function validateCounterOfferInput(
+  priceText: string,
+  justification: string,
+):
+  | { readonly error: string }
+  | { readonly error: null; readonly priceVnd: number; readonly justification: string } {
+  const cleaned = priceText.replace(/[\s.,]/g, '').trim();
+  if (!cleaned || !/^\d+$/.test(cleaned)) {
+    return { error: 'Vui lòng nhập mức giá phản đề xuất hợp lệ (VNĐ).' };
+  }
+  const priceVnd = Number(cleaned);
+  if (!Number.isSafeInteger(priceVnd) || priceVnd < 1 || priceVnd > 500_000_000) {
+    return { error: 'Mức giá phản đề xuất phải từ 1 ₫ đến 500.000.000 ₫.' };
+  }
+  const trimmedJustification = justification.trim();
+  if (!trimmedJustification) {
+    return { error: 'Vui lòng nhập lý do phản đề xuất giá.' };
+  }
+  if (trimmedJustification.length > 500) {
+    return { error: 'Lý do phản đề xuất không được vượt quá 500 ký tự.' };
+  }
+  return {
+    error: null,
+    priceVnd,
+    justification: trimmedJustification,
+  };
+}
+
+export function validateRejectOfferReason(
+  reason: string,
+): { readonly error: string } | { readonly error: null; readonly reason?: string } {
+  const trimmed = reason.trim();
+  if (trimmed.length > 500) {
+    return { error: 'Lý do từ chối không được vượt quá 500 ký tự.' };
+  }
+  return trimmed ? { error: null, reason: trimmed } : { error: null };
+}

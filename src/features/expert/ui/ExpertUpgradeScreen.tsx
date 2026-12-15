@@ -5,12 +5,12 @@ import {
   EXPERT_SPECIALIZATIONS,
   type ExpertUpgradeDraft,
   ExpertUpgradeDraftSchema,
-  submitExpertApplication,
   validateExpertApplicationExperience,
 } from '@/shared/domain';
 import { useDraftPersistence } from '@/shared/hooks';
 import { useStore } from '@/shared/lib';
 import {
+  Alert,
   Badge,
   Button,
   Card,
@@ -35,7 +35,6 @@ function isExpertUpgradeDraftEmpty(draft: ExpertUpgradeDraft): boolean {
 
 export function ExpertUpgradeScreen() {
   const user = useStore(authStore, (state) => state.user);
-  const application = useStore(authStore, (state) => state.expertApplication);
 
   const {
     draft,
@@ -53,28 +52,25 @@ export function ExpertUpgradeScreen() {
     initialDraft: INITIAL_EXPERT_UPGRADE_DRAFT,
     isEmpty: isExpertUpgradeDraftEmpty,
   });
-  const [error, setError] = useState<string | null>(null);
+  const [fieldError, setFieldError] = useState<string | null>(null);
+  const [submitNotice, setSubmitNotice] = useState<string | null>(null);
 
   const handleSubmit = () => {
     if (!user) {
-      setError('Vui lòng đăng nhập tài khoản trước khi nộp hồ sơ.');
+      setFieldError(null);
+      setSubmitNotice('Vui lòng đăng nhập tài khoản trước khi nộp hồ sơ.');
       return;
     }
     const validationError = validateExpertApplicationExperience(draft.experience);
     if (validationError) {
-      setError(validationError);
+      setSubmitNotice(null);
+      setFieldError(validationError);
       return;
     }
-    setError(null);
-    submitExpertApplication({
-      userId: user.id,
-      fullName: user.fullName,
-      email: user.email,
-      specialization: draft.specialization,
-      experience: draft.experience.trim(),
-      portfolioUrl: draft.portfolioUrl.trim(),
-    });
-    void clearDraft();
+    setFieldError(null);
+    setSubmitNotice(
+      'Hệ thống hiện chưa mở cổng tiếp nhận hồ sơ nâng cấp Chuyên gia. Vui lòng thử lại sau.',
+    );
   };
 
   return (
@@ -106,18 +102,11 @@ export function ExpertUpgradeScreen() {
           </VStack>
         </Card>
 
-        {application ? (
-          <Card tone={application.status === 'APPROVED' ? 'success' : 'warning'}>
-            <VStack gap="xs">
-              <Text variant="heading">Hồ sơ {application.id}</Text>
-              <Badge
-                label={application.status}
-                tone={application.status === 'APPROVED' ? 'success' : 'warning'}
-              />
-              <Text variant="caption">{application.specialization}</Text>
-            </VStack>
-          </Card>
-        ) : null}
+        <Alert
+          testID="expert.upgrade.unavailable"
+          tone="info"
+          message="Cổng nộp hồ sơ nâng cấp Chuyên gia hiện chưa kết nối máy chủ. Bản nháp của bạn vẫn được lưu an toàn trên thiết bị."
+        />
 
         <DraftRecoveryBanner
           testID="expert.upgrade.draft-recovery"
@@ -126,11 +115,13 @@ export function ExpertUpgradeScreen() {
           lastErrorDetail={lastErrorDetail}
           lastSavedAt={lastSavedAt}
           onRestore={() => {
-            setError(null);
+            setFieldError(null);
+            setSubmitNotice(null);
             void restoreDraft();
           }}
           onDiscard={() => {
-            setError(null);
+            setFieldError(null);
+            setSubmitNotice(null);
             void clearDraft();
           }}
         />
@@ -152,13 +143,16 @@ export function ExpertUpgradeScreen() {
               placeholder="VD: 5 năm tự tráng rửa C-41/BW và scan phim tại phòng tối cá nhân"
               value={draft.experience}
               onChangeText={(experience) => {
-                if (error) {
-                  setError(null);
+                if (fieldError) {
+                  setFieldError(null);
+                }
+                if (submitNotice) {
+                  setSubmitNotice(null);
                 }
                 updateDraft((prev) => ({ ...prev, experience }));
               }}
               multiline
-              error={error}
+              error={fieldError}
             />
             <Input
               testID="expert.upgrade.portfolio"
@@ -166,10 +160,18 @@ export function ExpertUpgradeScreen() {
               placeholder="VD: https://filmlink.vn/portfolio/minhkhoi"
               helperText="Không bắt buộc · URL trang cá nhân hoặc bộ sưu tập ảnh"
               value={draft.portfolioUrl}
-              onChangeText={(portfolioUrl) => updateDraft((prev) => ({ ...prev, portfolioUrl }))}
+              onChangeText={(portfolioUrl) => {
+                if (submitNotice) {
+                  setSubmitNotice(null);
+                }
+                updateDraft((prev) => ({ ...prev, portfolioUrl }));
+              }}
               keyboardType="url"
               autoCapitalize="none"
             />
+            {submitNotice ? (
+              <Alert testID="expert.upgrade.error" tone="warning" message={submitNotice} />
+            ) : null}
             <Button
               testID="expert.upgrade.submit"
               label="Nộp hồ sơ thẩm định"

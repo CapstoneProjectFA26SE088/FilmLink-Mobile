@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { type ReactNode, useState } from 'react';
 import { View } from 'react-native';
@@ -16,6 +16,7 @@ import {
   Role,
   setAuthUser,
   updateProfile,
+  validatePhoneNumber,
   validateProfileFullName,
 } from '@/shared/domain';
 import { raceTimeout, useRefreshOnFocus, useUnreadNotificationsCount } from '@/shared/hooks';
@@ -36,7 +37,7 @@ import {
   Text,
   VStack,
 } from '@/shared/ui';
-import { extractProfileInitials } from '../model/profile';
+import { extractProfileInitials, mapUpdateAccountErrorMessage } from '../model/profile';
 import { ChangePasswordCard } from './ChangePasswordCard';
 import { ProfileThemeSelector } from './ProfileThemeSelector';
 
@@ -136,11 +137,19 @@ function PersonalInfoFormCard({
   initialFullName,
   initialPhoneNumber,
   initialBio,
+  isSaving,
+  saveError,
+  savedNotice,
+  onClearFeedback,
   onSaveProfile,
 }: {
   readonly initialFullName: string;
   readonly initialPhoneNumber: string;
   readonly initialBio: string;
+  readonly isSaving: boolean;
+  readonly saveError: string | null;
+  readonly savedNotice: boolean;
+  readonly onClearFeedback: () => void;
   readonly onSaveProfile: (values: {
     readonly fullName: string;
     readonly phoneNumber: string;
@@ -150,23 +159,27 @@ function PersonalInfoFormCard({
   const [fullName, setFullName] = useState(initialFullName);
   const [phoneNumber, setPhoneNumber] = useState(initialPhoneNumber);
   const [bio, setBio] = useState(initialBio);
-  const [error, setError] = useState<string | null>(null);
-  const [savedNotice, setSavedNotice] = useState(false);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [phoneError, setPhoneError] = useState<string | null>(null);
 
   const handleSave = () => {
     const trimmedName = fullName.trim();
-    const validationError = validateProfileFullName(trimmedName);
-    if (validationError) {
-      setError(validationError);
+    const trimmedPhone = phoneNumber.trim();
+    const nextNameError = validateProfileFullName(trimmedName);
+    const nextPhoneError = validatePhoneNumber(trimmedPhone, false);
+    if (nextNameError || nextPhoneError) {
+      setNameError(nextNameError);
+      setPhoneError(nextPhoneError);
+      onClearFeedback();
       return;
     }
-    setError(null);
+    setNameError(null);
+    setPhoneError(null);
     onSaveProfile({
       fullName: trimmedName,
-      phoneNumber: phoneNumber.trim(),
+      phoneNumber: trimmedPhone,
       bio: bio.trim(),
     });
-    setSavedNotice(true);
   };
 
   return (
@@ -177,38 +190,49 @@ function PersonalInfoFormCard({
           label="Họ và tên"
           value={fullName}
           onChangeText={(text) => {
-            setSavedNotice(false);
-            if (error) {
-              setError(null);
+            onClearFeedback();
+            if (nameError) {
+              setNameError(null);
             }
             setFullName(text);
           }}
-          error={error}
+          error={nameError}
         />
         <Input
           testID="profile.phone"
           label="Số điện thoại"
           value={phoneNumber}
           onChangeText={(text) => {
-            setSavedNotice(false);
+            onClearFeedback();
+            if (phoneError) {
+              setPhoneError(null);
+            }
             setPhoneNumber(text);
           }}
           keyboardType="phone-pad"
+          error={phoneError}
         />
         <Input
           testID="profile.bio"
           label="Giới thiệu (Bio)"
           value={bio}
           onChangeText={(text) => {
-            setSavedNotice(false);
+            onClearFeedback();
             setBio(text);
           }}
           multiline
         />
+        {saveError ? <Alert testID="profile.save.error" tone="danger" message={saveError} /> : null}
         {savedNotice ? (
           <Alert testID="profile.save.notice" tone="success" message="Đã lưu thay đổi hồ sơ." />
         ) : null}
-        <Button testID="profile.save" label="Lưu thay đổi" variant="primary" onPress={handleSave} />
+        <Button
+          testID="profile.save"
+          label={isSaving ? 'Đang lưu...' : 'Lưu thay đổi'}
+          variant="primary"
+          disabled={isSaving}
+          onPress={handleSave}
+        />
       </VStack>
     </Card>
   );
@@ -248,24 +272,46 @@ export function ProfileScreen() {
   const [personalInfoOpen, setPersonalInfoOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState(false);
+
+  const updateAccountMutation = useMutation({
+    mutationFn: (values: {
+      readonly fullName: string;
+      readonly phoneNumber: string;
+      readonly bio: string;
+    }) =>
+      filmLinkApi.updateMyAccount({
+        fullName: values.fullName,
+        phoneNumber: values.phoneNumber,
+      }),
+    onSuccess: (updated, values) => {
+      setSaveError(null);
+      setSavedNotice(true);
+      updateProfile({
+        fullName: updated.fullName,
+        phoneNumber: updated.phoneNumber ?? '',
+        bio: values.bio,
+      });
+      queryClient.setQueryData<UserAccountResponse | undefined>(
+        filmLinkQueryKeys.accounts.me(),
+        updated,
+      );
+    },
+    onError: (err) => {
+      setSavedNotice(false);
+      setSaveError(mapUpdateAccountErrorMessage(err));
+    },
+  });
 
   const handleSaveProfile = (values: {
     readonly fullName: string;
     readonly phoneNumber: string;
     readonly bio: string;
   }) => {
-    updateProfile(values);
-    queryClient.setQueryData<UserAccountResponse | undefined>(
-      filmLinkQueryKeys.accounts.me(),
-      (prev) =>
-        prev
-          ? {
-              ...prev,
-              fullName: values.fullName,
-              phoneNumber: values.phoneNumber || null,
-            }
-          : prev,
-    );
+    setSaveError(null);
+    setSavedNotice(false);
+    updateAccountMutation.mutate(values);
   };
 
   const handleLogout = async () => {
@@ -362,6 +408,17 @@ export function ProfileScreen() {
             initialFullName={accountProfile?.fullName ?? user?.fullName ?? ''}
             initialPhoneNumber={displayPhone}
             initialBio={user?.bio ?? ''}
+            isSaving={updateAccountMutation.isPending}
+            saveError={saveError}
+            savedNotice={savedNotice}
+            onClearFeedback={() => {
+              if (saveError) {
+                setSaveError(null);
+              }
+              if (savedNotice) {
+                setSavedNotice(false);
+              }
+            }}
             onSaveProfile={handleSaveProfile}
           />
         </ProfileAccordionSection>

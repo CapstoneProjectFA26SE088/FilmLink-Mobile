@@ -7,6 +7,7 @@ import {
   type ConditionReportResponse,
   type ConsignmentItemDetailResponse,
   type ConsignmentItemOverviewResponse,
+  counterConsignmentOffer,
   fetchBuyerConsignmentSaleDetail,
   fetchBuyerConsignmentSales,
   fetchMyPayouts,
@@ -18,6 +19,7 @@ import {
   type PayoutResponse,
   type PendingOfferResponse,
   type PriceOfferResponse,
+  rejectConsignmentOffer,
   type SellerBookingSummaryResponse,
   type SellerSaleSummaryResponse,
 } from '@/shared/api';
@@ -28,6 +30,7 @@ import {
   type ConsignmentPaymentMethod,
   ConsignmentSaleStatus,
   PAYOUT_STATUS_LABELS,
+  PriceOfferParty,
 } from '@/shared/domain';
 import { formatDateTimeVn, formatVnd, openSafeExternalUrl } from '@/shared/lib';
 import {
@@ -39,6 +42,7 @@ import {
   HStack,
   type ImageLightboxItem,
   ImageLightboxModal,
+  Input,
   MediaImage,
   Text,
   VStack,
@@ -57,6 +61,8 @@ import {
   getItemTypeLabel,
   getSaleStatusLabel,
   mapConsignmentApiError,
+  validateCounterOfferInput,
+  validateRejectOfferReason,
 } from '../model/marketplace';
 
 function getItemStatusTone(status: ConsignmentItemStatus): 'warning' | 'success' | 'info' {
@@ -79,24 +85,206 @@ function getBuyerSaleTone(status: ConsignmentSaleStatus): 'success' | 'info' {
   return 'info';
 }
 
+function SellerCounterOfferForm({
+  offerId,
+  disabled,
+  isPending,
+  onSubmit,
+  onCancel,
+}: {
+  readonly offerId: number;
+  readonly disabled: boolean;
+  readonly isPending: boolean;
+  readonly onSubmit: (
+    offerId: number,
+    payload: { readonly priceVnd: number; readonly justification: string },
+  ) => Promise<boolean>;
+  readonly onCancel: () => void;
+}) {
+  const [priceText, setPriceText] = useState('');
+  const [justification, setJustification] = useState('');
+  const [validationError, setValidationError] = useState<string | null>(null);
+
+  const handleSubmit = async () => {
+    const validated = validateCounterOfferInput(priceText, justification);
+    if (validated.error !== null) {
+      setValidationError(validated.error);
+      return;
+    }
+    setValidationError(null);
+    const ok = await onSubmit(offerId, {
+      priceVnd: validated.priceVnd,
+      justification: validated.justification,
+    });
+    if (ok) {
+      setPriceText('');
+      setJustification('');
+      onCancel();
+    }
+  };
+
+  return (
+    <VStack gap="xs">
+      <Input
+        testID="marketplace.mine.item-counter-price"
+        label="Mức giá phản đề xuất (VNĐ)"
+        value={priceText}
+        onChangeText={(text) => {
+          setValidationError(null);
+          setPriceText(text);
+        }}
+        placeholder="VD: 3150000"
+        keyboardType="numeric"
+      />
+      <Input
+        testID="marketplace.mine.item-counter-justification"
+        label="Lý do phản đề xuất"
+        value={justification}
+        onChangeText={(text) => {
+          setValidationError(null);
+          setJustification(text);
+        }}
+        placeholder="VD: Phụ kiện zin đầy đủ và đo sáng hoạt động chuẩn"
+        multiline
+      />
+      {validationError ? (
+        <Alert
+          testID="marketplace.mine.item-counter-validation"
+          tone="danger"
+          message={validationError}
+        />
+      ) : null}
+      <HStack gap="xs" align="center" className="flex-wrap">
+        <Button
+          testID="marketplace.mine.item-counter-submit"
+          label={isPending ? 'Đang gửi...' : 'Gửi phản đề xuất'}
+          size="sm"
+          disabled={disabled}
+          onPress={() => void handleSubmit()}
+        />
+        <Button
+          testID="marketplace.mine.item-counter-cancel"
+          label="Hủy"
+          size="sm"
+          variant="ghost"
+          disabled={disabled}
+          onPress={onCancel}
+        />
+      </HStack>
+    </VStack>
+  );
+}
+
+function SellerRejectOfferForm({
+  offerId,
+  disabled,
+  isPending,
+  onSubmit,
+  onCancel,
+}: {
+  readonly offerId: number;
+  readonly disabled: boolean;
+  readonly isPending: boolean;
+  readonly onSubmit: (offerId: number, reason?: string) => Promise<boolean>;
+  readonly onCancel: () => void;
+}) {
+  const [reason, setReason] = useState('');
+  const [validationError, setValidationError] = useState<string | null>(null);
+
+  const handleSubmit = async () => {
+    const validated = validateRejectOfferReason(reason);
+    if (validated.error !== null) {
+      setValidationError(validated.error);
+      return;
+    }
+    setValidationError(null);
+    const ok = await onSubmit(offerId, validated.reason);
+    if (ok) {
+      setReason('');
+      onCancel();
+    }
+  };
+
+  return (
+    <VStack gap="xs">
+      <Text variant="caption" tone="muted">
+        Từ chối đề xuất sẽ kết thúc thương lượng và chuyển thiết bị sang trạng thái chờ nhận lại tại
+        Lab trong 7 ngày.
+      </Text>
+      <Input
+        testID="marketplace.mine.item-decline-reason-input"
+        label="Lý do từ chối (tùy chọn)"
+        value={reason}
+        onChangeText={(text) => {
+          setValidationError(null);
+          setReason(text);
+        }}
+        placeholder="VD: Giá đề xuất chưa phù hợp kỳ vọng"
+        multiline
+      />
+      {validationError ? (
+        <Alert
+          testID="marketplace.mine.item-decline-validation"
+          tone="danger"
+          message={validationError}
+        />
+      ) : null}
+      <HStack gap="xs" align="center" className="flex-wrap">
+        <Button
+          testID="marketplace.mine.item-decline-confirm"
+          label={isPending ? 'Đang xử lý...' : 'Xác nhận từ chối'}
+          size="sm"
+          variant="danger"
+          disabled={disabled}
+          onPress={() => void handleSubmit()}
+        />
+        <Button
+          testID="marketplace.mine.item-decline-cancel"
+          label="Hủy"
+          size="sm"
+          variant="ghost"
+          disabled={disabled}
+          onPress={onCancel}
+        />
+      </HStack>
+    </VStack>
+  );
+}
+
 function SellerOfferBox({
   offer,
-  isPending,
+  isAcceptPending,
+  isCounterPending,
+  isRejectPending,
   onAccept,
+  onCounter,
+  onReject,
 }: {
   readonly offer: PendingOfferResponse | PriceOfferResponse | null;
-  readonly isPending: boolean;
+  readonly isAcceptPending: boolean;
+  readonly isCounterPending: boolean;
+  readonly isRejectPending: boolean;
   readonly onAccept: (offerId: number) => void;
+  readonly onCounter: (
+    offerId: number,
+    payload: { readonly priceVnd: number; readonly justification: string },
+  ) => Promise<boolean>;
+  readonly onReject: (offerId: number, reason?: string) => Promise<boolean>;
 }) {
+  const [activeMode, setActiveMode] = useState<'counter' | 'reject' | null>(null);
+
   if (!offer) {
     return null;
   }
   const split = computeEstimatedOfferSplit(offer.priceVnd);
+  const isSellerOffer = offer.offeredByParty === PriceOfferParty.SELLER;
+  const anyPending = isAcceptPending || isCounterPending || isRejectPending;
+
   return (
     <Card>
       <VStack gap="xs">
         <Text variant="secondary" tone="brand">
-          Đề xuất giá #{offer.id}: {formatVnd(offer.priceVnd)}
+          Đề xuất giá #{offer.id} (Vòng {offer.roundNumber}/3): {formatVnd(offer.priceVnd)}
         </Text>
         <Text variant="caption">{offer.justification}</Text>
         <Text variant="caption" tone="muted">
@@ -112,34 +300,59 @@ function SellerOfferBox({
             {formatVnd(split.commissionVnd)} · Thực nhận dự kiến: {formatVnd(split.sellerPayoutVnd)}
           </Text>
         </VStack>
-        <HStack gap="xs" align="center" className="flex-wrap">
-          <Button
-            testID="marketplace.mine.item-accept-offer"
-            label={isPending ? 'Đang xác nhận...' : 'Chấp nhận đề xuất giá'}
-            size="sm"
-            disabled={isPending}
-            onPress={() => onAccept(offer.id)}
-          />
-          <Button
-            testID="marketplace.mine.item-counter-offer"
-            label="Đề xuất lại"
-            size="sm"
-            variant="outline"
-            disabled
-            onPress={() => {}}
-          />
-          <Button
-            testID="marketplace.mine.item-decline-offer"
-            label="Từ chối"
-            size="sm"
-            variant="ghost"
-            disabled
-            onPress={() => {}}
-          />
-        </HStack>
-        <Text variant="caption" tone="muted">
-          Tính năng thương lượng lại đang được hoàn thiện.
-        </Text>
+        {isSellerOffer ? (
+          <Text variant="caption" tone="muted">
+            Bạn đã gửi phản đề xuất — đang chờ Film Lab phản hồi.
+          </Text>
+        ) : (
+          <VStack gap="xs">
+            <HStack gap="xs" align="center" className="flex-wrap">
+              <Button
+                testID="marketplace.mine.item-accept-offer"
+                label={isAcceptPending ? 'Đang xác nhận...' : 'Chấp nhận đề xuất giá'}
+                size="sm"
+                disabled={anyPending}
+                onPress={() => onAccept(offer.id)}
+              />
+              <Button
+                testID="marketplace.mine.item-counter-offer"
+                label="Đề xuất lại"
+                size="sm"
+                variant={activeMode === 'counter' ? 'secondary' : 'outline'}
+                disabled={anyPending}
+                onPress={() => setActiveMode((prev) => (prev === 'counter' ? null : 'counter'))}
+              />
+              <Button
+                testID="marketplace.mine.item-decline-offer"
+                label="Từ chối"
+                size="sm"
+                variant={activeMode === 'reject' ? 'secondary' : 'ghost'}
+                disabled={anyPending}
+                onPress={() => setActiveMode((prev) => (prev === 'reject' ? null : 'reject'))}
+              />
+            </HStack>
+
+            {activeMode === 'counter' ? (
+              <SellerCounterOfferForm
+                offerId={offer.id}
+                disabled={anyPending}
+                isPending={isCounterPending}
+                onSubmit={onCounter}
+                onCancel={() => setActiveMode(null)}
+              />
+            ) : null}
+
+            {activeMode === 'reject' ? (
+              <SellerRejectOfferForm
+                offerId={offer.id}
+                disabled={anyPending}
+                isPending={isRejectPending}
+                onSubmit={onReject}
+                onCancel={() => setActiveMode(null)}
+              />
+            ) : null}
+          </VStack>
+        )}
       </VStack>
     </Card>
   );
@@ -232,16 +445,27 @@ function SellerConditionReportSummary({
 function SellerItemDetailBody({
   detail,
   isAcceptPending,
+  isCounterPending,
+  isRejectPending,
   acceptError,
   acceptedMsg,
   onAcceptOffer,
+  onCounterOffer,
+  onRejectOffer,
   onPhotoError,
 }: {
   readonly detail: ConsignmentItemDetailResponse;
   readonly isAcceptPending: boolean;
+  readonly isCounterPending: boolean;
+  readonly isRejectPending: boolean;
   readonly acceptError: string | null;
   readonly acceptedMsg: string | null;
   readonly onAcceptOffer: (offerId: number) => void;
+  readonly onCounterOffer: (
+    offerId: number,
+    payload: { readonly priceVnd: number; readonly justification: string },
+  ) => Promise<boolean>;
+  readonly onRejectOffer: (offerId: number, reason?: string) => Promise<boolean>;
   readonly onPhotoError: (uri: string) => void;
 }) {
   const pendingOffer =
@@ -258,7 +482,15 @@ function SellerItemDetailBody({
           Mô tả của bạn: {detail.sellerDescription}
         </Text>
       ) : null}
-      <SellerOfferBox offer={pendingOffer} isPending={isAcceptPending} onAccept={onAcceptOffer} />
+      <SellerOfferBox
+        offer={pendingOffer}
+        isAcceptPending={isAcceptPending}
+        isCounterPending={isCounterPending}
+        isRejectPending={isRejectPending}
+        onAccept={onAcceptOffer}
+        onCounter={onCounterOffer}
+        onReject={onRejectOffer}
+      />
       {acceptError ? (
         <Alert testID="marketplace.mine.item-accept-error" tone="danger" message={acceptError} />
       ) : null}
@@ -302,9 +534,72 @@ function SellerItemDetailPanel({
       void queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.marketplace.all });
     },
     onError: (error) => {
+      setAcceptedMsg(null);
       setAcceptError(mapConsignmentApiError(error, 'Không thể chấp nhận đề xuất giá.'));
     },
   });
+
+  const counterMutation = useMutation({
+    mutationFn: ({
+      offerId,
+      priceVnd,
+      justification,
+    }: {
+      readonly offerId: number;
+      readonly priceVnd: number;
+      readonly justification: string;
+    }) => counterConsignmentOffer(offerId, { priceVnd, justification }),
+    onSuccess: (offer) => {
+      setAcceptError(null);
+      setAcceptedMsg(
+        `Đã gửi phản đề xuất ${formatVnd(offer.priceVnd)} (Vòng ${offer.roundNumber}/3).`,
+      );
+      void queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.consignmentPrivate.all });
+      void queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.marketplace.all });
+    },
+    onError: (error) => {
+      setAcceptedMsg(null);
+      setAcceptError(mapConsignmentApiError(error, 'Không thể gửi phản đề xuất giá.'));
+    },
+  });
+
+  const rejectMutation = useMutation({
+    mutationFn: ({ offerId, reason }: { readonly offerId: number; readonly reason?: string }) =>
+      rejectConsignmentOffer(offerId, reason ? { reason } : undefined),
+    onSuccess: (offer) => {
+      setAcceptError(null);
+      setAcceptedMsg(
+        `Đã từ chối đề xuất giá (${offer.itemStatus ?? ConsignmentItemStatus.AWAITING_COLLECTION}).`,
+      );
+      void queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.consignmentPrivate.all });
+      void queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.marketplace.all });
+    },
+    onError: (error) => {
+      setAcceptedMsg(null);
+      setAcceptError(mapConsignmentApiError(error, 'Không thể từ chối đề xuất giá.'));
+    },
+  });
+
+  const handleCounterOffer = async (
+    offerId: number,
+    payload: { readonly priceVnd: number; readonly justification: string },
+  ): Promise<boolean> => {
+    try {
+      await counterMutation.mutateAsync({ offerId, ...payload });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const handleRejectOffer = async (offerId: number, reason?: string): Promise<boolean> => {
+    try {
+      await rejectMutation.mutateAsync({ offerId, reason });
+      return true;
+    } catch {
+      return false;
+    }
+  };
 
   const title = detailQuery.data?.item.itemName ?? `Chi tiết thiết bị #${itemId}`;
 
@@ -338,9 +633,13 @@ function SellerItemDetailPanel({
           <SellerItemDetailBody
             detail={detailQuery.data}
             isAcceptPending={acceptMutation.isPending}
+            isCounterPending={counterMutation.isPending}
+            isRejectPending={rejectMutation.isPending}
             acceptError={acceptError}
             acceptedMsg={acceptedMsg}
             onAcceptOffer={(offerId) => acceptMutation.mutate(offerId)}
+            onCounterOffer={handleCounterOffer}
+            onRejectOffer={handleRejectOffer}
             onPhotoError={(uri) => {
               if (retriedUrlsRef.current.has(uri)) {
                 return;

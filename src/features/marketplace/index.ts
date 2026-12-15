@@ -29,6 +29,8 @@ export {
   getSaleStatusLabel,
   mapConsignmentApiError,
   resolvePriceRangeBounds,
+  validateCounterOfferInput,
+  validateRejectOfferReason,
 } from './model/marketplace';
 export { ConsignmentListingDetailScreen } from './ui/ConsignmentListingDetailScreen';
 export { MarketplaceScreen } from './ui/MarketplaceScreen';

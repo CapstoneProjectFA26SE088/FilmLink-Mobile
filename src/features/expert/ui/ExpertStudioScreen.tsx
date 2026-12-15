@@ -14,7 +14,6 @@ export function ExpertStudioScreen() {
   const user = useStore(authStore, (state) => state.user);
   const role = user?.role ?? Role.PHOTOGRAPHER;
   const hasAccess = canAccessExpertStudio(role);
-  const expertName = user?.fullName.trim() || 'Chuyên gia FilmLink';
   const [studioTab, setStudioTab] = useState<StudioTab>('articles');
 
   return (
@@ -33,7 +32,7 @@ export function ExpertStudioScreen() {
           <VStack gap="none" className="pt-2">
             <Text variant="title">Không gian Chuyên gia</Text>
             <Text variant="caption" tone="muted">
-              Expert Studio: Xuất bản cẩm nang, Cố vấn & Workshop
+              Expert Studio: Xuất bản cẩm nang, Cố vấn &amp; Workshop
             </Text>
           </VStack>
           <SegmentedControl
@@ -46,9 +45,9 @@ export function ExpertStudioScreen() {
             value={studioTab}
             onChange={setStudioTab}
           />
-          {studioTab === 'articles' ? <ExpertArticlesSection expertName={expertName} /> : null}
-          {studioTab === 'mentorship' ? <ExpertMentorshipSection expertName={expertName} /> : null}
-          {studioTab === 'workshops' ? <ExpertWorkshopsSection expertName={expertName} /> : null}
+          {studioTab === 'articles' ? <ExpertArticlesSection /> : null}
+          {studioTab === 'mentorship' ? <ExpertMentorshipSection /> : null}
+          {studioTab === 'workshops' ? <ExpertWorkshopsSection /> : null}
         </VStack>
       )}
     </Screen>

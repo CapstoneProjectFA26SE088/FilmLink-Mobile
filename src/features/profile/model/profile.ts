@@ -1,5 +1,10 @@
 import { ErrorCode, validateChangePasswordInput } from '@/shared/domain';
-import { getErrorMessage, hasErrorCode, isNetworkError } from '@/shared/lib';
+import {
+  getErrorMessage,
+  hasErrorCode,
+  isNetworkError,
+  normalizeProblemDetail,
+} from '@/shared/lib';
 import type { ThemePreference } from '@/shared/theme';
 
 export const THEME_OPTIONS: readonly { readonly value: ThemePreference; readonly label: string }[] =
@@ -60,4 +65,15 @@ export function mapChangePasswordErrorMessage(error: unknown): string {
     return 'Không thể kết nối máy chủ. Vui lòng kiểm tra mạng và thử lại.';
   }
   return getErrorMessage(error);
+}
+
+export function mapUpdateAccountErrorMessage(error: unknown): string {
+  if (isNetworkError(error)) {
+    return 'Không thể kết nối máy chủ. Vui lòng kiểm tra mạng và thử lại.';
+  }
+  const detail = normalizeProblemDetail(error);
+  if (detail.status === 401) {
+    return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
+  }
+  return getErrorMessage(error, 'Không thể cập nhật thông tin tài khoản.');
 }
