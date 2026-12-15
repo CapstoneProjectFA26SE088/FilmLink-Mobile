@@ -4,7 +4,13 @@ export { AppErrorFallback, type AppErrorFallbackProps } from './AppErrorFallback
 export { Badge, type BadgeProps, type BadgeTone } from './Badge';
 export { BrandMark, type BrandMarkProps, type BrandMarkVariant } from './BrandMark';
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './Button';
-export { Card, type CardProps, type CardTone } from './Card';
+export {
+  Card,
+  CardPressArea,
+  type CardPressAreaProps,
+  type CardProps,
+  type CardTone,
+} from './Card';
 export { Checkbox, type CheckboxProps } from './Checkbox';
 export { Divider, type DividerProps } from './Divider';
 export { DraftRecoveryBanner, type DraftRecoveryBannerProps } from './DraftRecoveryBanner';
@@ -14,6 +20,7 @@ export {
   type FilterChipGroupProps,
   type FilterChipOption,
 } from './FilterChipGroup';
+export { FilterTriggerButton, type FilterTriggerButtonProps } from './FilterTriggerButton';
 export {
   Icon,
   type IconName,
@@ -46,6 +53,8 @@ export {
   parseOtpSlots,
 } from './OtpCodeInput';
 export { type PhoneChangePayload, PhoneInput, type PhoneInputProps } from './PhoneInput';
+export { PhotoGallery, type PhotoGalleryItem, type PhotoGalleryProps } from './PhotoGallery';
+export { QuickSortBar, type QuickSortBarProps, type QuickSortOption } from './QuickSortBar';
 export { Screen, type ScreenProps } from './Screen';
 export {
   SegmentedControl,

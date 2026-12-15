@@ -1,12 +1,17 @@
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Text as NativeText, Pressable, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Text as NativeText, type ViewStyle } from 'react-native';
 import { cn } from '@/shared/lib';
-import { useTheme } from '@/shared/theme';
+import { type ThemePalette, useTheme } from '@/shared/theme';
+import {
+  AnimatedPressable,
+  buildInteractiveMotionStyle,
+  useInteractivePressState,
+} from './pressable-motion';
 
 const sizeClass = {
-  sm: 'min-h-9 h-9 px-3 py-1.5 rounded',
-  md: 'min-h-11 h-11 px-4 py-2 rounded',
-  lg: 'min-h-12 h-12 px-5 py-2.5 rounded',
+  sm: 'min-h-10 h-10 px-3.5 py-2 rounded-xl',
+  md: 'min-h-12 h-12 px-4 py-2.5 rounded-xl',
+  lg: 'min-h-14 h-14 px-5 py-3 rounded-xl',
 } as const;
 
 const labelSizeClass = {
@@ -35,23 +40,104 @@ export type ButtonProps = {
 
 type ButtonVisual = { readonly bg: string; readonly border: string; readonly text: string };
 
-function buildButtonStyle(
-  visual: ButtonVisual,
-  elevated: boolean,
+function resolveButtonVisual(
+  variant: ButtonVariant,
+  palette: ThemePalette,
+  isInteractiveHighlight: boolean,
+): ButtonVisual {
+  const paletteMap: Record<ButtonVariant, ButtonVisual> = {
+    primary: {
+      bg: palette.brand,
+      border: palette.brand,
+      text: palette.brandForeground,
+    },
+    secondary: {
+      bg: palette.brandSoft,
+      border: isInteractiveHighlight ? palette.brand : palette.brandSoft,
+      text: palette.brand,
+    },
+    outline: {
+      bg: isInteractiveHighlight ? palette.surfaceMuted : palette.surface,
+      border: isInteractiveHighlight ? palette.brand : palette.borderStrong,
+      text: palette.textPrimary,
+    },
+    danger: {
+      bg: palette.status.errorBg,
+      border: palette.status.errorText,
+      text: palette.status.errorText,
+    },
+    ghost: {
+      bg: isInteractiveHighlight ? palette.brandSoft : 'transparent',
+      border: 'transparent',
+      text: palette.brand,
+    },
+    link: {
+      bg: 'transparent',
+      border: 'transparent',
+      text: palette.link,
+    },
+  };
+  return paletteMap[variant];
+}
+
+function resolveMotionNumber(
+  isPressed: boolean,
+  isHovered: boolean,
+  values: readonly [number, number, number],
+): number {
+  if (isPressed) {
+    return values[0];
+  }
+  return isHovered ? values[1] : values[2];
+}
+
+function buildShadowMetrics(
   brandShadowColor: string,
+  elevated: boolean,
+  isHovered: boolean,
+  isPressed: boolean,
 ): ViewStyle {
-  if (!elevated) {
-    return { backgroundColor: visual.bg, borderColor: visual.border };
+  if (elevated) {
+    return {
+      minHeight: 50,
+      shadowColor: brandShadowColor,
+      shadowOffset: { width: 0, height: isPressed ? 2 : 4 },
+      shadowOpacity: resolveMotionNumber(isPressed, isHovered, [0.2, 0.34, 0.28]),
+      shadowRadius: isHovered ? 10 : 8,
+      elevation: isPressed ? 2 : 4,
+    };
   }
   return {
-    backgroundColor: visual.bg,
-    borderColor: visual.border,
-    minHeight: 50,
     shadowColor: brandShadowColor,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.28,
-    shadowRadius: 8,
-    elevation: 4,
+    shadowOffset: { width: 0, height: isPressed ? 1 : 2 },
+    shadowOpacity: resolveMotionNumber(isPressed, isHovered, [0.12, 0.26, 0.18]),
+    shadowRadius: isHovered ? 7 : 5,
+    elevation: isPressed ? 1 : 2,
+  };
+}
+
+function buildButtonStyle({
+  visual,
+  variant,
+  elevated,
+  isHovered,
+  isPressed,
+  brandShadowColor,
+}: {
+  readonly visual: ButtonVisual;
+  readonly variant: ButtonVariant;
+  readonly elevated: boolean;
+  readonly isHovered: boolean;
+  readonly isPressed: boolean;
+  readonly brandShadowColor: string;
+}): ViewStyle {
+  const base: ViewStyle = { backgroundColor: visual.bg, borderColor: visual.border };
+  if (!elevated && variant !== 'primary') {
+    return base;
+  }
+  return {
+    ...base,
+    ...buildShadowMetrics(brandShadowColor, elevated, isHovered, isPressed),
   };
 }
 
@@ -71,61 +157,51 @@ export function Button({
 }: ButtonProps) {
   const { palette } = useTheme();
   const isDisabled = disabled || loading;
-
-  const paletteMap: Record<
-    ButtonVariant,
-    { readonly bg: string; readonly border: string; readonly text: string }
-  > = {
-    primary: {
-      bg: palette.brand,
-      border: palette.brand,
-      text: palette.brandForeground,
-    },
-    secondary: {
-      bg: palette.brandSoft,
-      border: palette.brandSoft,
-      text: palette.brand,
-    },
-    outline: {
-      bg: palette.surface,
-      border: palette.borderStrong,
-      text: palette.textPrimary,
-    },
-    danger: {
-      bg: palette.status.errorBg,
-      border: palette.status.errorText,
-      text: palette.status.errorText,
-    },
-    ghost: {
-      bg: 'transparent',
-      border: 'transparent',
-      text: palette.brand,
-    },
-    link: {
-      bg: 'transparent',
-      border: 'transparent',
-      text: palette.link,
-    },
-  };
-
-  const visual = paletteMap[variant];
+  const motion = useInteractivePressState(isDisabled);
+  const visual = resolveButtonVisual(
+    variant,
+    palette,
+    !isDisabled && (motion.isHovered || motion.isPressed),
+  );
+  const baseStyle = buildButtonStyle({
+    visual,
+    variant,
+    elevated,
+    isHovered: motion.isHovered,
+    isPressed: motion.isPressed,
+    brandShadowColor: palette.brand,
+  });
+  const motionStyle = buildInteractiveMotionStyle({
+    isPressed: motion.isPressed,
+    isHovered: motion.isHovered,
+    disabled: isDisabled,
+    reducedMotion: motion.reducedMotion,
+    pressScale: 0.97,
+    hoverScale: 1.015,
+    activeOpacity: 0.88,
+  });
 
   return (
-    <Pressable
+    <AnimatedPressable
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       disabled={isDisabled}
       onPress={onPress}
+      onPressIn={motion.pressHandlers.onPressIn}
+      onPressOut={motion.pressHandlers.onPressOut}
+      onHoverIn={motion.pressHandlers.onHoverIn}
+      onHoverOut={motion.pressHandlers.onHoverOut}
       hitSlop={8}
+      pressRetentionOffset={12}
       className={cn(
-        'flex-row items-center justify-center gap-2 border active:opacity-80',
+        'flex-row items-center justify-center gap-2 border',
         sizeClass[size],
         isDisabled && 'opacity-50',
         className,
       )}
-      style={buildButtonStyle(visual, elevated, palette.brand)}
+      style={[baseStyle, motionStyle]}
     >
       {loading ? <ActivityIndicator size="small" color={visual.text} /> : null}
       {!loading && icon ? icon : null}
@@ -136,6 +212,6 @@ export function Button({
         {label}
       </NativeText>
       {!loading && trailingIcon ? trailingIcon : null}
-    </Pressable>
+    </AnimatedPressable>
   );
 }

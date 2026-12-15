@@ -10,6 +10,7 @@ export {
   useConsignmentHistory,
 } from './useConsignmentHistory';
 export { type UseCountdownResult, useCountdown } from './useCountdown';
+export { useDeferredMount } from './useDeferredMount';
 export {
   DEFAULT_DRAFT_DEBOUNCE_MS,
   type UseDraftPersistenceOptions,

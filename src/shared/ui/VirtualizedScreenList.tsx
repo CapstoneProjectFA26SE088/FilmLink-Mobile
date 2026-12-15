@@ -1,6 +1,7 @@
-import { FlashList, type ListRenderItem } from '@shopify/flash-list';
-import type { ComponentType, ReactElement, ReactNode } from 'react';
+import { FlashList, type ListRenderItem, type ListRenderItemInfo } from '@shopify/flash-list';
+import { type ComponentType, type ReactElement, type ReactNode, useCallback } from 'react';
 import { RefreshControl, View } from 'react-native';
+import { cn } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
 import { Screen } from './Screen';
 
@@ -17,6 +18,7 @@ export type VirtualizedScreenListProps<TItem> = {
   readonly data: readonly TItem[];
   readonly renderItem: ListRenderItem<TItem>;
   readonly keyExtractor: (item: TItem, index: number) => string;
+  readonly numColumns?: number;
   readonly ListHeaderComponent?: SlotComponent;
   readonly ListFooterComponent?: SlotComponent;
   readonly ListEmptyComponent?: SlotComponent;
@@ -43,6 +45,7 @@ export function VirtualizedScreenList<TItem>({
   data,
   renderItem,
   keyExtractor,
+  numColumns = 1,
   ListHeaderComponent,
   ListFooterComponent,
   ListEmptyComponent,
@@ -54,6 +57,17 @@ export function VirtualizedScreenList<TItem>({
   extraData,
 }: VirtualizedScreenListProps<TItem>) {
   const { palette } = useTheme();
+  const isGrid = numColumns > 1;
+
+  const gridRenderItem = useCallback(
+    (info: ListRenderItemInfo<TItem>) => {
+      const columnIndex = info.index % numColumns;
+      const gutterClass =
+        columnIndex === 0 ? 'pr-1.5' : columnIndex === numColumns - 1 ? 'pl-1.5' : 'px-1.5';
+      return <View className={cn('flex-1 pb-3', gutterClass)}>{renderItem(info)}</View>;
+    },
+    [numColumns, renderItem],
+  );
 
   return (
     <Screen
@@ -68,12 +82,13 @@ export function VirtualizedScreenList<TItem>({
         <FlashList
           testID={listTestID ?? `${testID}.list`}
           data={data}
-          renderItem={renderItem}
+          numColumns={numColumns}
+          renderItem={isGrid ? gridRenderItem : renderItem}
           keyExtractor={keyExtractor}
           ListHeaderComponent={ListHeaderComponent}
           ListFooterComponent={ListFooterComponent}
           ListEmptyComponent={ListEmptyComponent}
-          ItemSeparatorComponent={ItemSeparatorComponent}
+          ItemSeparatorComponent={isGrid ? null : ItemSeparatorComponent}
           keyboardShouldPersistTaps="handled"
           extraData={extraData}
           onEndReached={onEndReached}

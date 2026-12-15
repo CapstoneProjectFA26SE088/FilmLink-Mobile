@@ -34,6 +34,9 @@ export function useTabScreenTheme(): TabsOptions {
   const { palette } = useTheme();
   return {
     headerShown: false,
+    lazy: true,
+    freezeOnBlur: true,
+    animation: 'none',
     tabBarShowLabel: false,
     tabBarActiveTintColor: palette.brand,
     tabBarInactiveTintColor: palette.textSecondary,
@@ -54,6 +57,7 @@ export function useRootStackOptions() {
   const { palette } = useTheme();
   return {
     headerShown: false,
+    freezeOnBlur: true,
     contentStyle: { backgroundColor: palette.background },
   } as const;
 }
