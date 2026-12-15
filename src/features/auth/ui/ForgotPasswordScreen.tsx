@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { filmLinkApi } from '@/shared/api';
-import { OtpPurpose } from '@/shared/domain';
+import { OtpPurpose, validateForgotPasswordFields } from '@/shared/domain';
 import {
   Alert,
   Badge,
@@ -33,7 +33,7 @@ function ForgotPasswordHeader() {
       </HStack>
 
       <VStack gap="sm" align="center">
-        <BrandMark testID="auth.forgot.brand-mark" variant="tile" />
+        <BrandMark testID="auth.forgot.brand-mark" variant="badge" />
         <Text variant="title" accessibilityRole="header" className="text-center">
           Quên mật khẩu
         </Text>
@@ -47,15 +47,19 @@ function ForgotPasswordHeader() {
 
 export function ForgotPasswordScreen() {
   const [email, setEmail] = useState('');
+  const [emailError, setEmailError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async () => {
     const trimmed = email.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
-      setError('Vui lòng nhập địa chỉ email hợp lệ.');
+    const fieldErrors = validateForgotPasswordFields(trimmed);
+    if (fieldErrors.email) {
+      setEmailError(fieldErrors.email);
+      setError(null);
       return;
     }
+    setEmailError(null);
     setError(null);
     setLoading(true);
     try {
@@ -88,9 +92,11 @@ export function ForgotPasswordScreen() {
               icon={<Icon name="mail-outline" size="sm" tone="muted" />}
               value={email}
               onChangeText={(text) => {
+                setEmailError(null);
                 setError(null);
                 setEmail(text);
               }}
+              error={emailError}
               keyboardType="email-address"
               autoCapitalize="none"
               placeholder="name@filmlink.vn"

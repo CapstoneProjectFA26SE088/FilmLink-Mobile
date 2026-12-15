@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { filmLinkApi } from '@/shared/api';
+import { validateResetPasswordFields } from '@/shared/domain';
 import { firstRouteParam, type RawRouteParam } from '@/shared/lib';
 import {
   Alert,
@@ -16,7 +17,8 @@ import {
   Text,
   VStack,
 } from '@/shared/ui';
-import { mapAuthErrorMessage, validateResetPasswordInput } from '../model/auth';
+import { mapAuthErrorMessage } from '../model/auth';
+import { PasswordRequirements } from './PasswordRequirements';
 
 function ResetPasswordHeader({ email }: { readonly email: string }) {
   return (
@@ -33,7 +35,7 @@ function ResetPasswordHeader({ email }: { readonly email: string }) {
       </HStack>
 
       <VStack gap="sm" align="center">
-        <BrandMark testID="auth.reset.brand-mark" variant="tile" />
+        <BrandMark testID="auth.reset.brand-mark" variant="badge" />
         <Text variant="title" accessibilityRole="header" className="text-center">
           Tạo mật khẩu mới
         </Text>
@@ -57,20 +59,33 @@ export function ResetPasswordScreen() {
   const email = firstRouteParam(params.email) ?? 'tài khoản của bạn';
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Readonly<Record<string, string>>>({});
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  const clearFieldError = (field: string) => {
+    setError(null);
+    if (field in fieldErrors) {
+      const next = { ...fieldErrors };
+      delete next[field];
+      setFieldErrors(next);
+    }
+  };
+
   const handleReset = async () => {
-    const validationError = validateResetPasswordInput(newPassword, confirmPassword);
-    if (validationError) {
-      setError(validationError);
+    const validationErrors = validateResetPasswordFields(newPassword, confirmPassword);
+    if (Object.keys(validationErrors).length > 0) {
+      setFieldErrors(validationErrors);
+      setError(null);
       return;
     }
     const token = firstRouteParam(params.resetToken);
     if (!token) {
+      setFieldErrors({});
       setError('Mã xác thực đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.');
       return;
     }
+    setFieldErrors({});
     setError(null);
     setLoading(true);
     try {
@@ -92,21 +107,28 @@ export function ResetPasswordScreen() {
           <VStack gap="md">
             {error ? <Alert testID="auth.reset.error" tone="danger" message={error} /> : null}
 
-            <Input
-              testID="auth.reset.password"
-              label="Mật khẩu mới"
-              required
-              helperText="(chữ + số, ≥ 8 ký tự)"
-              icon={<Icon name="lock-closed-outline" size="sm" tone="muted" />}
-              value={newPassword}
-              onChangeText={(text) => {
-                setError(null);
-                setNewPassword(text);
-              }}
-              secureTextEntry
-              autoCapitalize="none"
-              placeholder="Tối thiểu 8 ký tự"
-            />
+            <VStack gap="xs">
+              <Input
+                testID="auth.reset.password"
+                label="Mật khẩu mới"
+                required
+                icon={<Icon name="lock-closed-outline" size="sm" tone="muted" />}
+                value={newPassword}
+                onChangeText={(text) => {
+                  clearFieldError('newPassword');
+                  setNewPassword(text);
+                }}
+                error={fieldErrors.newPassword}
+                secureTextEntry
+                autoCapitalize="none"
+                placeholder="Tối thiểu 8 ký tự"
+              />
+              <PasswordRequirements
+                testID="auth.reset.password-requirements"
+                password={newPassword}
+              />
+            </VStack>
+
             <Input
               testID="auth.reset.confirm"
               label="Xác nhận mật khẩu mới"
@@ -115,9 +137,10 @@ export function ResetPasswordScreen() {
               icon={<Icon name="lock-closed-outline" size="sm" tone="muted" />}
               value={confirmPassword}
               onChangeText={(text) => {
-                setError(null);
+                clearFieldError('confirmPassword');
                 setConfirmPassword(text);
               }}
+              error={fieldErrors.confirmPassword}
               secureTextEntry
               autoCapitalize="none"
               placeholder="Nhập lại mật khẩu mới"

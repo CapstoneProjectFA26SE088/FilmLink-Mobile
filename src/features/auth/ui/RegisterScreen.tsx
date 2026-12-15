@@ -1,29 +1,31 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { filmLinkApi } from '@/shared/api';
-import { OtpPurpose, validateRegistrationForm } from '@/shared/domain';
+import {
+  DEFAULT_PHONE_COUNTRY,
+  OtpPurpose,
+  type PhoneCountryCode,
+  validateRegisterFields,
+} from '@/shared/domain';
 import { getFieldErrors } from '@/shared/lib';
 import {
   Alert,
+  Badge,
   BrandMark,
   Button,
   Card,
   Checkbox,
-  Divider,
   HStack,
   Icon,
   IconButton,
   Input,
+  PhoneInput,
   Screen,
   Text,
   VStack,
 } from '@/shared/ui';
-import { mapAuthErrorMessage } from '../model/auth';
-
-const SOCIAL_REGISTER_NOTICE: Record<'google' | 'apple', string> = {
-  google: 'Đăng ký nhanh bằng Google sẽ sớm được hỗ trợ. Vui lòng tạo tài khoản bằng email.',
-  apple: 'Đăng ký nhanh bằng Apple sẽ sớm được hỗ trợ. Vui lòng tạo tài khoản bằng email.',
-};
+import { mapAuthError } from '../model/auth';
+import { PasswordRequirements } from './PasswordRequirements';
 
 function RegisterBrandHeader() {
   return (
@@ -35,11 +37,12 @@ function RegisterBrandHeader() {
           accessibilityLabel="Quay lại"
           onPress={() => router.back()}
         />
+        <Badge label="Bước 1 / 2" tone="brand" dot className="self-center" />
         <HStack className="h-11 w-11">{null}</HStack>
       </HStack>
 
       <VStack gap="sm" align="center">
-        <BrandMark testID="auth.register.brand-mark" variant="tile" />
+        <BrandMark testID="auth.register.brand-mark" variant="badge" />
         <Text variant="title" accessibilityRole="header" className="text-center">
           Tạo tài khoản mới
         </Text>
@@ -54,60 +57,84 @@ function RegisterBrandHeader() {
   );
 }
 
+function applyRegisterApiError(
+  err: unknown,
+  setFieldErrors: (next: Readonly<Record<string, string>>) => void,
+  setError: (next: string | null) => void,
+  setShowDuplicateLoginCta: (show: boolean) => void,
+) {
+  const apiFieldErrors = getFieldErrors(err);
+  const mapped = mapAuthError(err);
+  if (mapped.kind === 'duplicate_email') {
+    setFieldErrors({ ...apiFieldErrors, email: mapped.message });
+    setShowDuplicateLoginCta(true);
+    setError(null);
+    return;
+  }
+  setShowDuplicateLoginCta(false);
+  setFieldErrors(apiFieldErrors);
+  if (Object.keys(apiFieldErrors).length > 0) {
+    const firstFieldError = Object.values(apiFieldErrors)[0];
+    setError(
+      mapped.kind !== 'validation' && mapped.message !== firstFieldError ? mapped.message : null,
+    );
+    return;
+  }
+  setError(mapped.message);
+}
+
 export function RegisterScreen() {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
-  const [phoneNumber, setPhoneNumber] = useState('');
+  const [countryCode, setCountryCode] = useState<PhoneCountryCode>(DEFAULT_PHONE_COUNTRY);
+  const [phoneRaw, setPhoneRaw] = useState('');
+  const [phoneE164, setPhoneE164] = useState<string | undefined>(undefined);
   const [password, setPassword] = useState('');
   const [acceptedTerms, setAcceptedTerms] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [fieldErrors, setFieldErrors] = useState<Readonly<Record<string, string>>>({});
+  const [showDuplicateLoginCta, setShowDuplicateLoginCta] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const clearFeedback = () => {
-    setError(null);
-    setNotice(null);
-  };
-
   const clearFieldError = (field: string) => {
-    clearFeedback();
-    setFieldErrors((prev) => {
-      if (!(field in prev)) {
-        return prev;
-      }
-      const next = { ...prev };
+    setError(null);
+    if (field === 'email') {
+      setShowDuplicateLoginCta(false);
+    }
+    if (field in fieldErrors) {
+      const next = { ...fieldErrors };
       delete next[field];
-      return next;
-    });
+      setFieldErrors(next);
+    }
   };
 
   const handleRegister = async () => {
     const trimmedName = fullName.trim();
     const trimmedEmail = email.trim();
-    const normalizedPhone = phoneNumber.replace(/\s+/g, '');
-    setNotice(null);
-    const validationError = validateRegistrationForm({
+    const validationErrors = validateRegisterFields({
       fullName: trimmedName,
       email: trimmedEmail,
-      phoneNumber: normalizedPhone || undefined,
+      phoneNumber: phoneRaw.trim() || undefined,
+      countryCode,
       password,
       acceptedTerms,
     });
-    if (validationError) {
-      setError(validationError);
-      setFieldErrors({});
+    if (Object.keys(validationErrors).length > 0) {
+      setFieldErrors(validationErrors);
+      setError(null);
+      setShowDuplicateLoginCta(false);
       return;
     }
     setError(null);
     setFieldErrors({});
+    setShowDuplicateLoginCta(false);
     setLoading(true);
     try {
       await filmLinkApi.register({
         email: trimmedEmail,
         password,
         fullName: trimmedName,
-        phoneNumber: normalizedPhone || undefined,
+        phoneNumber: phoneE164 || undefined,
         termsAccepted: true,
       });
       router.push({
@@ -119,16 +146,10 @@ export function RegisterScreen() {
         },
       });
     } catch (err) {
-      setFieldErrors(getFieldErrors(err));
-      setError(mapAuthErrorMessage(err));
+      applyRegisterApiError(err, setFieldErrors, setError, setShowDuplicateLoginCta);
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleSocialRegister = (provider: 'google' | 'apple') => {
-    setError(null);
-    setNotice(SOCIAL_REGISTER_NOTICE[provider]);
   };
 
   return (
@@ -139,13 +160,12 @@ export function RegisterScreen() {
         <Card className="w-full">
           <VStack gap="md">
             {error ? <Alert testID="auth.register.error" tone="danger" message={error} /> : null}
-            {notice ? <Alert testID="auth.register.notice" tone="info" message={notice} /> : null}
 
             <Input
               testID="auth.register.name"
               label="Họ và tên"
               required
-              helperText="(2–100 ký tự)"
+              helperText="2–100 ký tự"
               value={fullName}
               onChangeText={(text) => {
                 clearFieldError('fullName');
@@ -155,58 +175,82 @@ export function RegisterScreen() {
               placeholder="Minh Khôi Analog"
               icon={<Icon name="person-outline" size="sm" tone="secondary" />}
             />
-            <Input
-              testID="auth.register.email"
-              label="Email"
-              required
-              helperText="Dùng nhận ảnh tráng scan"
-              value={email}
-              onChangeText={(text) => {
-                clearFieldError('email');
-                setEmail(text);
-              }}
-              error={fieldErrors.email}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              placeholder="name@filmlink.vn"
-              icon={<Icon name="mail-outline" size="sm" tone="secondary" />}
-            />
-            <Input
+
+            <VStack gap="xs">
+              <Input
+                testID="auth.register.email"
+                label="Email"
+                required
+                helperText="Dùng nhận ảnh tráng scan"
+                value={email}
+                onChangeText={(text) => {
+                  clearFieldError('email');
+                  setEmail(text);
+                }}
+                error={fieldErrors.email}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                placeholder="name@filmlink.vn"
+                icon={<Icon name="mail-outline" size="sm" tone="secondary" />}
+              />
+              {showDuplicateLoginCta ? (
+                <HStack justify="start">
+                  <Button
+                    testID="auth.register.duplicate-login"
+                    label="Đăng nhập ngay"
+                    variant="link"
+                    size="sm"
+                    underline
+                    className="px-0"
+                    onPress={() => router.replace('/(auth)/login')}
+                  />
+                </HStack>
+              ) : null}
+            </VStack>
+
+            <PhoneInput
               testID="auth.register.phone"
               label="Số điện thoại"
-              helperText="(tùy chọn, 10–12 số)"
-              prefixLabel="VN +84"
-              value={phoneNumber}
-              onChangeText={(text) => {
+              helperText="Tùy chọn"
+              countryCode={countryCode}
+              value={phoneRaw}
+              onChange={({ raw, countryCode: nextCountry, e164 }) => {
                 clearFieldError('phoneNumber');
-                setPhoneNumber(text);
+                setCountryCode(nextCountry);
+                setPhoneRaw(raw);
+                setPhoneE164(e164);
               }}
               error={fieldErrors.phoneNumber}
-              keyboardType="phone-pad"
-              placeholder="0908 123 456"
             />
-            <Input
-              testID="auth.register.password"
-              label="Mật khẩu"
-              required
-              helperText="(chữ + số, ≥ 8 ký tự)"
-              value={password}
-              onChangeText={(text) => {
-                clearFieldError('password');
-                setPassword(text);
-              }}
-              error={fieldErrors.password}
-              secureTextEntry
-              autoCapitalize="none"
-              placeholder="Tối thiểu 8 ký tự"
-              icon={<Icon name="lock-closed-outline" size="sm" tone="secondary" />}
-            />
+
+            <VStack gap="xs">
+              <Input
+                testID="auth.register.password"
+                label="Mật khẩu"
+                required
+                value={password}
+                onChangeText={(text) => {
+                  clearFieldError('password');
+                  setPassword(text);
+                }}
+                error={fieldErrors.password}
+                secureTextEntry
+                autoCapitalize="none"
+                placeholder="Tối thiểu 8 ký tự"
+                icon={<Icon name="lock-closed-outline" size="sm" tone="secondary" />}
+              />
+              <PasswordRequirements
+                testID="auth.register.password-requirements"
+                password={password}
+              />
+            </VStack>
 
             <Checkbox
               testID="auth.register.terms"
               checked={acceptedTerms}
+              error={fieldErrors.acceptedTerms}
               onToggle={() => {
-                clearFeedback();
+                clearFieldError('acceptedTerms');
                 setAcceptedTerms((prev) => !prev);
               }}
               accessibilityLabel="Tôi đồng ý với Điều khoản dịch vụ và Chính sách bảo mật của FilmLink"
@@ -231,32 +275,10 @@ export function RegisterScreen() {
               size="lg"
               elevated
               loading={loading}
+              disabled={loading}
               trailingIcon={<Icon name="arrow-forward" size="sm" tone="inverse" />}
               onPress={() => void handleRegister()}
             />
-
-            <Divider label="HOẶC ĐĂNG KÝ NHANH" />
-
-            <HStack gap="sm">
-              <Button
-                testID="auth.register.google"
-                label="Google"
-                variant="outline"
-                size="lg"
-                className="flex-1"
-                icon={<Icon name="logo-google" size="sm" tone="default" />}
-                onPress={() => handleSocialRegister('google')}
-              />
-              <Button
-                testID="auth.register.apple"
-                label="Apple"
-                variant="outline"
-                size="lg"
-                className="flex-1"
-                icon={<Icon name="logo-apple" size="sm" tone="default" />}
-                onPress={() => handleSocialRegister('apple')}
-              />
-            </HStack>
           </VStack>
         </Card>
 

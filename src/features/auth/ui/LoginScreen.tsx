@@ -8,15 +8,15 @@ import {
   sessionManager,
   type TokenResponse,
 } from '@/shared/api';
-import { ErrorCode, OtpPurpose, setAuthUser, validateLoginCredentials } from '@/shared/domain';
+import { ErrorCode, OtpPurpose, setAuthUser, validateLoginFields } from '@/shared/domain';
 import { useCountdown } from '@/shared/hooks';
 import { hasErrorCode } from '@/shared/lib';
 import {
   Alert,
+  Badge,
   BrandMark,
   Button,
   Card,
-  Divider,
   HStack,
   Icon,
   Input,
@@ -25,91 +25,210 @@ import {
   VStack,
 } from '@/shared/ui';
 import {
-  mapAuthErrorMessage,
+  formatCountdownMmSs,
+  LOCKOUT_DEFAULT_SECONDS,
+  mapAuthError,
   userAccountFromResponse,
   userAccountFromSession,
 } from '../model/auth';
 
-const SOCIAL_PENDING_NOTICE: Record<'google' | 'apple', string> = {
-  google: 'Đăng nhập bằng Google sẽ sớm được hỗ trợ. Vui lòng dùng email và mật khẩu.',
-  apple: 'Đăng nhập bằng Apple sẽ sớm được hỗ trợ. Vui lòng dùng email và mật khẩu.',
-};
+type SessionPersistOutcome =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly kind: 'role' | 'session'; readonly message: string };
 
-async function persistLoginSession(tokens: TokenResponse): Promise<string | null> {
+async function persistLoginSession(tokens: TokenResponse): Promise<SessionPersistOutcome> {
   const claims = decodeAccessTokenClaims(tokens.accessToken);
-  if (!claims || !isSupportedMobileRole(claims.role)) {
-    return 'Ứng dụng di động FilmLink chỉ hỗ trợ tài khoản Nhiếp ảnh gia và Chuyên gia. Vui lòng đăng nhập trên giao diện Web quản trị.';
+  if (!claims) {
+    return {
+      ok: false,
+      kind: 'session',
+      message: 'Không thể khởi tạo phiên đăng nhập. Vui lòng thử lại.',
+    };
+  }
+  if (!isSupportedMobileRole(claims.role)) {
+    return {
+      ok: false,
+      kind: 'role',
+      message:
+        'Tài khoản Lab hoặc Quản trị viên hoạt động trên cổng Web FilmLink. Ứng dụng di động dành cho Nhiếp ảnh gia và Chuyên gia.',
+    };
   }
   const session = sessionFromTokenResponse(tokens);
   if (!session) {
-    return 'Không thể khởi tạo phiên đăng nhập. Vui lòng thử lại.';
+    return {
+      ok: false,
+      kind: 'session',
+      message: 'Không thể khởi tạo phiên đăng nhập. Vui lòng thử lại.',
+    };
   }
   await sessionManager.saveSession(session);
   const profile = await filmLinkApi.getMyAccount().catch(() => null);
   setAuthUser(profile ? userAccountFromResponse(profile) : userAccountFromSession(session));
+  return { ok: true };
+}
+
+function LoginFeedbackBanner({
+  isCurrentEmailLocked,
+  lockSeconds,
+  unverifiedEmail,
+  notice,
+  error,
+}: {
+  readonly isCurrentEmailLocked: boolean;
+  readonly lockSeconds: number;
+  readonly unverifiedEmail: string | null;
+  readonly notice: string | null;
+  readonly error: string | null;
+}) {
+  if (isCurrentEmailLocked) {
+    return (
+      <Alert
+        testID="auth.login.lock-countdown"
+        tone="warning"
+        title="Tài khoản tạm thời bị khóa"
+        badge={<Badge label={formatCountdownMmSs(lockSeconds)} tone="warning" tabularNums />}
+        message="Bạn đã nhập sai mật khẩu quá nhiều lần. Vui lòng chờ hết thời gian khóa hoặc đặt lại mật khẩu."
+        action={
+          <Button
+            testID="auth.login.lock-reset"
+            label="Đặt lại mật khẩu"
+            variant="outline"
+            size="sm"
+            onPress={() => router.push('/(auth)/forgot-password')}
+          />
+        }
+      />
+    );
+  }
+  if (unverifiedEmail) {
+    return (
+      <Alert
+        testID="auth.login.unverified-banner"
+        tone="warning"
+        title="Email chưa được xác thực"
+        message="Tài khoản của bạn cần xác thực mã OTP trước khi đăng nhập."
+        action={
+          <Button
+            testID="auth.login.unverified-prompt"
+            label="Xác thực mã OTP ngay"
+            variant="outline"
+            size="sm"
+            onPress={() =>
+              router.push({
+                pathname: '/(auth)/verify-otp',
+                params: {
+                  email: unverifiedEmail,
+                  purpose: OtpPurpose.EMAIL_VERIFICATION,
+                  cooldownSeconds: '0',
+                },
+              })
+            }
+          />
+        }
+      />
+    );
+  }
+  if (notice) {
+    return (
+      <Alert
+        testID="auth.login.notice"
+        tone="info"
+        title="Tài khoản cổng Web quản trị"
+        message={notice}
+      />
+    );
+  }
+  if (error) {
+    return <Alert testID="auth.login.error" tone="danger" message={error} />;
+  }
   return null;
 }
 
 export function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Readonly<Record<string, string>>>({});
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
-  const { seconds: lockSeconds, restart: restartLockCountdown } = useCountdown(0);
+  const [lockedEmail, setLockedEmail] = useState<string | null>(null);
+  const {
+    seconds: lockSeconds,
+    isExpired: isLockExpired,
+    restart: restartLockCountdown,
+  } = useCountdown(0);
 
-  const clearFeedback = () => {
+  const normalizedEmail = email.trim().toLowerCase();
+  const isCurrentEmailLocked =
+    !isLockExpired && lockedEmail !== null && normalizedEmail === lockedEmail;
+
+  const clearFeedback = (field?: string) => {
     setError(null);
     setNotice(null);
+    if (field && field in fieldErrors) {
+      const next = { ...fieldErrors };
+      delete next[field];
+      setFieldErrors(next);
+    }
+  };
+
+  const applyLoginError = (err: unknown, attemptedEmail: string) => {
+    const mapped = mapAuthError(err);
+    if (hasErrorCode(err, ErrorCode.ACCOUNT_NOT_VERIFIED)) {
+      setUnverifiedEmail(attemptedEmail);
+      setError(null);
+      return;
+    }
+    if (mapped.kind === 'locked_temporary') {
+      setLockedEmail(attemptedEmail.toLowerCase());
+      restartLockCountdown(mapped.retryAfterSeconds ?? LOCKOUT_DEFAULT_SECONDS);
+      setError(null);
+      return;
+    }
+    setError(mapped.message);
   };
 
   const handleLiveLogin = async () => {
     const trimmedEmail = email.trim();
-    const validationError = validateLoginCredentials(trimmedEmail, password);
     setNotice(null);
-    if (validationError) {
-      setError(validationError);
+    if (isCurrentEmailLocked) {
       return;
     }
-    if (lockSeconds > 0) {
-      setError(`Tài khoản tạm thời bị khóa. Vui lòng thử lại sau ${lockSeconds} giây.`);
+    const validationErrors = validateLoginFields(trimmedEmail, password);
+    if (Object.keys(validationErrors).length > 0) {
+      setFieldErrors(validationErrors);
+      setError(null);
       return;
     }
+    setFieldErrors({});
     setError(null);
     setUnverifiedEmail(null);
     setLoading(true);
     try {
       const tokens = await filmLinkApi.login({ email: trimmedEmail, password });
-      const sessionError = await persistLoginSession(tokens);
-      if (sessionError) {
-        setError(sessionError);
+      const outcome = await persistLoginSession(tokens);
+      if (!outcome.ok) {
+        if (outcome.kind === 'role') {
+          setNotice(outcome.message);
+        } else {
+          setError(outcome.message);
+        }
         return;
       }
       router.replace('/(tabs)');
     } catch (err) {
-      if (hasErrorCode(err, ErrorCode.ACCOUNT_NOT_VERIFIED)) {
-        setUnverifiedEmail(trimmedEmail);
-      }
-      if (hasErrorCode(err, ErrorCode.ACCOUNT_TEMPORARILY_LOCKED)) {
-        restartLockCountdown(900);
-      }
-      setError(mapAuthErrorMessage(err));
+      applyLoginError(err, trimmedEmail);
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleSocialLogin = (provider: 'google' | 'apple') => {
-    setError(null);
-    setNotice(SOCIAL_PENDING_NOTICE[provider]);
   };
 
   return (
     <Screen testID="auth.login.screen" scroll centerContent>
       <VStack gap="lg" className="w-full max-w-sm self-center">
         <VStack gap="sm" align="center">
-          <BrandMark testID="auth.login.brand-mark" />
+          <BrandMark testID="auth.login.brand-mark" variant="badge" />
           <Text variant="caption" tone="link" className="mt-1 tracking-widest">
             FILMLINK
           </Text>
@@ -123,46 +242,24 @@ export function LoginScreen() {
 
         <Card className="w-full">
           <VStack gap="md">
-            {error ? (
-              <Alert testID="auth.login.error" tone="danger">
-                {error}
-              </Alert>
-            ) : null}
-            {lockSeconds > 0 ? (
-              <Alert
-                testID="auth.login.lock-countdown"
-                tone="warning"
-                message={`Tài khoản bị khóa: ${Math.floor(lockSeconds / 60)} phút ${lockSeconds % 60} giây`}
-              />
-            ) : null}
-            {notice ? (
-              <Alert testID="auth.login.notice" tone="info">
-                {notice}
-              </Alert>
-            ) : null}
-            {unverifiedEmail ? (
-              <Button
-                testID="auth.login.unverified-prompt"
-                label="Tài khoản chưa xác thực. Nhấn để nhập mã OTP"
-                variant="outline"
-                onPress={() =>
-                  router.push({
-                    pathname: '/(auth)/verify-otp',
-                    params: { email: unverifiedEmail, purpose: OtpPurpose.EMAIL_VERIFICATION },
-                  })
-                }
-              />
-            ) : null}
+            <LoginFeedbackBanner
+              isCurrentEmailLocked={isCurrentEmailLocked}
+              lockSeconds={lockSeconds}
+              unverifiedEmail={unverifiedEmail}
+              notice={notice}
+              error={error}
+            />
 
             <Input
               testID="auth.login.email"
               label="Email"
               value={email}
               onChangeText={(text) => {
-                clearFeedback();
+                clearFeedback('email');
                 setUnverifiedEmail(null);
                 setEmail(text);
               }}
+              error={fieldErrors.email}
               keyboardType="email-address"
               autoCapitalize="none"
               placeholder="vidu@email.com"
@@ -173,10 +270,12 @@ export function LoginScreen() {
                 testID="auth.login.password"
                 label="Mật khẩu"
                 value={password}
+                disabled={isCurrentEmailLocked}
                 onChangeText={(text) => {
-                  clearFeedback();
+                  clearFeedback('password');
                   setPassword(text);
                 }}
+                error={fieldErrors.password}
                 secureTextEntry
                 autoCapitalize="none"
                 placeholder="Tối thiểu 8 ký tự"
@@ -200,32 +299,9 @@ export function LoginScreen() {
               variant="primary"
               size="lg"
               loading={loading}
-              disabled={lockSeconds > 0}
+              disabled={isCurrentEmailLocked || loading}
               onPress={() => void handleLiveLogin()}
             />
-
-            <Divider label="HOẶC ĐĂNG NHẬP BẰNG" />
-
-            <HStack gap="sm">
-              <Button
-                testID="auth.login.google"
-                label="Google"
-                variant="outline"
-                size="lg"
-                className="flex-1"
-                icon={<Icon name="logo-google" size="sm" tone="default" />}
-                onPress={() => handleSocialLogin('google')}
-              />
-              <Button
-                testID="auth.login.apple"
-                label="Apple"
-                variant="outline"
-                size="lg"
-                className="flex-1"
-                icon={<Icon name="logo-apple" size="sm" tone="default" />}
-                onPress={() => handleSocialLogin('apple')}
-              />
-            </HStack>
           </VStack>
         </Card>
 
