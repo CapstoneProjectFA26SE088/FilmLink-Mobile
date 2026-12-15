@@ -69,7 +69,8 @@
         }
       ],
       "./plugins/with-android-security.js",
-      "expo-image"
+      "expo-image",
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true
