@@ -33,6 +33,8 @@ import {
   ConsignmentSaleResponseSchema,
   ConsignmentSlotListSchema,
   type ConsignmentSlotResponse,
+  type CounterPriceOfferRequest,
+  CounterPriceOfferRequestSchema,
   type CreateConsignmentBookingRequest,
   CreateConsignmentBookingRequestSchema,
   type CreateConsignmentPurchaseRequest,
@@ -121,6 +123,8 @@ import {
   RegisterPushTokenRequestSchema,
   type RegisterRequest,
   RegisterRequestSchema,
+  type RejectPriceOfferRequest,
+  RejectPriceOfferRequestSchema,
   type ResendOtpRequest,
   ResendOtpRequestSchema,
   type ResetPasswordRequest,
@@ -167,6 +171,8 @@ import {
   UnlockNegativePreviewDownloadResponseSchema,
   type UnreadNotificationCountResponse,
   UnreadNotificationCountResponseSchema,
+  type UpdateAccountRequest,
+  UpdateAccountRequestSchema,
   type UpdatePayoutAccountRequest,
   UpdatePayoutAccountRequestSchema,
   type UserAccountResponse,
@@ -206,6 +212,7 @@ export type FilmLinkApi = {
   ) => Promise<ResetTokenResponse>;
   readonly resetPassword: (payload: ResetPasswordRequest) => Promise<undefined>;
   readonly getMyAccount: () => Promise<UserAccountResponse>;
+  readonly updateMyAccount: (payload: UpdateAccountRequest) => Promise<UserAccountResponse>;
   readonly changeMyPassword: (payload: ChangePasswordRequest) => Promise<undefined>;
   readonly fetchFilmFormats: () => Promise<readonly FilmFormatResponse[]>;
   readonly fetchFilmProcesses: () => Promise<readonly FilmProcessResponse[]>;
@@ -310,6 +317,14 @@ export type FilmLinkApi = {
     payload: CreateConsignmentBookingRequest,
   ) => Promise<ConsignmentBookingResponse>;
   readonly acceptConsignmentOffer: (offerId: number) => Promise<PriceOfferResponse>;
+  readonly counterConsignmentOffer: (
+    offerId: number,
+    payload: CounterPriceOfferRequest,
+  ) => Promise<PriceOfferResponse>;
+  readonly rejectConsignmentOffer: (
+    offerId: number,
+    payload?: RejectPriceOfferRequest,
+  ) => Promise<PriceOfferResponse>;
   readonly createConsignmentPurchase: (
     listingId: number,
     payload: CreateConsignmentPurchaseRequest,
@@ -406,6 +421,12 @@ export function createFilmLinkApi(client: HttpClient): FilmLinkApi {
         },
       ),
     getMyAccount: () => client.get('/accounts/me', UserAccountResponseSchema),
+    updateMyAccount: (payload) =>
+      client.put(
+        '/accounts/me',
+        UpdateAccountRequestSchema.parse(payload),
+        UserAccountResponseSchema,
+      ),
     changeMyPassword: (payload) =>
       client.put(
         '/accounts/me/password',
@@ -648,6 +669,22 @@ export function createFilmLinkApi(client: HttpClient): FilmLinkApi {
     acceptConsignmentOffer: (offerId) => {
       const id = PositiveIdSchema.parse(offerId);
       return client.post(`/consignments/offers/${id}/accept`, {}, PriceOfferResponseSchema);
+    },
+    counterConsignmentOffer: (offerId, payload) => {
+      const id = PositiveIdSchema.parse(offerId);
+      return client.post(
+        `/consignments/offers/${id}/counter`,
+        CounterPriceOfferRequestSchema.parse(payload),
+        PriceOfferResponseSchema,
+      );
+    },
+    rejectConsignmentOffer: (offerId, payload) => {
+      const id = PositiveIdSchema.parse(offerId);
+      return client.post(
+        `/consignments/offers/${id}/reject`,
+        payload ? RejectPriceOfferRequestSchema.parse(payload) : {},
+        PriceOfferResponseSchema,
+      );
     },
     createConsignmentPurchase: (listingId, payload) => {
       const id = PositiveIdSchema.parse(listingId);

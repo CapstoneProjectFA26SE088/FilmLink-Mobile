@@ -376,3 +376,14 @@ export const PaginationParamsSchema = z.object({
   size: z.number().int().min(1).max(100).optional(),
 });
 export type PaginationParams = z.infer<typeof PaginationParamsSchema>;
+
+export const CounterPriceOfferRequestSchema = z.object({
+  priceVnd: z.number().int().min(1).max(500_000_000),
+  justification: z.string().trim().min(1).max(500),
+});
+export type CounterPriceOfferRequest = z.infer<typeof CounterPriceOfferRequestSchema>;
+
+export const RejectPriceOfferRequestSchema = z.object({
+  reason: z.string().trim().max(500).optional(),
+});
+export type RejectPriceOfferRequest = z.infer<typeof RejectPriceOfferRequestSchema>;

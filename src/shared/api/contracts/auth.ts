@@ -89,3 +89,13 @@ export const ChangePasswordRequestSchema = z
     message: 'New password must differ from old password.',
   });
 export type ChangePasswordRequest = z.infer<typeof ChangePasswordRequestSchema>;
+
+export const UpdateAccountRequestSchema = z.object({
+  fullName: z.string().trim().min(2).max(100),
+  phoneNumber: z.union([z.literal(''), VnPhoneSchema]).optional(),
+  avatarBlobKey: z.string().max(500).nullable().optional(),
+  inAppNotificationEnabled: z.boolean().optional(),
+  emailNotificationEnabled: z.boolean().optional(),
+  pushNotificationEnabled: z.boolean().optional(),
+});
+export type UpdateAccountRequest = z.infer<typeof UpdateAccountRequestSchema>;
