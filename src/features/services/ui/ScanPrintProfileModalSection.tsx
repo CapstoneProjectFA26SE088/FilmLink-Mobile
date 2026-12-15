@@ -290,7 +290,7 @@ function ScanPrintProfileModal({
             <VStack gap="none" className="flex-1 min-w-0">
               <Text variant="heading">Gợi ý & Chỉnh Profile Scan/In</Text>
               <Text variant="caption" tone="muted">
-                Không làm thay đổi giá đơn hàng (BR-63, UC77)
+                Không làm thay đổi giá đơn hàng
               </Text>
             </VStack>
             <IconButton
@@ -430,7 +430,7 @@ export function ScanPrintProfileModalSection({
         <VStack gap="xs">
           <HStack justify="between" align="center" gap="xs" className="flex-wrap">
             <VStack gap="none" className="min-w-0 shrink">
-              <Text variant="heading">AI Gợi ý Scan & In (UC77)</Text>
+              <Text variant="heading">AI Gợi ý Scan & In</Text>
               <Text variant="caption" tone="muted">
                 Tùy chọn đính kèm gu màu khi tạo đơn
               </Text>

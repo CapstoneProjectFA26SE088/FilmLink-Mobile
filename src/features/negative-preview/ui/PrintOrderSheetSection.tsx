@@ -463,7 +463,7 @@ export function PrintOrderSheetSection({ sessionId, onClose }: PrintOrderSheetSe
       <Card tone="brand">
         <HStack justify="between" align="center" gap="xs">
           <VStack gap="none" className="flex-1 min-w-0">
-            <Badge label="Bước 4B · Đặt in ảnh tại Lab" tone="brand" />
+            <Badge label="Đặt in ảnh tại Lab" tone="brand" />
             <Text variant="heading">Thông số in ảnh dương bản</Text>
           </VStack>
           <Button

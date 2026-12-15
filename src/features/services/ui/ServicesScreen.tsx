@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import { Keyboard, View } from 'react-native';
 import {
   CATALOG_STALE_TIME_MS,
@@ -17,14 +17,13 @@ import { firstRouteParam, formatVnd, type RawRouteParam, useStore } from '@/shar
 import { useTheme } from '@/shared/theme';
 import {
   Alert,
-  Badge,
   Button,
   Card,
+  CardPressArea,
   DraftRecoveryBanner,
   EmptyState,
   HStack,
   Icon,
-  MediaImage,
   Screen,
   SegmentedControl,
   Text,
@@ -39,10 +38,11 @@ import {
   filterPublicLabSummaries,
 } from '../model/directory-filters';
 import { MAX_COMPARE_LABS, MIN_COMPARE_LABS, toggleCompareLab } from '../model/lab-compare';
-import { formatOpeningHoursSummary, mapServiceApiError } from '../model/services';
+import { mapServiceApiError } from '../model/services';
 import { BookingWizardSection } from './BookingWizardSection';
 import { DirectoryFilterPanel } from './DirectoryFilterPanel';
 import { LabCompareModal } from './LabCompareModal';
+import { LabDetailModal } from './LabDetailModal';
 
 function parsePositiveId(raw: string | undefined): number | null {
   if (!raw) {
@@ -123,172 +123,51 @@ function resolveSelectedPackage(
   return labDetail.packages[0] ?? null;
 }
 
-function LabPackageRow({
-  pkg,
-  isSelected,
-  onSelect,
-}: {
-  readonly pkg: PublicServicePackage;
-  readonly isSelected: boolean;
-  readonly onSelect: (pkg: PublicServicePackage) => void;
-}) {
-  return (
-    <Card tone={isSelected ? 'brand' : 'muted'} className="p-3">
-      <HStack justify="between" align="center" gap="sm">
-        <VStack gap="none" className="flex-1 min-w-0">
-          <Text variant="secondary">{pkg.packageName}</Text>
-          <Text variant="caption" tone="muted">
-            {pkg.filmProcess.displayName} · {pkg.filmFormat.displayName} · {pkg.turnaroundDays} ngày
-          </Text>
-        </VStack>
-        <Button
-          testID={`services.pkg.${pkg.id}`}
-          label={formatVnd(pkg.priceVnd)}
-          size="sm"
-          variant={isSelected ? 'primary' : 'outline'}
-          onPress={() => onSelect(pkg)}
-        />
-      </HStack>
-    </Card>
-  );
-}
-
-function LabDetailSection({
-  labDetail,
-  selectedPackageId,
-  onSelectPackage,
-}: {
-  readonly labDetail: PublicFilmLabResponse;
-  readonly selectedPackageId: number | null;
-  readonly onSelectPackage: (lab: PublicFilmLabResponse, pkg: PublicServicePackage) => void;
-}) {
-  const coverImage = labDetail.images[0];
-
-  return (
-    <VStack gap="sm" className="pt-2">
-      {coverImage ? (
-        <MediaImage uri={coverImage.url} accessibilityLabel={`Ảnh ${labDetail.labName}`} />
-      ) : null}
-      {labDetail.description ? (
-        <Text variant="body" tone="secondary">
-          {labDetail.description}
-        </Text>
-      ) : null}
-      <Text variant="caption" tone="muted">
-        {formatOpeningHoursSummary(labDetail.openingHours)}
-      </Text>
-      {labDetail.packages.length === 0 ? (
-        <Text variant="caption" tone="muted">
-          Phòng Lab chưa công khai gói dịch vụ trực tuyến.
-        </Text>
-      ) : (
-        <VStack gap="xs">
-          {labDetail.packages.map((pkg) => (
-            <LabPackageRow
-              key={pkg.id}
-              pkg={pkg}
-              isSelected={pkg.id === selectedPackageId}
-              onSelect={(chosenPkg) => onSelectPackage(labDetail, chosenPkg)}
-            />
-          ))}
-        </VStack>
-      )}
-      {labDetail.printPrices.length > 0 ? (
-        <Card tone="muted" className="p-3">
-          <VStack gap="xs">
-            <Text variant="secondary">
-              Bảng giá in ảnh tại Lab ({labDetail.printPrices.length} khổ)
-            </Text>
-            {labDetail.printPrices.map((size) => (
-              <Text key={size.printSizeId} variant="caption" tone="muted">
-                {size.code}:{' '}
-                {size.tiers
-                  .map((tier) => `từ ${tier.minQuantity} tấm ${formatVnd(tier.unitPriceVnd)}`)
-                  .join(' · ')}
-              </Text>
-            ))}
-          </VStack>
-        </Card>
-      ) : null}
-    </VStack>
-  );
-}
-
-function LabSummaryCard({
+const LabSummaryCard = memo(function LabSummaryCard({
   lab,
-  isActive,
   isCompared,
-  labDetail,
-  isLoadingDetail,
-  selectedPackageId,
   onInspectLab,
   onToggleCompare,
-  onSelectPackage,
 }: {
   readonly lab: PublicFilmLabSummaryResponse;
-  readonly isActive: boolean;
   readonly isCompared: boolean;
-  readonly labDetail: PublicFilmLabResponse | null;
-  readonly isLoadingDetail: boolean;
-  readonly selectedPackageId: number | null;
   readonly onInspectLab: (labId: number) => void;
   readonly onToggleCompare: (lab: PublicFilmLabSummaryResponse) => void;
-  readonly onSelectPackage: (lab: PublicFilmLabResponse, pkg: PublicServicePackage) => void;
 }) {
   return (
-    <Card>
-      <VStack gap="sm">
-        <HStack justify="between" align="start" gap="xs">
-          <VStack gap="none" className="flex-1 min-w-0 pr-2">
-            <HStack gap="xs" align="center" className="min-w-0">
-              <Text variant="heading" className="min-w-0 shrink">
-                {lab.labName}
-              </Text>
-              <Icon name="checkmark-circle" size="xs" tone="brand" />
-            </HStack>
-            <Text variant="caption" tone="muted">
-              {lab.addressLine}, {lab.district}, {lab.province}
+    <Card className="flex-1 justify-between p-2.5">
+      <CardPressArea
+        testID={`services.lab.${lab.id}`}
+        accessibilityLabel={`Xem chi tiết ${lab.labName}`}
+        onPress={() => onInspectLab(lab.id)}
+        className="flex-1 justify-between pb-2.5"
+      >
+        <VStack gap="xs">
+          <HStack gap="xs" align="start" className="min-w-0">
+            <Text variant="secondary" className="min-w-0 flex-1 font-semibold" numberOfLines={2}>
+              {lab.labName}
             </Text>
-          </VStack>
-          <Badge label={`Từ ${formatVnd(lab.minPriceVnd)}`} tone="brand" />
-        </HStack>
-
-        <HStack gap="xs">
-          <Button
-            testID={`services.lab.${lab.id}`}
-            label={isActive ? 'Đang xem' : 'Xem gói'}
-            size="sm"
-            variant={isActive ? 'secondary' : 'outline'}
-            className="flex-1"
-            onPress={() => onInspectLab(lab.id)}
-          />
-          <Button
-            testID={`services.compare.toggle.${lab.id}`}
-            label={isCompared ? 'Đã chọn' : 'So sánh'}
-            size="sm"
-            variant={isCompared ? 'primary' : 'outline'}
-            className="flex-1"
-            onPress={() => onToggleCompare(lab)}
-          />
-        </HStack>
-
-        {isActive && isLoadingDetail ? (
-          <Text variant="caption" tone="muted">
-            Đang tải chi tiết và bảng giá Phòng Lab...
+            <Icon name="checkmark-circle" size="xs" tone="brand" />
+          </HStack>
+          <Text variant="caption" tone="muted" numberOfLines={2}>
+            {lab.district}, {lab.province}
           </Text>
-        ) : null}
+        </VStack>
+        <Text variant="secondary" tone="brand" className="pt-2 font-bold">
+          {`Từ ${formatVnd(lab.minPriceVnd)}`}
+        </Text>
+      </CardPressArea>
 
-        {isActive && labDetail && labDetail.id === lab.id ? (
-          <LabDetailSection
-            labDetail={labDetail}
-            selectedPackageId={selectedPackageId}
-            onSelectPackage={onSelectPackage}
-          />
-        ) : null}
-      </VStack>
+      <Button
+        testID={`services.compare.toggle.${lab.id}`}
+        label={isCompared ? 'Đã chọn' : 'So sánh'}
+        size="sm"
+        variant={isCompared ? 'primary' : 'outline'}
+        onPress={() => onToggleCompare(lab)}
+      />
     </Card>
   );
-}
+});
 
 function ServicesStatusBanner({
   error,
@@ -438,6 +317,69 @@ function ServicesDirectoryEmpty({
   );
 }
 
+function useLabComparisonTray() {
+  const [comparedLabs, setComparedLabs] = useState<readonly PublicFilmLabSummaryResponse[]>([]);
+  const [compareNotice, setCompareNotice] = useState<string | null>(null);
+  const [compareModalOpen, setCompareModalOpen] = useState(false);
+
+  const handleToggleCompare = useCallback((lab: PublicFilmLabSummaryResponse) => {
+    setComparedLabs((prev) => {
+      const result = toggleCompareLab(prev, lab);
+      setCompareNotice(
+        result.limitReached ? 'Chỉ chọn tối đa 3 Phòng Lab để so sánh cùng lúc.' : null,
+      );
+      return result.labs;
+    });
+  }, []);
+
+  const handleRemoveCompareLab = useCallback((labId: number) => {
+    setComparedLabs((prev) => {
+      const nextLabs = prev.filter((item) => item.id !== labId);
+      setCompareNotice(null);
+      if (nextLabs.length < MIN_COMPARE_LABS) {
+        setCompareModalOpen(false);
+      }
+      return nextLabs;
+    });
+  }, []);
+
+  const handleClearCompare = useCallback(() => {
+    setComparedLabs([]);
+    setCompareNotice(null);
+    setCompareModalOpen(false);
+  }, []);
+
+  const openCompareModal = useCallback(() => {
+    setCompareNotice(null);
+    setCompareModalOpen(true);
+  }, []);
+
+  const closeCompareModal = useCallback(() => {
+    setCompareModalOpen(false);
+  }, []);
+
+  const comparedLabIds = useMemo(() => new Set(comparedLabs.map((lab) => lab.id)), [comparedLabs]);
+
+  return {
+    comparedLabs,
+    comparedLabIds,
+    compareNotice,
+    compareModalOpen,
+    handleToggleCompare,
+    handleRemoveCompareLab,
+    handleClearCompare,
+    openCompareModal,
+    closeCompareModal,
+  };
+}
+
+function resolveMatchingLabDetail(
+  labDetail: PublicFilmLabResponse | null,
+  activeLabId: number | null,
+): PublicFilmLabResponse | null {
+  return labDetail?.id === activeLabId ? labDetail : null;
+}
+
 export function ServicesScreen() {
   const params = useLocalSearchParams<{ tab?: RawRouteParam; labId?: RawRouteParam }>();
   const paramLabId = parsePositiveId(firstRouteParam(params.labId));
@@ -446,14 +388,24 @@ export function ServicesScreen() {
 
   const [tabOverride, setTabOverride] = useState<'directory' | 'booking' | null>(null);
   const [selectedLabIdOverride, setSelectedLabIdOverride] = useState<number | null>(null);
+  const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [selectedPackage, setSelectedPackage] = useState<PublicServicePackage | null>(null);
   const [search, setSearch] = useState('');
   const [appliedFilters, setAppliedFilters] =
     useState<DirectoryFilterValues>(DEFAULT_DIRECTORY_FILTERS);
   const [filterOpen, setFilterOpen] = useState(false);
-  const [comparedLabs, setComparedLabs] = useState<readonly PublicFilmLabSummaryResponse[]>([]);
-  const [compareNotice, setCompareNotice] = useState<string | null>(null);
-  const [compareModalOpen, setCompareModalOpen] = useState(false);
+
+  const {
+    comparedLabs,
+    comparedLabIds,
+    compareNotice,
+    compareModalOpen,
+    handleToggleCompare,
+    handleRemoveCompareLab,
+    handleClearCompare,
+    openCompareModal,
+    closeCompareModal,
+  } = useLabComparisonTray();
 
   const {
     hasRecoverableDraft,
@@ -493,16 +445,20 @@ export function ServicesScreen() {
     staleTime: SIGNED_URL_STALE_TIME_MS,
   });
 
-  const handleRefresh = () => {
+  const handleRefresh = useCallback(() => {
     void labsQuery.refetch();
     if (activeLabId !== null) {
       void labDetailQuery.refetch();
     }
-  };
+  }, [activeLabId, labDetailQuery.refetch, labsQuery.refetch]);
 
   useRefreshOnFocus(handleRefresh);
 
-  const filteredLabs = filterPublicLabSummaries(labsQuery.data?.content ?? [], search);
+  const labContent = labsQuery.data?.content ?? [];
+  const filteredLabs = useMemo(
+    () => filterPublicLabSummaries(labContent, search),
+    [labContent, search],
+  );
   const resolvedLab = labDetailQuery.data ?? null;
   const resolvedPackage = resolveSelectedPackage(resolvedLab, selectedPackage);
   const activeError = resolveActiveServiceError(
@@ -513,59 +469,99 @@ export function ServicesScreen() {
   const isDetailLoadingForBooking =
     activeTab === 'booking' && activeLabId !== null && labDetailQuery.isLoading;
 
-  const handleTabChange = (nextTab: 'directory' | 'booking') => {
-    setFilterOpen(false);
-    setTabOverride(nextTab);
-    updateDraft((prev) => ({ ...prev, activeTab: nextTab }));
-  };
-
-  const handleInspectLab = (labId: number) => {
-    setSelectedLabIdOverride(labId);
-    setSelectedPackage(null);
-    updateDraft((prev) => ({ ...prev, selectedLabId: labId }));
-  };
-
-  const handleSelectPackage = (lab: PublicFilmLabResponse, pkg: PublicServicePackage) => {
-    setSelectedLabIdOverride(lab.id);
-    setSelectedPackage(pkg);
-    setTabOverride('booking');
-    updateDraft((prev) => ({ ...prev, activeTab: 'booking', selectedLabId: lab.id }));
-  };
-
-  const handleSearchChange = (nextSearch: string) => {
-    setSearch(nextSearch);
-    updateDraft((prev) => ({ ...prev, search: nextSearch }));
-  };
-
-  const handleToggleFilterPanel = () => {
-    if (filterOpen) {
+  const handleTabChange = useCallback(
+    (nextTab: 'directory' | 'booking') => {
       setFilterOpen(false);
-      return;
-    }
-    Keyboard.dismiss();
-    setFilterOpen(true);
-  };
+      setDetailModalOpen(false);
+      setTabOverride(nextTab);
+      updateDraft((prev) => ({ ...prev, activeTab: nextTab }));
+    },
+    [updateDraft],
+  );
 
-  const handleApplyFilters = (nextFilters: DirectoryFilterValues) => {
-    setFilterOpen(false);
-    if (areDirectoryFiltersEqual(nextFilters, appliedFilters)) {
-      if (labsQuery.isError) {
-        void labsQuery.refetch();
+  const handleInspectLab = useCallback(
+    (labId: number) => {
+      setSelectedLabIdOverride(labId);
+      setSelectedPackage(null);
+      setDetailModalOpen(true);
+      updateDraft((prev) => ({ ...prev, selectedLabId: labId }));
+    },
+    [updateDraft],
+  );
+
+  const handleSelectPackage = useCallback(
+    (lab: PublicFilmLabResponse, pkg: PublicServicePackage) => {
+      setDetailModalOpen(false);
+      setSelectedLabIdOverride(lab.id);
+      setSelectedPackage(pkg);
+      setTabOverride('booking');
+      updateDraft((prev) => ({ ...prev, activeTab: 'booking', selectedLabId: lab.id }));
+    },
+    [updateDraft],
+  );
+
+  const handleSearchChange = useCallback(
+    (nextSearch: string) => {
+      setSearch(nextSearch);
+      updateDraft((prev) => ({ ...prev, search: nextSearch }));
+    },
+    [updateDraft],
+  );
+
+  const handleToggleFilterPanel = useCallback(() => {
+    setFilterOpen((prev) => {
+      if (!prev) {
+        Keyboard.dismiss();
       }
-      return;
-    }
-    setAppliedFilters(nextFilters);
-    updateDraft((prev) => ({ ...prev, ...nextFilters }));
-  };
+      return !prev;
+    });
+  }, []);
 
-  const handleResetFilters = () => {
+  const handleApplyFilters = useCallback(
+    (nextFilters: DirectoryFilterValues) => {
+      setFilterOpen(false);
+      if (areDirectoryFiltersEqual(nextFilters, appliedFilters)) {
+        if (labsQuery.isError) {
+          void labsQuery.refetch();
+        }
+        return;
+      }
+      setAppliedFilters(nextFilters);
+      updateDraft((prev) => ({ ...prev, ...nextFilters }));
+    },
+    [appliedFilters, labsQuery.isError, labsQuery.refetch, updateDraft],
+  );
+
+  const handleQuickChangeSort = useCallback(
+    (sort: DirectoryFilterValues['sort']) => {
+      setAppliedFilters((prev) => {
+        const next = { ...prev, sort };
+        updateDraft((draft) => ({ ...draft, sort }));
+        return next;
+      });
+    },
+    [updateDraft],
+  );
+
+  const handleQuickChangeProcessId = useCallback(
+    (processId: number | 'ALL') => {
+      setAppliedFilters((prev) => {
+        const next = { ...prev, processId };
+        updateDraft((draft) => ({ ...draft, processId }));
+        return next;
+      });
+    },
+    [updateDraft],
+  );
+
+  const handleResetFilters = useCallback(() => {
     setSearch('');
     setAppliedFilters(DEFAULT_DIRECTORY_FILTERS);
     setFilterOpen(false);
     updateDraft((prev) => ({ ...prev, search: '', ...DEFAULT_DIRECTORY_FILTERS }));
-  };
+  }, [updateDraft]);
 
-  const handleRestoreDirectoryDraft = () => {
+  const handleRestoreDirectoryDraft = useCallback(() => {
     const restored = restoreDraft();
     if (!restored) {
       return;
@@ -573,6 +569,7 @@ export function ServicesScreen() {
     setFilterOpen(false);
     setTabOverride(restored.activeTab);
     setSelectedLabIdOverride(restored.selectedLabId);
+    setDetailModalOpen(restored.activeTab === 'directory' && restored.selectedLabId !== null);
     setSearch(restored.search);
     setAppliedFilters({
       serviceTypeId: restored.serviceTypeId,
@@ -580,9 +577,9 @@ export function ServicesScreen() {
       formatId: restored.formatId,
       sort: restored.sort,
     });
-  };
+  }, [restoreDraft]);
 
-  const handleRetry = () => {
+  const handleRetry = useCallback(() => {
     refetchErroredServiceQueries([
       labsQuery,
       processesQuery,
@@ -590,47 +587,29 @@ export function ServicesScreen() {
       serviceTypesQuery,
       ...(activeLabId !== null ? [labDetailQuery] : []),
     ]);
-  };
+  }, [activeLabId, formatsQuery, labDetailQuery, labsQuery, processesQuery, serviceTypesQuery]);
 
-  const handleOrderCreated = () => {
+  const handleOrderCreated = useCallback(() => {
     setSelectedPackage(null);
     setSelectedLabIdOverride(null);
+    setDetailModalOpen(false);
     void clearDraft();
     router.push('/(tabs)/orders');
-  };
+  }, [clearDraft]);
 
-  const handleToggleCompare = (lab: PublicFilmLabSummaryResponse) => {
-    const result = toggleCompareLab(comparedLabs, lab);
-    setComparedLabs(result.labs);
-    setCompareNotice(
-      result.limitReached ? 'Chỉ chọn tối đa 3 Phòng Lab để so sánh cùng lúc.' : null,
-    );
-  };
+  const handleSelectPackageFromCompare = useCallback(
+    (lab: PublicFilmLabResponse, pkg: PublicServicePackage) => {
+      closeCompareModal();
+      handleSelectPackage(lab, pkg);
+    },
+    [closeCompareModal, handleSelectPackage],
+  );
 
-  const handleRemoveCompareLab = (labId: number) => {
-    const nextLabs = comparedLabs.filter((item) => item.id !== labId);
-    setComparedLabs(nextLabs);
-    setCompareNotice(null);
-    if (nextLabs.length < MIN_COMPARE_LABS) {
-      setCompareModalOpen(false);
-    }
-  };
-
-  const handleClearCompare = () => {
-    setComparedLabs([]);
-    setCompareNotice(null);
-    setCompareModalOpen(false);
-  };
-
-  const handleSelectPackageFromCompare = (
-    lab: PublicFilmLabResponse,
-    pkg: PublicServicePackage,
-  ) => {
-    setCompareModalOpen(false);
-    handleSelectPackage(lab, pkg);
-  };
-
-  const comparedLabIds = new Set(comparedLabs.map((lab) => lab.id));
+  const inspectedLabSummary = useMemo(
+    () => labContent.find((lab) => lab.id === activeLabId) ?? null,
+    [activeLabId, labContent],
+  );
+  const matchingLabDetail = resolveMatchingLabDetail(resolvedLab, activeLabId);
   const processes = processesQuery.data ?? [];
   const formats = formatsQuery.data ?? [];
   const serviceTypes = serviceTypesQuery.data ?? [];
@@ -638,10 +617,7 @@ export function ServicesScreen() {
     activeTab,
     comparedLabs,
     compareNotice,
-    onOpenCompare: () => {
-      setCompareNotice(null);
-      setCompareModalOpen(true);
-    },
+    onOpenCompare: openCompareModal,
     onClearCompare: handleClearCompare,
   });
 
@@ -654,6 +630,17 @@ export function ServicesScreen() {
   const footerContent = (
     <>
       {compareFooter}
+      <LabDetailModal
+        visible={detailModalOpen && activeTab === 'directory'}
+        labSummary={inspectedLabSummary}
+        labDetail={matchingLabDetail}
+        isLoading={labDetailQuery.isLoading}
+        error={labDetailQuery.error}
+        selectedPackageId={resolvedPackage?.id ?? null}
+        onRetry={() => void labDetailQuery.refetch()}
+        onSelectPackage={handleSelectPackage}
+        onClose={() => setDetailModalOpen(false)}
+      />
       <LabCompareModal
         visible={compareModalOpen}
         labs={comparedLabs}
@@ -667,36 +654,120 @@ export function ServicesScreen() {
         formats={formats}
         onRemoveLab={handleRemoveCompareLab}
         onSelectPackage={handleSelectPackageFromCompare}
-        onClose={() => setCompareModalOpen(false)}
+        onClose={closeCompareModal}
       />
     </>
   );
 
-  const sharedTopSection = (
-    <>
-      <VStack gap="none" className="pt-2">
-        <Text variant="title">Dịch vụ Phòng Lab</Text>
-        <Text variant="caption" tone="muted">
-          Tìm phòng tối xác minh & Đặt lịch tráng scan
-        </Text>
+  const sharedTopSection = useMemo(
+    () => (
+      <>
+        <VStack gap="none" className="pt-2">
+          <Text variant="title">Dịch vụ Phòng Lab</Text>
+          <Text variant="caption" tone="muted">
+            Tìm phòng tối xác minh & Đặt lịch tráng scan
+          </Text>
+        </VStack>
+
+        <SegmentedControl
+          testIDPrefix="services.tab"
+          options={[
+            { value: 'directory', label: 'Danh bạ Lab', count: filteredLabs.length },
+            { value: 'booking', label: 'Phiếu đặt tráng scan' },
+          ]}
+          value={activeTab}
+          onChange={handleTabChange}
+        />
+
+        <ServicesStatusBanner
+          error={activeError}
+          isLoading={labsQuery.isLoading || isDetailLoadingForBooking}
+          onRetry={handleRetry}
+        />
+      </>
+    ),
+    [
+      activeError,
+      activeTab,
+      filteredLabs.length,
+      handleRetry,
+      handleTabChange,
+      isDetailLoadingForBooking,
+      labsQuery.isLoading,
+    ],
+  );
+
+  const directoryHeader = useMemo(
+    () => (
+      <VStack gap="md" className="pb-3">
+        {sharedTopSection}
+        <DraftRecoveryBanner
+          testID="services.directory.draft-recovery"
+          visible={hasRecoverableDraft}
+          pendingRetry={pendingRetry}
+          lastErrorDetail={lastErrorDetail}
+          lastSavedAt={lastSavedAt}
+          onRestore={handleRestoreDirectoryDraft}
+          onDiscard={() => void clearDraft()}
+        />
+        <DirectoryFilterPanel
+          search={search}
+          onChangeSearch={handleSearchChange}
+          appliedFilters={appliedFilters}
+          expanded={filterOpen}
+          serviceTypes={serviceTypes}
+          processes={processes}
+          formats={formats}
+          onToggle={handleToggleFilterPanel}
+          onApply={handleApplyFilters}
+          onQuickChangeSort={handleQuickChangeSort}
+          onQuickChangeProcessId={handleQuickChangeProcessId}
+        />
       </VStack>
+    ),
+    [
+      appliedFilters,
+      clearDraft,
+      filterOpen,
+      formats,
+      handleApplyFilters,
+      handleQuickChangeProcessId,
+      handleQuickChangeSort,
+      handleRestoreDirectoryDraft,
+      handleSearchChange,
+      handleToggleFilterPanel,
+      hasRecoverableDraft,
+      lastErrorDetail,
+      lastSavedAt,
+      pendingRetry,
+      processes,
+      search,
+      serviceTypes,
+      sharedTopSection,
+    ],
+  );
 
-      <SegmentedControl
-        testIDPrefix="services.tab"
-        options={[
-          { value: 'directory', label: 'Danh bạ Lab', count: filteredLabs.length },
-          { value: 'booking', label: 'Phiếu đặt tráng scan' },
-        ]}
-        value={activeTab}
-        onChange={handleTabChange}
+  const directoryEmpty = useMemo(
+    () => (
+      <ServicesDirectoryEmpty
+        show={!labsQuery.isLoading && !activeError}
+        onReset={handleResetFilters}
       />
+    ),
+    [activeError, handleResetFilters, labsQuery.isLoading],
+  );
 
-      <ServicesStatusBanner
-        error={activeError}
-        isLoading={labsQuery.isLoading || isDetailLoadingForBooking}
-        onRetry={handleRetry}
+  const keyExtractor = useCallback((lab: PublicFilmLabSummaryResponse) => String(lab.id), []);
+  const renderDirectoryItem = useCallback(
+    ({ item: lab }: { readonly item: PublicFilmLabSummaryResponse }) => (
+      <LabSummaryCard
+        lab={lab}
+        isCompared={comparedLabIds.has(lab.id)}
+        onInspectLab={handleInspectLab}
+        onToggleCompare={handleToggleCompare}
       />
-    </>
+    ),
+    [comparedLabIds, handleInspectLab, handleToggleCompare],
   );
 
   if (activeTab === 'directory') {
@@ -704,62 +775,16 @@ export function ServicesScreen() {
       <VirtualizedScreenList
         testID="services.screen"
         edges="top"
+        numColumns={2}
         footer={footerContent}
         refreshing={refreshing}
         onRefresh={handleRefresh}
         data={filteredLabs}
-        extraData={{
-          activeLabId,
-          comparedLabIds,
-          resolvedLab,
-          isLoadingDetail: labDetailQuery.isLoading,
-          selectedPackageId: resolvedPackage?.id ?? null,
-        }}
-        keyExtractor={(lab) => String(lab.id)}
-        ListHeaderComponent={
-          <VStack gap="md" className="pb-3">
-            {sharedTopSection}
-            <DraftRecoveryBanner
-              testID="services.directory.draft-recovery"
-              visible={hasRecoverableDraft}
-              pendingRetry={pendingRetry}
-              lastErrorDetail={lastErrorDetail}
-              lastSavedAt={lastSavedAt}
-              onRestore={handleRestoreDirectoryDraft}
-              onDiscard={() => void clearDraft()}
-            />
-            <DirectoryFilterPanel
-              search={search}
-              onChangeSearch={handleSearchChange}
-              appliedFilters={appliedFilters}
-              expanded={filterOpen}
-              serviceTypes={serviceTypes}
-              processes={processes}
-              formats={formats}
-              onToggle={handleToggleFilterPanel}
-              onApply={handleApplyFilters}
-            />
-          </VStack>
-        }
-        ListEmptyComponent={
-          <ServicesDirectoryEmpty
-            show={!labsQuery.isLoading && !activeError}
-            onReset={handleResetFilters}
-          />
-        }
-        renderItem={({ item: lab }) => (
-          <LabSummaryCard
-            lab={lab}
-            isActive={activeLabId === lab.id}
-            isCompared={comparedLabIds.has(lab.id)}
-            labDetail={resolvedLab}
-            isLoadingDetail={labDetailQuery.isLoading}
-            selectedPackageId={resolvedPackage?.id ?? null}
-            onInspectLab={handleInspectLab}
-            onToggleCompare={handleToggleCompare}
-            onSelectPackage={handleSelectPackage}
-          />
-        )}
+        extraData={comparedLabIds}
+        keyExtractor={keyExtractor}
+        ListHeaderComponent={directoryHeader}
+        ListEmptyComponent={directoryEmpty}
+        renderItem={renderDirectoryItem}
       />
     );
   }

@@ -16,7 +16,7 @@ export function buildAiAdvisoryReply(prompt: string): AiChatMessage {
     recommendedLabId = 'LAB-03';
   } else if (lower.includes('lộ sáng') || lower.includes('xước') || lower.includes('bụi')) {
     reply =
-      'Vệt sáng cam/đỏ chạy dọc mép phim thường do lão hóa mút chắn sáng bản lề nắp lưng (Light Seal). Nếu vệt trắng chạy ngang chỉ trong khung hình, có thể do rèm màn trập đóng chậm. Bạn có thể gửi yêu cầu Rescan (BR-27) nếu nghi ngờ lỗi do bụi mặt kính scanner.';
+      'Vệt sáng cam/đỏ chạy dọc mép phim thường do lão hóa mút chắn sáng bản lề nắp lưng (Light Seal). Nếu vệt trắng chạy ngang chỉ trong khung hình, có thể do rèm màn trập đóng chậm. Bạn có thể gửi yêu cầu Rescan nếu nghi ngờ lỗi do bụi mặt kính scanner.';
   }
 
   return {

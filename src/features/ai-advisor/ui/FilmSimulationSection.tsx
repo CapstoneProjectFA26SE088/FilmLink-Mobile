@@ -543,7 +543,7 @@ export function FilmSimulationSection({
       >
         <Card tone="muted">
           <VStack gap="xs">
-            <Badge label="F-25 · BR-70 · Deterministic" tone="brand" />
+            <Badge label="Giả lập màu phim" tone="brand" />
             <Text variant="section">Phòng giả lập màu Film</Text>
             <Text variant="caption" tone="muted">
               Mô phỏng tông màu, hạt và khung crop theo dòng phim thật trước khi chụp hoặc đặt lab.

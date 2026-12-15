@@ -11,6 +11,7 @@ import {
   type PublicServicePackage,
   SIGNED_URL_STALE_TIME_MS,
 } from '@/shared/api';
+import { useDeferredMount } from '@/shared/hooks';
 import { formatVnd } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
 import { Alert, Badge, Button, Card, HStack, Icon, IconButton, Text, VStack } from '@/shared/ui';
@@ -506,6 +507,7 @@ function LabCompareModalContent({
   const insets = useSafeAreaInsets();
   const [context, setContext] = useState<CompareFilterContext>(initialContext);
   const [filtersExpanded, setFiltersExpanded] = useState(false);
+  const isDeferredReady = useDeferredMount(true);
 
   const detailQueries = useQueries({
     queries: labs.map((lab) => ({
@@ -551,13 +553,25 @@ function LabCompareModalContent({
         onToggleExpand={() => setFiltersExpanded((prev) => !prev)}
         onChangeContext={setContext}
       />
-      <CompareLabHeadersRow columns={columns} onRemoveLab={onRemoveLab} />
-      <CompareMetricsScrollBody
-        columns={columns}
-        specsAligned={specsAligned}
-        refetchByLab={refetchByLab}
-      />
-      <CompareBookingFooter columns={columns} onSelectPackage={onSelectPackage} />
+      {isDeferredReady ? (
+        <>
+          <CompareLabHeadersRow columns={columns} onRemoveLab={onRemoveLab} />
+          <CompareMetricsScrollBody
+            columns={columns}
+            specsAligned={specsAligned}
+            refetchByLab={refetchByLab}
+          />
+          <CompareBookingFooter columns={columns} onSelectPackage={onSelectPackage} />
+        </>
+      ) : (
+        <View className="flex-1 px-4 py-4">
+          <Card tone="muted">
+            <Text variant="caption" tone="muted">
+              Đang chuẩn bị bảng so sánh Phòng Lab...
+            </Text>
+          </Card>
+        </View>
+      )}
     </View>
   );
 }

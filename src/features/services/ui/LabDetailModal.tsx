@@ -1,0 +1,296 @@
+import { Modal, ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type {
+  PublicFilmLabResponse,
+  PublicFilmLabSummaryResponse,
+  PublicServicePackage,
+} from '@/shared/api';
+import { useDeferredMount } from '@/shared/hooks';
+import { formatVnd } from '@/shared/lib';
+import { useTheme } from '@/shared/theme';
+import {
+  Alert,
+  Button,
+  Card,
+  HStack,
+  Icon,
+  IconButton,
+  MediaImage,
+  Text,
+  VStack,
+} from '@/shared/ui';
+import { formatOpeningHoursSummary, mapServiceApiError } from '../model/services';
+
+export type LabDetailModalProps = {
+  readonly visible: boolean;
+  readonly labSummary: PublicFilmLabSummaryResponse | null;
+  readonly labDetail: PublicFilmLabResponse | null;
+  readonly isLoading: boolean;
+  readonly error: unknown;
+  readonly selectedPackageId: number | null;
+  readonly onRetry: () => void;
+  readonly onSelectPackage: (lab: PublicFilmLabResponse, pkg: PublicServicePackage) => void;
+  readonly onClose: () => void;
+};
+
+function LabPackageRow({
+  pkg,
+  isSelected,
+  onSelect,
+}: {
+  readonly pkg: PublicServicePackage;
+  readonly isSelected: boolean;
+  readonly onSelect: (pkg: PublicServicePackage) => void;
+}) {
+  return (
+    <Card tone={isSelected ? 'brand' : 'muted'} className="p-3">
+      <HStack justify="between" align="center" gap="sm">
+        <VStack gap="none" className="flex-1 min-w-0">
+          <Text variant="secondary" className="font-semibold">
+            {pkg.packageName}
+          </Text>
+          <Text variant="caption" tone="muted">
+            {pkg.filmProcess.displayName} · {pkg.filmFormat.displayName} · {pkg.turnaroundDays} ngày
+          </Text>
+        </VStack>
+        <Button
+          testID={`services.pkg.${pkg.id}`}
+          label={formatVnd(pkg.priceVnd)}
+          size="sm"
+          variant={isSelected ? 'primary' : 'outline'}
+          onPress={() => onSelect(pkg)}
+        />
+      </HStack>
+    </Card>
+  );
+}
+
+function LabDetailBody({
+  labDetail,
+  selectedPackageId,
+  onSelectPackage,
+}: {
+  readonly labDetail: PublicFilmLabResponse;
+  readonly selectedPackageId: number | null;
+  readonly onSelectPackage: (lab: PublicFilmLabResponse, pkg: PublicServicePackage) => void;
+}) {
+  const coverImage = labDetail.images[0];
+
+  return (
+    <VStack gap="md">
+      {coverImage ? (
+        <MediaImage
+          uri={coverImage.url}
+          accessibilityLabel={`Ảnh ${labDetail.labName}`}
+          className="h-52 w-full rounded-xl"
+        />
+      ) : null}
+
+      {labDetail.description ? (
+        <Text variant="body" tone="secondary">
+          {labDetail.description}
+        </Text>
+      ) : null}
+
+      <Card tone="muted" className="p-3">
+        <Text variant="caption" tone="secondary">
+          {formatOpeningHoursSummary(labDetail.openingHours)}
+        </Text>
+      </Card>
+
+      <VStack gap="xs">
+        <Text variant="heading">Gói dịch vụ tráng & scan</Text>
+        {labDetail.packages.length === 0 ? (
+          <Text variant="caption" tone="muted">
+            Phòng Lab chưa công khai gói dịch vụ trực tuyến.
+          </Text>
+        ) : (
+          <VStack gap="xs">
+            {labDetail.packages.map((pkg) => (
+              <LabPackageRow
+                key={pkg.id}
+                pkg={pkg}
+                isSelected={pkg.id === selectedPackageId}
+                onSelect={(chosenPkg) => onSelectPackage(labDetail, chosenPkg)}
+              />
+            ))}
+          </VStack>
+        )}
+      </VStack>
+
+      {labDetail.printPrices.length > 0 ? (
+        <Card tone="muted" className="p-3">
+          <VStack gap="xs">
+            <Text variant="secondary" className="font-semibold">
+              Bảng giá in ảnh tại Lab ({labDetail.printPrices.length} khổ)
+            </Text>
+            {labDetail.printPrices.map((size) => (
+              <Text key={size.printSizeId} variant="caption" tone="muted">
+                {size.code}:{' '}
+                {size.tiers
+                  .map((tier) => `từ ${tier.minQuantity} tấm ${formatVnd(tier.unitPriceVnd)}`)
+                  .join(' · ')}
+              </Text>
+            ))}
+          </VStack>
+        </Card>
+      ) : null}
+    </VStack>
+  );
+}
+
+function resolveLabHeaderMeta(
+  labDetail: PublicFilmLabResponse | null,
+  labSummary: PublicFilmLabSummaryResponse | null,
+): { readonly title: string; readonly address: string } {
+  const title = labDetail?.labName ?? labSummary?.labName ?? 'Chi tiết Phòng Lab';
+  if (labDetail) {
+    return {
+      title,
+      address: `${labDetail.addressLine}, ${labDetail.district}, ${labDetail.province}`,
+    };
+  }
+  if (labSummary) {
+    return {
+      title,
+      address: `${labSummary.addressLine}, ${labSummary.district}, ${labSummary.province}`,
+    };
+  }
+  return { title, address: '' };
+}
+
+function LabDetailModalContent({
+  labDetail,
+  isLoading,
+  error,
+  isDeferredReady,
+  selectedPackageId,
+  onRetry,
+  onSelectPackage,
+}: {
+  readonly labDetail: PublicFilmLabResponse | null;
+  readonly isLoading: boolean;
+  readonly error: unknown;
+  readonly isDeferredReady: boolean;
+  readonly selectedPackageId: number | null;
+  readonly onRetry: () => void;
+  readonly onSelectPackage: (lab: PublicFilmLabResponse, pkg: PublicServicePackage) => void;
+}) {
+  if (isLoading && !labDetail) {
+    return (
+      <Card testID="services.lab-detail.loading" tone="muted">
+        <Text variant="secondary" tone="muted">
+          Đang tải chi tiết và bảng giá Phòng Lab...
+        </Text>
+      </Card>
+    );
+  }
+  if (error && !labDetail) {
+    return (
+      <VStack gap="sm">
+        <Alert
+          testID="services.lab-detail.error"
+          tone="danger"
+          message={mapServiceApiError(error)}
+        />
+        <Button
+          testID="services.lab-detail.retry"
+          label="Thử lại"
+          variant="outline"
+          size="sm"
+          onPress={onRetry}
+        />
+      </VStack>
+    );
+  }
+  if (!labDetail) {
+    return null;
+  }
+  if (!isDeferredReady) {
+    return (
+      <Card tone="muted">
+        <Text variant="caption" tone="muted">
+          Đang chuẩn bị danh sách gói dịch vụ...
+        </Text>
+      </Card>
+    );
+  }
+  return (
+    <LabDetailBody
+      labDetail={labDetail}
+      selectedPackageId={selectedPackageId}
+      onSelectPackage={onSelectPackage}
+    />
+  );
+}
+
+export function LabDetailModal({
+  visible,
+  labSummary,
+  labDetail,
+  isLoading,
+  error,
+  selectedPackageId,
+  onRetry,
+  onSelectPackage,
+  onClose,
+}: LabDetailModalProps) {
+  const { palette } = useTheme();
+  const insets = useSafeAreaInsets();
+  const isDeferredReady = useDeferredMount(visible);
+  const { title, address } = resolveLabHeaderMeta(labDetail, labSummary);
+
+  return (
+    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+      <View
+        testID="services.lab-detail.modal"
+        className="flex-1"
+        style={{ backgroundColor: palette.background, paddingTop: insets.top }}
+      >
+        <View
+          className="border-b px-4 py-3"
+          style={{ borderColor: palette.border, backgroundColor: palette.surface }}
+        >
+          <HStack justify="between" align="center" gap="sm">
+            <VStack gap="none" className="flex-1 min-w-0">
+              <HStack gap="xs" align="center" className="min-w-0">
+                <Text variant="heading" className="min-w-0 shrink" numberOfLines={1}>
+                  {title}
+                </Text>
+                <Icon name="checkmark-circle" size="xs" tone="brand" />
+              </HStack>
+              {address ? (
+                <Text variant="caption" tone="muted" numberOfLines={1}>
+                  {address}
+                </Text>
+              ) : null}
+            </VStack>
+            <IconButton
+              testID="services.lab-detail.close"
+              icon="close-outline"
+              accessibilityLabel="Đóng chi tiết Phòng Lab"
+              onPress={onClose}
+            />
+          </HStack>
+        </View>
+
+        <ScrollView
+          className="flex-1 px-4 py-4"
+          contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
+        >
+          <VStack gap="md" className="w-full max-w-lg self-center">
+            <LabDetailModalContent
+              labDetail={labDetail}
+              isLoading={isLoading}
+              error={error}
+              isDeferredReady={isDeferredReady}
+              selectedPackageId={selectedPackageId}
+              onRetry={onRetry}
+              onSelectPackage={onSelectPackage}
+            />
+          </VStack>
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+}

@@ -4,10 +4,11 @@ import {
   Button,
   Card,
   FilterChipGroup,
+  FilterTriggerButton,
   HStack,
   Icon,
-  IconButton,
   Input,
+  QuickSortBar,
   VStack,
 } from '@/shared/ui';
 import {
@@ -15,7 +16,7 @@ import {
   DEFAULT_DIRECTORY_FILTERS,
   type DirectoryFilterValues,
 } from '../model/directory-filters';
-import { CatalogFilterBar } from './CatalogFilterBar';
+import { buildCatalogFilterOptions, CatalogFilterBar } from './CatalogFilterBar';
 
 export type DirectoryFilterPanelProps = {
   readonly search: string;
@@ -27,7 +28,17 @@ export type DirectoryFilterPanelProps = {
   readonly formats: readonly CatalogItemResponse[];
   readonly onToggle: () => void;
   readonly onApply: (filters: DirectoryFilterValues) => void;
+  readonly onQuickChangeSort: (sort: DirectoryFilterValues['sort']) => void;
+  readonly onQuickChangeProcessId: (processId: number | 'ALL') => void;
 };
+
+const QUICK_SORT_OPTIONS: readonly {
+  readonly value: DirectoryFilterValues['sort'];
+  readonly label: string;
+}[] = [
+  { value: 'default', label: 'Mặc định' },
+  { value: 'price', label: 'Giá thấp nhất' },
+];
 
 function buildFilterToggleLabel(expanded: boolean, activeCount: number): string {
   if (expanded) {
@@ -76,10 +87,7 @@ function StagedFilterCard({
         <FilterChipGroup
           testIDPrefix="services.sort"
           label="Sắp xếp kết quả"
-          options={[
-            { value: 'default', label: 'Mặc định' },
-            { value: 'price', label: 'Giá thấp nhất' },
-          ]}
+          options={QUICK_SORT_OPTIONS}
           value={stagedFilters.sort}
           onChange={(value) =>
             setStagedFilters((prev) => ({ ...prev, sort: value === 'price' ? 'price' : 'default' }))
@@ -119,8 +127,11 @@ export function DirectoryFilterPanel({
   formats,
   onToggle,
   onApply,
+  onQuickChangeSort,
+  onQuickChangeProcessId,
 }: DirectoryFilterPanelProps) {
   const activeCount = countActiveDirectoryFilters(appliedFilters);
+  const quickProcessOptions = buildCatalogFilterOptions('Tất cả', processes);
 
   return (
     <VStack gap="sm">
@@ -133,17 +144,31 @@ export function DirectoryFilterPanel({
           icon={<Icon name="search-outline" size="sm" tone="muted" />}
           className="flex-1"
         />
-        <IconButton
+        <FilterTriggerButton
           testID="services.filter.toggle"
-          icon="options-outline"
-          size="lg"
-          active={expanded || activeCount > 0}
           expanded={expanded}
-          badgeCount={activeCount}
+          activeCount={activeCount}
           accessibilityLabel={buildFilterToggleLabel(expanded, activeCount)}
           onPress={onToggle}
         />
       </HStack>
+
+      <QuickSortBar
+        testIDPrefix="services.quick-sort"
+        options={QUICK_SORT_OPTIONS}
+        value={appliedFilters.sort}
+        onChange={onQuickChangeSort}
+      />
+
+      {processes.length > 0 ? (
+        <FilterChipGroup
+          testIDPrefix="services.quick-process"
+          options={quickProcessOptions}
+          value={String(appliedFilters.processId)}
+          onChange={(value) => onQuickChangeProcessId(value === 'ALL' ? 'ALL' : Number(value))}
+          scrollable
+        />
+      ) : null}
 
       {expanded ? (
         <StagedFilterCard
