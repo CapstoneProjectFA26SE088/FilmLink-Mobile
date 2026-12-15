@@ -9,6 +9,7 @@ export type BadgeProps = {
   readonly label: string;
   readonly tone?: BadgeTone;
   readonly dot?: boolean;
+  readonly tabularNums?: boolean;
   readonly icon?: ReactNode;
   readonly trailingIcon?: ReactNode;
   readonly onPress?: () => void;
@@ -21,6 +22,7 @@ export function Badge({
   label,
   tone = 'neutral',
   dot = false,
+  tabularNums = false,
   icon,
   trailingIcon,
   onPress,
@@ -85,7 +87,11 @@ export function Badge({
       {icon}
       <NativeText
         className="shrink text-xs font-semibold"
-        style={{ color: visual.text, includeFontPadding: false }}
+        style={{
+          color: visual.text,
+          includeFontPadding: false,
+          ...(tabularNums ? { fontVariant: ['tabular-nums'] } : {}),
+        }}
       >
         {label}
       </NativeText>

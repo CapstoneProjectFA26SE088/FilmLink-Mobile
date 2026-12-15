@@ -21,6 +21,7 @@ export type InputProps = {
   readonly onChangeText: (text: string) => void;
   readonly placeholder?: string;
   readonly error?: string | null;
+  readonly disabled?: boolean;
   readonly secureTextEntry?: boolean;
   readonly multiline?: boolean;
   readonly icon?: ReactNode;
@@ -159,6 +160,52 @@ function InputPrefix({
   );
 }
 
+function resolveInputVisuals(
+  disabled: boolean,
+  hasError: boolean,
+  isFocused: boolean,
+  palette: ReturnType<typeof useTheme>['palette'],
+): { readonly bg: string; readonly border: string; readonly text: string } {
+  if (disabled) {
+    return { bg: palette.surfaceMuted, border: palette.border, text: palette.textMuted };
+  }
+  return {
+    bg: palette.surface,
+    border: hasError ? palette.status.errorText : isFocused ? palette.brand : palette.border,
+    text: palette.textPrimary,
+  };
+}
+
+function InputPasswordToggle({
+  testID,
+  showPassword,
+  disabled,
+  onToggle,
+}: {
+  readonly testID: string;
+  readonly showPassword: boolean;
+  readonly disabled: boolean;
+  readonly onToggle: () => void;
+}) {
+  return (
+    <Pressable
+      testID={`${testID}.toggle-password`}
+      accessibilityRole="button"
+      accessibilityLabel={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+      disabled={disabled}
+      onPress={() => {
+        if (!disabled) {
+          onToggle();
+        }
+      }}
+      hitSlop={8}
+      className="ml-1.5 p-1"
+    >
+      <Icon name={showPassword ? 'eye-off-outline' : 'eye-outline'} size="sm" tone="muted" />
+    </Pressable>
+  );
+}
+
 export function Input({
   label,
   required = false,
@@ -168,6 +215,7 @@ export function Input({
   onChangeText,
   placeholder,
   error,
+  disabled = false,
   secureTextEntry = false,
   multiline = false,
   icon,
@@ -182,9 +230,8 @@ export function Input({
 
   const isPassword = secureTextEntry;
   const isHidden = isPassword && !showPassword;
-
   const { inline: inlineHelperText, stacked: stackedHelperText } = resolveInputHelpers(helperText);
-  const borderColor = error ? palette.status.errorText : isFocused ? palette.brand : palette.border;
+  const visual = resolveInputVisuals(disabled, Boolean(error), isFocused, palette);
 
   return (
     <View className={cn('gap-2', className)}>
@@ -199,7 +246,7 @@ export function Input({
           'flex-row rounded border px-3',
           multiline ? 'min-h-24 items-start py-2' : 'min-h-12 items-center',
         )}
-        style={buildContainerStyle(palette.surface, borderColor, multiline)}
+        style={buildContainerStyle(visual.bg, visual.border, multiline)}
       >
         {icon ? <View className="mr-2.5">{icon}</View> : null}
         <InputPrefix prefixLabel={prefixLabel} borderColor={palette.borderStrong} />
@@ -209,6 +256,7 @@ export function Input({
           onChangeText={onChangeText}
           placeholder={placeholder}
           placeholderTextColor={palette.textMuted}
+          editable={!disabled}
           secureTextEntry={isHidden}
           multiline={multiline}
           keyboardType={keyboardType}
@@ -216,24 +264,20 @@ export function Input({
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
           className="flex-1 min-w-0"
-          style={buildTextInputStyle(palette.textPrimary, multiline)}
+          style={buildTextInputStyle(visual.text, multiline)}
         />
         {isPassword ? (
-          <Pressable
-            testID={`${testID}.toggle-password`}
-            accessibilityRole="button"
-            accessibilityLabel={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-            onPress={() => setShowPassword((prev) => !prev)}
-            hitSlop={8}
-            className="ml-1.5 p-1"
-          >
-            <Icon name={showPassword ? 'eye-off-outline' : 'eye-outline'} size="sm" tone="muted" />
-          </Pressable>
+          <InputPasswordToggle
+            testID={testID}
+            showPassword={showPassword}
+            disabled={disabled}
+            onToggle={() => setShowPassword((prev) => !prev)}
+          />
         ) : null}
       </View>
       <InputStackedHelper helperText={stackedHelperText} testID={testID} />
       {error ? (
-        <Text variant="caption" tone="danger">
+        <Text testID={`${testID}.error`} variant="caption" tone="danger" accessibilityRole="alert">
           {error}
         </Text>
       ) : null}

@@ -9,6 +9,7 @@ export type OtpCodeInputProps = {
   readonly testID: string;
   readonly length?: number;
   readonly error?: boolean;
+  readonly disabled?: boolean;
   readonly className?: string;
 };
 
@@ -118,7 +119,16 @@ function buildBoxContainerStyle(
   hasError: boolean,
   isFocused: boolean,
   isFilled: boolean,
+  isDisabled: boolean,
 ): ViewStyle {
+  if (isDisabled) {
+    return {
+      minHeight: 56,
+      maxWidth: 48,
+      backgroundColor: palette.surfaceMuted,
+      borderColor: palette.border,
+    };
+  }
   const borderColor = hasError
     ? palette.status.errorText
     : isFocused
@@ -126,7 +136,11 @@ function buildBoxContainerStyle(
       : isFilled
         ? palette.borderStrong
         : palette.border;
-  const backgroundColor = isFocused ? palette.brandSoft : palette.surface;
+  const backgroundColor = hasError
+    ? palette.status.errorBg
+    : isFocused
+      ? palette.brandSoft
+      : palette.surface;
   return {
     minHeight: 56,
     maxWidth: 48,
@@ -140,6 +154,7 @@ function buildDigitTextStyle(color: string): TextStyle {
     color,
     fontSize: 22,
     fontWeight: '700',
+    fontVariant: ['tabular-nums'],
     textAlign: 'center',
     minHeight: 54,
     paddingVertical: 0,
@@ -155,6 +170,7 @@ export function OtpCodeInput({
   testID,
   length = 6,
   error = false,
+  disabled = false,
   className,
 }: OtpCodeInputProps) {
   const { palette } = useTheme();
@@ -163,6 +179,9 @@ export function OtpCodeInput({
   const slots = parseOtpSlots(value, length);
 
   const handleBoxChange = (idx: number, text: string) => {
+    if (disabled) {
+      return;
+    }
     const { nextValue, nextFocus } = applyOtpBoxChange(slots, idx, text, length);
     onChangeText(nextValue);
     if (nextFocus !== idx) {
@@ -171,7 +190,7 @@ export function OtpCodeInput({
   };
 
   const handleBoxKeyPress = (idx: number, key: string) => {
-    if (key !== 'Backspace') {
+    if (disabled || key !== 'Backspace') {
       return;
     }
     const { nextValue, nextFocus } = applyOtpBackspace(slots, idx);
@@ -182,6 +201,7 @@ export function OtpCodeInput({
   };
 
   const positions = Array.from({ length }, (_, i) => i);
+  const digitColor = disabled ? palette.textMuted : palette.textPrimary;
 
   return (
     <View className={cn('flex-row items-center justify-between gap-2', className)}>
@@ -191,7 +211,13 @@ export function OtpCodeInput({
           <View
             key={`otp-pos-${pos}`}
             className="flex-1 items-center justify-center rounded border"
-            style={buildBoxContainerStyle(palette, error, focusedIndex === pos, digit.length > 0)}
+            style={buildBoxContainerStyle(
+              palette,
+              error,
+              focusedIndex === pos,
+              digit.length > 0,
+              disabled,
+            )}
           >
             <TextInput
               ref={(node) => {
@@ -200,6 +226,7 @@ export function OtpCodeInput({
               testID={pos === 0 ? testID : `${testID}.${pos}`}
               accessibilityLabel={`Chữ số OTP thứ ${pos + 1}`}
               value={digit}
+              editable={!disabled}
               onChangeText={(text) => handleBoxChange(pos, text)}
               onKeyPress={({ nativeEvent }) => handleBoxKeyPress(pos, nativeEvent.key)}
               onFocus={() => setFocusedIndex(pos)}
@@ -207,9 +234,9 @@ export function OtpCodeInput({
               keyboardType="number-pad"
               textContentType="oneTimeCode"
               autoComplete="one-time-code"
-              selectTextOnFocus
+              selectTextOnFocus={!disabled}
               className="w-full"
-              style={buildDigitTextStyle(palette.textPrimary)}
+              style={buildDigitTextStyle(digitColor)}
             />
           </View>
         );

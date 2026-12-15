@@ -181,6 +181,23 @@ async function readBody(response: Response): Promise<unknown> {
   }
 }
 
+function parseRetryAfterHeader(response: Response): number | undefined {
+  const raw = response.headers?.get?.('Retry-After')?.trim();
+  if (!raw) {
+    return undefined;
+  }
+  if (/^\d+$/.test(raw)) {
+    const parsed = Number.parseInt(raw, 10);
+    return parsed > 0 ? parsed : undefined;
+  }
+  const timestamp = Date.parse(raw);
+  if (Number.isNaN(timestamp)) {
+    return undefined;
+  }
+  const diffSeconds = Math.ceil((timestamp - Date.now()) / 1000);
+  return diffSeconds > 0 ? diffSeconds : undefined;
+}
+
 export function createHttpClient({
   baseUrl,
   fetchFn = (input, init) => defaultApiFetch(input, init),
@@ -241,7 +258,10 @@ export function createHttpClient({
 
     const body = await readBody(response);
     if (!response.ok) {
-      throw new ApiError(toProblemDetail(body, response.status), url);
+      throw new ApiError(
+        toProblemDetail(body, response.status, undefined, parseRetryAfterHeader(response)),
+        url,
+      );
     }
     const parsed = schema.safeParse(body);
     if (!parsed.success) {

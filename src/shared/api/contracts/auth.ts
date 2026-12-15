@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { AccountStatus, MAX_PASSWORD_LENGTH, OtpPurpose, Role } from '@/shared/domain';
 import {
+  InternationalPhoneSchema,
   IsoTimestampSchema,
   OtpCodeSchema,
   PasswordComplexitySchema,
@@ -24,7 +25,7 @@ export const RegisterRequestSchema = z.object({
   email: z.email().max(255),
   password: PasswordComplexitySchema,
   fullName: z.string().trim().min(2).max(100),
-  phoneNumber: VnPhoneSchema.optional(),
+  phoneNumber: InternationalPhoneSchema.optional(),
   termsAccepted: z.literal(true),
 });
 export type RegisterRequest = z.infer<typeof RegisterRequestSchema>;

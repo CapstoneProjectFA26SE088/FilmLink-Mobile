@@ -45,6 +45,7 @@ export {
   type OtpEditResult,
   parseOtpSlots,
 } from './OtpCodeInput';
+export { type PhoneChangePayload, PhoneInput, type PhoneInputProps } from './PhoneInput';
 export { Screen, type ScreenProps } from './Screen';
 export {
   SegmentedControl,

@@ -30,16 +30,18 @@ export type TextProps = {
   readonly children: ReactNode;
   readonly variant?: TextVariant;
   readonly tone?: TextTone;
+  readonly tabularNums?: boolean;
   readonly className?: string;
   readonly testID?: string;
   readonly numberOfLines?: number;
-  readonly accessibilityRole?: 'header' | 'text';
+  readonly accessibilityRole?: 'header' | 'text' | 'alert';
 };
 
 export function Text({
   children,
   variant = 'body',
   tone = 'default',
+  tabularNums = false,
   className,
   testID,
   numberOfLines,
@@ -66,7 +68,11 @@ export function Text({
       numberOfLines={numberOfLines}
       accessibilityRole={accessibilityRole}
       className={cn(variantClass[variant], className)}
-      style={{ color: colorMap[tone] }}
+      style={
+        tabularNums
+          ? { color: colorMap[tone], fontVariant: ['tabular-nums'] }
+          : { color: colorMap[tone] }
+      }
     >
       {children}
     </NativeText>

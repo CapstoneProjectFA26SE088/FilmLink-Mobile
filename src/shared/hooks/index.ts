@@ -9,7 +9,7 @@ export {
   type UseConsignmentHistoryResult,
   useConsignmentHistory,
 } from './useConsignmentHistory';
-export { useCountdown } from './useCountdown';
+export { type UseCountdownResult, useCountdown } from './useCountdown';
 export {
   DEFAULT_DRAFT_DEBOUNCE_MS,
   type UseDraftPersistenceOptions,

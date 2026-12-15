@@ -8,7 +8,10 @@ import { Text } from './Text';
 export type AlertTone = 'danger' | 'warning' | 'info' | 'success';
 
 export type AlertProps = {
+  readonly title?: string;
   readonly message?: string;
+  readonly badge?: ReactNode;
+  readonly action?: ReactNode;
   readonly children?: ReactNode;
   readonly testID: string;
   readonly tone?: AlertTone;
@@ -22,7 +25,16 @@ const TONE_ICON: Record<AlertTone, IconName> = {
   success: 'checkmark-circle',
 };
 
-export function Alert({ message, children, testID, tone = 'danger', className }: AlertProps) {
+export function Alert({
+  title,
+  message,
+  badge,
+  action,
+  children,
+  testID,
+  tone = 'danger',
+  className,
+}: AlertProps) {
   const { palette } = useTheme();
 
   const toneMap: Record<
@@ -51,13 +63,14 @@ export function Alert({ message, children, testID, tone = 'danger', className }:
     },
   };
   const visual = toneMap[tone];
+  const bodyContent = message ?? children;
 
   return (
     <View
       testID={testID}
       accessibilityRole="alert"
       accessibilityLiveRegion="polite"
-      className={cn('flex-row items-start gap-2 rounded border px-3 py-2.5', className)}
+      className={cn('flex-row items-start gap-2.5 rounded border px-3 py-2.5', className)}
       style={{ backgroundColor: visual.bg, borderColor: visual.border }}
     >
       <View
@@ -67,10 +80,25 @@ export function Alert({ message, children, testID, tone = 'danger', className }:
       >
         <Icon name={TONE_ICON[tone]} size="sm" color={visual.fg} />
       </View>
-      <View className="flex-1">
-        <Text variant="secondary" tone={tone} className="leading-5">
-          {message ?? children}
-        </Text>
+      <View className="flex-1 gap-1.5">
+        {title || badge ? (
+          <View className="flex-row flex-wrap items-center justify-between gap-2">
+            {title ? (
+              <Text variant="secondary" tone={tone} className="min-w-0 shrink font-semibold">
+                {title}
+              </Text>
+            ) : (
+              <View />
+            )}
+            {badge}
+          </View>
+        ) : null}
+        {bodyContent ? (
+          <Text variant="secondary" tone={tone} className="font-normal leading-5">
+            {bodyContent}
+          </Text>
+        ) : null}
+        {action ? <View className="mt-0.5 self-start">{action}</View> : null}
       </View>
     </View>
   );

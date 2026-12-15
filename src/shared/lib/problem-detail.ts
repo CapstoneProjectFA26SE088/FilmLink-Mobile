@@ -22,6 +22,7 @@ export type ProblemDetail = {
   readonly messageCode?: string;
   readonly errors?: readonly ProblemFieldError[];
   readonly lockReason?: string;
+  readonly retryAfterSeconds?: number;
   readonly currentVersion?: number;
   readonly submittedVersion?: number;
   readonly limit?: number;
@@ -168,6 +169,7 @@ export function toProblemDetail(
   body: unknown,
   status: number,
   fallbackMessage = DEFAULT_ERROR_MESSAGE,
+  retryAfterSeconds?: number,
 ): ProblemDetail {
   const record =
     body && typeof body === 'object' && !Array.isArray(body)
@@ -187,6 +189,7 @@ export function toProblemDetail(
     messageCode: readOptionalString(record, 'messageCode'),
     errors: parseFieldErrors(record.errors),
     lockReason: readOptionalString(record, 'lockReason'),
+    retryAfterSeconds: readOptionalNumber(record, 'retryAfterSeconds') ?? retryAfterSeconds,
     currentVersion: readOptionalNumber(record, 'currentVersion'),
     submittedVersion: readOptionalNumber(record, 'submittedVersion'),
     limit: readOptionalNumber(record, 'limit'),
@@ -240,12 +243,14 @@ function normalizeRecordError(
       : typeof record.message === 'string'
         ? record.message
         : fallbackMessage;
-  return {
+  return compactProblem({
     status: typeof record.status === 'number' ? record.status : 500,
     detail,
     errorCode: typeof record.errorCode === 'string' ? record.errorCode : 'NETWORK_OR_SERVER_ERROR',
     messageCode: typeof record.messageCode === 'string' ? record.messageCode : undefined,
-  };
+    lockReason: readOptionalString(record, 'lockReason'),
+    retryAfterSeconds: readOptionalNumber(record, 'retryAfterSeconds'),
+  });
 }
 
 function normalizeZodError(error: ZodError, fallbackMessage: string): ProblemDetail {
