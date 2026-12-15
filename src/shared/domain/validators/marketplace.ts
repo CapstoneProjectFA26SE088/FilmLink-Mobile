@@ -129,19 +129,3 @@ export function validatePayoutAccountInput(input: {
     },
   };
 }
-
-export function validatePriceOfferIdInput(offerIdText: string): {
-  readonly valid: boolean;
-  readonly offerId?: number;
-  readonly error?: string;
-} {
-  const trimmed = offerIdText.trim();
-  if (!/^[0-9]+$/.test(trimmed)) {
-    return { valid: false, error: 'Vui lòng nhập mã đề xuất giá hợp lệ (số nguyên dương).' };
-  }
-  const offerId = Number(trimmed);
-  if (!Number.isSafeInteger(offerId) || offerId < 1) {
-    return { valid: false, error: 'Mã đề xuất giá phải lớn hơn 0.' };
-  }
-  return { valid: true, offerId };
-}

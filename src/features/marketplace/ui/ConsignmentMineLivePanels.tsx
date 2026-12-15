@@ -10,6 +10,7 @@ import {
   counterConsignmentOffer,
   fetchBuyerConsignmentSaleDetail,
   fetchBuyerConsignmentSales,
+  fetchMyPayoutAccount,
   fetchMyPayouts,
   fetchSellerConsignmentBookings,
   fetchSellerConsignmentItemDetail,
@@ -29,41 +30,78 @@ import {
   ConsignmentItemStatus,
   type ConsignmentPaymentMethod,
   ConsignmentSaleStatus,
+  ErrorCode,
   PAYOUT_STATUS_LABELS,
   PriceOfferParty,
+  PriceOfferStatus,
 } from '@/shared/domain';
-import { formatDateTimeVn, formatVnd, openSafeExternalUrl } from '@/shared/lib';
+import { formatDateTimeVn, formatVnd, hasErrorCode, openSafeExternalUrl } from '@/shared/lib';
 import {
   Alert,
   Badge,
+  type BadgeTone,
   Button,
   Card,
   FilterChipGroup,
   HStack,
-  type ImageLightboxItem,
-  ImageLightboxModal,
   Input,
-  MediaImage,
+  PhotoGallery,
+  type PhotoGalleryItem,
   Text,
   VStack,
 } from '@/shared/ui';
 import {
   CONSIGNMENT_BOOKING_STATUS_FILTERS,
-  CONSIGNMENT_ITEM_STATUS_FILTERS,
+  CONSIGNMENT_LIFECYCLE_GROUPS,
+  type ConsignmentLifecycleGroup,
   computeEstimatedOfferSplit,
+  fetchSellerItemsByStatuses,
   formatConsignmentSlotRange,
   getBookingStatusLabel,
   getCheckCodeLabel,
   getCheckResultLabel,
   getConditionConclusionLabel,
   getConditionGradeLabel,
+  getConsignmentClosingReasonLabel,
   getConsignmentItemStatusLabel,
+  getConsignmentListingStatusLabel,
   getItemTypeLabel,
+  getLifecycleGroupStatuses,
+  getOfferDeadlineState,
+  getPriceOfferPartyLabel,
+  getPriceOfferPurposeLabel,
+  getPriceOfferStatusLabel,
   getSaleStatusLabel,
+  getScopedItemStatusFilters,
   mapConsignmentApiError,
   validateCounterOfferInput,
   validateRejectOfferReason,
 } from '../model/marketplace';
+
+export function usePendingConsignmentOffersQuery() {
+  return useQuery({
+    queryKey: [...filmLinkQueryKeys.consignmentPrivate.all, 'pending-offers'] as const,
+    queryFn: () =>
+      fetchSellerItemsByStatuses(
+        [ConsignmentItemStatus.AWAITING_SELLER_CONFIRMATION, ConsignmentItemStatus.NEGOTIATING],
+        50,
+      ),
+  });
+}
+
+function getPriceOfferStatusTone(status: PriceOfferStatus): BadgeTone {
+  switch (status) {
+    case PriceOfferStatus.ACCEPTED:
+      return 'success';
+    case PriceOfferStatus.PENDING:
+      return 'warning';
+    case PriceOfferStatus.COUNTERED:
+    case PriceOfferStatus.EXPIRED:
+      return 'info';
+    default:
+      return 'danger';
+  }
+}
 
 function getItemStatusTone(status: ConsignmentItemStatus): 'warning' | 'success' | 'info' {
   if (status === ConsignmentItemStatus.AWAITING_SELLER_CONFIRMATION) {
@@ -251,6 +289,69 @@ function SellerRejectOfferForm({
   );
 }
 
+function getDeadlineBadgeTone(deadline: {
+  readonly expired: boolean;
+  readonly urgent: boolean;
+}): BadgeTone {
+  if (deadline.expired) {
+    return 'danger';
+  }
+  return deadline.urgent ? 'warning' : 'info';
+}
+
+function SellerPayoutStatusBanner({
+  onConfigurePayout,
+}: {
+  readonly onConfigurePayout?: () => void;
+}) {
+  const payoutQuery = useQuery({
+    queryKey: filmLinkQueryKeys.payoutAccount.me(),
+    queryFn: fetchMyPayoutAccount,
+    retry: false,
+  });
+
+  if (payoutQuery.isPending) {
+    return null;
+  }
+
+  const isPayoutMissing =
+    (payoutQuery.isError && hasErrorCode(payoutQuery.error, ErrorCode.PAYOUT_ACCOUNT_NOT_FOUND)) ||
+    (!payoutQuery.isError && payoutQuery.data == null);
+
+  if (isPayoutMissing) {
+    return (
+      <VStack gap="xs">
+        <Alert
+          testID="marketplace.mine.item-payout-warning"
+          tone="warning"
+          message="Bạn chưa thiết lập tài khoản ngân hàng nhận tiền ký gửi. Hãy cấu hình trước khi chốt giá mở bán."
+        />
+        {onConfigurePayout ? (
+          <Button
+            testID="marketplace.mine.item-configure-payout"
+            label="Cấu hình ngay"
+            size="sm"
+            variant="outline"
+            onPress={onConfigurePayout}
+          />
+        ) : null}
+      </VStack>
+    );
+  }
+
+  const payoutAccount = payoutQuery.isError ? null : payoutQuery.data;
+  if (!payoutAccount) {
+    return null;
+  }
+
+  return (
+    <Text testID="marketplace.mine.item-payout-ready" variant="caption" tone="success">
+      TK nhận tiền: {payoutAccount.bankName} · •••• {payoutAccount.bankAccountNumber.slice(-4)} ·{' '}
+      {payoutAccount.accountHolderName}
+    </Text>
+  );
+}
+
 function SellerOfferBox({
   offer,
   isAcceptPending,
@@ -259,6 +360,7 @@ function SellerOfferBox({
   onAccept,
   onCounter,
   onReject,
+  onConfigurePayout,
 }: {
   readonly offer: PendingOfferResponse | PriceOfferResponse | null;
   readonly isAcceptPending: boolean;
@@ -270,6 +372,7 @@ function SellerOfferBox({
     payload: { readonly priceVnd: number; readonly justification: string },
   ) => Promise<boolean>;
   readonly onReject: (offerId: number, reason?: string) => Promise<boolean>;
+  readonly onConfigurePayout?: () => void;
 }) {
   const [activeMode, setActiveMode] = useState<'counter' | 'reject' | null>(null);
 
@@ -278,14 +381,23 @@ function SellerOfferBox({
   }
   const split = computeEstimatedOfferSplit(offer.priceVnd);
   const isSellerOffer = offer.offeredByParty === PriceOfferParty.SELLER;
+  const deadline = getOfferDeadlineState(offer.responseDueAt);
   const anyPending = isAcceptPending || isCounterPending || isRejectPending;
+  const actionDisabled = anyPending || deadline.expired;
 
   return (
     <Card>
       <VStack gap="xs">
-        <Text variant="secondary" tone="brand">
-          Đề xuất giá #{offer.id} (Vòng {offer.roundNumber}/3): {formatVnd(offer.priceVnd)}
-        </Text>
+        <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+          <Text variant="secondary" tone="brand">
+            Đề xuất giá #{offer.id} (Vòng {offer.roundNumber}/3): {formatVnd(offer.priceVnd)}
+          </Text>
+          <Badge
+            testID="marketplace.mine.item-offer-deadline"
+            label={deadline.remainingLabel}
+            tone={getDeadlineBadgeTone(deadline)}
+          />
+        </HStack>
         <Text variant="caption">{offer.justification}</Text>
         <Text variant="caption" tone="muted">
           Hạn phản hồi: {formatDateTimeVn(offer.responseDueAt)}
@@ -300,6 +412,14 @@ function SellerOfferBox({
             {formatVnd(split.commissionVnd)} · Thực nhận dự kiến: {formatVnd(split.sellerPayoutVnd)}
           </Text>
         </VStack>
+        <SellerPayoutStatusBanner onConfigurePayout={onConfigurePayout} />
+        {deadline.expired ? (
+          <Alert
+            testID="marketplace.mine.item-offer-expired"
+            tone="danger"
+            message="Đề xuất giá này đã quá hạn phản hồi theo quy định nên các thao tác chốt giá tạm khóa."
+          />
+        ) : null}
         {isSellerOffer ? (
           <Text variant="caption" tone="muted">
             Bạn đã gửi phản đề xuất — đang chờ Film Lab phản hồi.
@@ -311,7 +431,7 @@ function SellerOfferBox({
                 testID="marketplace.mine.item-accept-offer"
                 label={isAcceptPending ? 'Đang xác nhận...' : 'Chấp nhận đề xuất giá'}
                 size="sm"
-                disabled={anyPending}
+                disabled={actionDisabled}
                 onPress={() => onAccept(offer.id)}
               />
               <Button
@@ -319,7 +439,7 @@ function SellerOfferBox({
                 label="Đề xuất lại"
                 size="sm"
                 variant={activeMode === 'counter' ? 'secondary' : 'outline'}
-                disabled={anyPending}
+                disabled={actionDisabled}
                 onPress={() => setActiveMode((prev) => (prev === 'counter' ? null : 'counter'))}
               />
               <Button
@@ -327,7 +447,7 @@ function SellerOfferBox({
                 label="Từ chối"
                 size="sm"
                 variant={activeMode === 'reject' ? 'secondary' : 'ghost'}
-                disabled={anyPending}
+                disabled={actionDisabled}
                 onPress={() => setActiveMode((prev) => (prev === 'reject' ? null : 'reject'))}
               />
             </HStack>
@@ -335,7 +455,7 @@ function SellerOfferBox({
             {activeMode === 'counter' ? (
               <SellerCounterOfferForm
                 offerId={offer.id}
-                disabled={anyPending}
+                disabled={actionDisabled}
                 isPending={isCounterPending}
                 onSubmit={onCounter}
                 onCancel={() => setActiveMode(null)}
@@ -345,7 +465,7 @@ function SellerOfferBox({
             {activeMode === 'reject' ? (
               <SellerRejectOfferForm
                 offerId={offer.id}
-                disabled={anyPending}
+                disabled={actionDisabled}
                 isPending={isRejectPending}
                 onSubmit={onReject}
                 onCancel={() => setActiveMode(null)}
@@ -358,6 +478,71 @@ function SellerOfferBox({
   );
 }
 
+function SellerOfferTimeline({ detail }: { readonly detail: ConsignmentItemDetailResponse }) {
+  const sortedOffers = [...detail.offers].sort(
+    (a, b) => a.roundNumber - b.roundNumber || a.id - b.id,
+  );
+  const latestOffer = sortedOffers.length > 0 ? sortedOffers[sortedOffers.length - 1] : null;
+  if (
+    sortedOffers.length === 0 &&
+    detail.item.desiredPriceVnd == null &&
+    detail.item.agreedPriceVnd == null
+  ) {
+    return null;
+  }
+
+  return (
+    <VStack testID="marketplace.mine.item-offer-timeline" gap="xs">
+      <Text variant="secondary">Lịch sử thương lượng & đối chiếu giá</Text>
+      <Card tone="muted">
+        <VStack gap="none">
+          <Text variant="caption">
+            Giá mong muốn:{' '}
+            {detail.item.desiredPriceVnd != null ? formatVnd(detail.item.desiredPriceVnd) : '—'}
+          </Text>
+          <Text variant="caption">
+            Đề xuất gần nhất: {latestOffer ? formatVnd(latestOffer.priceVnd) : '—'}
+          </Text>
+          <Text variant="caption" tone="brand">
+            Giá đã chốt:{' '}
+            {detail.item.agreedPriceVnd != null
+              ? formatVnd(detail.item.agreedPriceVnd)
+              : 'Chưa chốt'}
+          </Text>
+        </VStack>
+      </Card>
+      {sortedOffers.map((offer) => (
+        <Card key={`offer-round-${offer.id}`} tone="muted">
+          <VStack gap="xs">
+            <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+              <Text variant="caption">
+                Vòng {offer.roundNumber}/3 · {getPriceOfferPartyLabel(offer.offeredByParty)} ·{' '}
+                {getPriceOfferPurposeLabel(offer.purpose)}
+              </Text>
+              <Badge
+                label={getPriceOfferStatusLabel(offer.status)}
+                tone={getPriceOfferStatusTone(offer.status)}
+              />
+            </HStack>
+            <Text variant="secondary" tone="brand">
+              {formatVnd(offer.priceVnd)}
+            </Text>
+            {offer.justification ? (
+              <Text variant="caption" tone="secondary">
+                {offer.justification}
+              </Text>
+            ) : null}
+            <Text variant="caption" tone="muted">
+              Hạn phản hồi: {formatDateTimeVn(offer.responseDueAt)}
+              {offer.respondedAt ? ` · Phản hồi lúc: ${formatDateTimeVn(offer.respondedAt)}` : ''}
+            </Text>
+          </VStack>
+        </Card>
+      ))}
+    </VStack>
+  );
+}
+
 function SellerConditionReportSummary({
   report,
   itemName,
@@ -367,7 +552,6 @@ function SellerConditionReportSummary({
   readonly itemName: string;
   readonly onPhotoError: (uri: string) => void;
 }) {
-  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   if (!report) {
     return (
       <Text variant="caption" tone="muted">
@@ -380,8 +564,10 @@ function SellerConditionReportSummary({
       Boolean(photo.downloadUrl),
     )
     .sort((a, b) => a.displayOrder - b.displayOrder);
-  const lightboxItems: readonly ImageLightboxItem[] = photos.map((photo, index) => ({
+  const galleryItems: readonly PhotoGalleryItem[] = photos.map((photo, index) => ({
+    id: photo.id,
     uri: photo.downloadUrl,
+    accessibilityLabel: `${itemName} ảnh kiểm định ${index + 1}`,
     caption: `${itemName} · Ảnh kiểm định ${index + 1}/${photos.length}`,
   }));
 
@@ -419,26 +605,63 @@ function SellerConditionReportSummary({
           {check.note ? ` (${check.note})` : ''}
         </Text>
       ))}
-      {photos.map((photo, index) => (
-        <MediaImage
-          key={photo.id}
-          testID={`marketplace.mine.item-photo.${index}`}
-          uri={photo.downloadUrl}
-          accessibilityLabel={`${itemName} ảnh kiểm định ${index + 1}`}
-          className="h-36 w-full rounded-lg"
-          onPress={() => setLightboxIndex(index)}
-          onError={() => onPhotoError(photo.downloadUrl)}
+      {galleryItems.length > 0 ? (
+        <PhotoGallery
+          items={galleryItems}
+          testIDPrefix="marketplace.mine.item-photo"
+          lightboxTitle="Ảnh kiểm định thiết bị"
+          onImageError={onPhotoError}
         />
-      ))}
-      <ImageLightboxModal
-        visible={lightboxIndex !== null}
-        items={lightboxItems}
-        initialIndex={lightboxIndex ?? 0}
-        title="Ảnh kiểm định thiết bị"
-        onClose={() => setLightboxIndex(null)}
-        testIDPrefix="marketplace.mine.item-lightbox"
-      />
+      ) : null}
     </VStack>
+  );
+}
+
+function SellerItemOutcomeCard({ item }: { readonly item: ConsignmentItemOverviewResponse }) {
+  const resolvedListingId = item.listingId ?? item.listing?.id ?? null;
+  const resolvedListingStatus = item.listingStatus ?? item.listing?.status ?? null;
+  const hasSummary =
+    resolvedListingId !== null ||
+    resolvedListingStatus !== null ||
+    item.saleStatus !== null ||
+    item.sellerPayoutVnd != null;
+
+  if (!hasSummary) {
+    return null;
+  }
+
+  const listingStatusLabel = resolvedListingStatus
+    ? getConsignmentListingStatusLabel(resolvedListingStatus)
+    : 'Đã tạo tin';
+
+  return (
+    <Card testID="marketplace.mine.item-outcome-summary" tone="muted">
+      <VStack gap="xs">
+        {resolvedListingStatus || resolvedListingId ? (
+          <Text variant="caption">
+            Tin đăng: {listingStatusLabel}
+            {resolvedListingId ? ` (#${resolvedListingId})` : ''}
+          </Text>
+        ) : null}
+        {item.saleStatus ? (
+          <Text variant="caption">Đơn bán: {getSaleStatusLabel(item.saleStatus)}</Text>
+        ) : null}
+        {item.sellerPayoutVnd != null ? (
+          <Text variant="caption" tone="success">
+            Chi trả cho người gửi: {formatVnd(item.sellerPayoutVnd)}
+          </Text>
+        ) : null}
+        {resolvedListingId ? (
+          <Button
+            testID="marketplace.mine.item-open-listing"
+            label="Xem tin đang mở bán"
+            size="sm"
+            variant="outline"
+            onPress={() => router.push(`/marketplace/${resolvedListingId}`)}
+          />
+        ) : null}
+      </VStack>
+    </Card>
   );
 }
 
@@ -453,6 +676,7 @@ function SellerItemDetailBody({
   onCounterOffer,
   onRejectOffer,
   onPhotoError,
+  onConfigurePayout,
 }: {
   readonly detail: ConsignmentItemDetailResponse;
   readonly isAcceptPending: boolean;
@@ -467,21 +691,41 @@ function SellerItemDetailBody({
   ) => Promise<boolean>;
   readonly onRejectOffer: (offerId: number, reason?: string) => Promise<boolean>;
   readonly onPhotoError: (uri: string) => void;
+  readonly onConfigurePayout?: () => void;
 }) {
   const pendingOffer =
-    detail.offers.find((offer) => offer.status === 'PENDING') ?? detail.item.pendingOffer ?? null;
+    detail.offers.find((offer) => offer.status === PriceOfferStatus.PENDING) ??
+    detail.item.pendingOffer ??
+    null;
   const labLabel = detail.item.labName ?? `Lab #${detail.item.filmLabId ?? '—'}`;
+  const correctedName = detail.conditionReport?.correctedItemName?.trim();
+  const hasDistinctCorrectedName =
+    Boolean(correctedName) && correctedName !== detail.item.itemName.trim();
+
   return (
     <VStack gap="xs">
       <Text variant="caption" tone="muted">
         {getItemTypeLabel(detail.item.itemType)} · {getConditionGradeLabel(detail.item.grade)} ·{' '}
         {labLabel}
       </Text>
+      {hasDistinctCorrectedName ? (
+        <Text testID="marketplace.mine.item-corrected-name" variant="caption" tone="brand">
+          Tên sau kiểm định tại Lab: {correctedName} (Gửi ban đầu: {detail.item.itemName})
+        </Text>
+      ) : null}
       {detail.sellerDescription ? (
         <Text variant="caption" tone="secondary">
           Mô tả của bạn: {detail.sellerDescription}
         </Text>
       ) : null}
+      {detail.item.closingReason ? (
+        <Alert
+          testID="marketplace.mine.item-closing-reason"
+          tone="warning"
+          message={`Lý do đóng hồ sơ: ${getConsignmentClosingReasonLabel(detail.item.closingReason)}`}
+        />
+      ) : null}
+      <SellerItemOutcomeCard item={detail.item} />
       <SellerOfferBox
         offer={pendingOffer}
         isAcceptPending={isAcceptPending}
@@ -490,6 +734,7 @@ function SellerItemDetailBody({
         onAccept={onAcceptOffer}
         onCounter={onCounterOffer}
         onReject={onRejectOffer}
+        onConfigurePayout={onConfigurePayout}
       />
       {acceptError ? (
         <Alert testID="marketplace.mine.item-accept-error" tone="danger" message={acceptError} />
@@ -497,6 +742,7 @@ function SellerItemDetailBody({
       {acceptedMsg ? (
         <Alert testID="marketplace.mine.item-accept-success" tone="success" message={acceptedMsg} />
       ) : null}
+      <SellerOfferTimeline detail={detail} />
       <SellerConditionReportSummary
         report={detail.conditionReport}
         itemName={detail.item.itemName}
@@ -509,9 +755,11 @@ function SellerItemDetailBody({
 function SellerItemDetailPanel({
   itemId,
   onClose,
+  onConfigurePayout,
 }: {
   readonly itemId: number;
-  readonly onClose: () => void;
+  readonly onClose?: () => void;
+  readonly onConfigurePayout?: () => void;
 }) {
   const queryClient = useQueryClient();
   const [acceptError, setAcceptError] = useState<string | null>(null);
@@ -608,13 +856,15 @@ function SellerItemDetailPanel({
       <VStack gap="sm">
         <HStack justify="between" align="center" gap="xs">
           <Text variant="secondary">{title}</Text>
-          <Button
-            testID="marketplace.mine.item-detail-close"
-            label="Đóng"
-            size="sm"
-            variant="ghost"
-            onPress={onClose}
-          />
+          {onClose ? (
+            <Button
+              testID="marketplace.mine.item-detail-close"
+              label="Đóng"
+              size="sm"
+              variant="ghost"
+              onPress={onClose}
+            />
+          ) : null}
         </HStack>
 
         {detailQuery.isPending ? (
@@ -640,6 +890,7 @@ function SellerItemDetailPanel({
             onAcceptOffer={(offerId) => acceptMutation.mutate(offerId)}
             onCounterOffer={handleCounterOffer}
             onRejectOffer={handleRejectOffer}
+            onConfigurePayout={onConfigurePayout}
             onPhotoError={(uri) => {
               if (retriedUrlsRef.current.has(uri)) {
                 return;
@@ -675,6 +926,20 @@ function SellerBookingRow({ booking }: { readonly booking: SellerBookingSummaryR
   );
 }
 
+function SellerItemOfferHint({ offer }: { readonly offer: PendingOfferResponse | null }) {
+  if (!offer) {
+    return null;
+  }
+  const deadline = getOfferDeadlineState(offer.responseDueAt);
+  const waitingOnLab = offer.offeredByParty === PriceOfferParty.SELLER;
+  return (
+    <Text variant="caption" tone={waitingOnLab ? 'secondary' : 'brand'}>
+      {waitingOnLab ? 'Đã phản đề xuất · Chờ Lab' : 'Chờ phản hồi'} · Vòng {offer.roundNumber}/3:{' '}
+      {formatVnd(offer.priceVnd)} ({deadline.remainingLabel})
+    </Text>
+  );
+}
+
 function SellerItemRow({
   item,
   isSelected,
@@ -687,6 +952,8 @@ function SellerItemRow({
   const labLabel = item.labName ?? `Lab #${item.filmLabId ?? '—'}`;
   const price = item.agreedPriceVnd ?? item.desiredPriceVnd;
   const priceLabel = price != null ? formatVnd(price) : 'Chưa đặt giá';
+  const resolvedListingId = item.listingId ?? item.listing?.id ?? null;
+
   return (
     <Card tone="muted">
       <VStack gap="xs">
@@ -700,18 +967,36 @@ function SellerItemRow({
         <Text variant="caption" tone="muted">
           {labLabel} · Giá: {priceLabel}
         </Text>
-        {item.pendingOffer ? (
-          <Text variant="caption" tone="brand">
-            Có đề xuất giá #{item.pendingOffer.id}: {formatVnd(item.pendingOffer.priceVnd)}
+        <SellerItemOfferHint offer={item.pendingOffer} />
+        {item.saleStatus ? (
+          <Text variant="caption" tone="secondary">
+            Đơn bán: {getSaleStatusLabel(item.saleStatus)}
+            {item.sellerPayoutVnd != null ? ` · Chi trả: ${formatVnd(item.sellerPayoutVnd)}` : ''}
           </Text>
         ) : null}
-        <Button
-          testID={`marketplace.mine.item-detail-btn.${item.id}`}
-          label={isSelected ? 'Đang xem chi tiết' : 'Xem kiểm định & đề xuất'}
-          size="sm"
-          variant="outline"
-          onPress={onToggle}
-        />
+        {item.closingReason ? (
+          <Text variant="caption" tone="muted">
+            Lý do đóng: {getConsignmentClosingReasonLabel(item.closingReason)}
+          </Text>
+        ) : null}
+        <HStack gap="xs" align="center" className="flex-wrap">
+          <Button
+            testID={`marketplace.mine.item-detail-btn.${item.id}`}
+            label={isSelected ? 'Đang xem chi tiết' : 'Xem kiểm định & đề xuất'}
+            size="sm"
+            variant="outline"
+            onPress={onToggle}
+          />
+          {resolvedListingId ? (
+            <Button
+              testID={`marketplace.mine.item-open-listing.${item.id}`}
+              label="Xem tin đăng"
+              size="sm"
+              variant="ghost"
+              onPress={() => router.push(`/marketplace/${resolvedListingId}`)}
+            />
+          ) : null}
+        </HStack>
       </VStack>
     </Card>
   );
@@ -1016,29 +1301,250 @@ export function SellerBookingsLiveCard() {
   );
 }
 
-export function SellerItemsLiveCard() {
+function PendingOfferSelectorRow({
+  item,
+  isSelected,
+  onSelect,
+}: {
+  readonly item: ConsignmentItemOverviewResponse;
+  readonly isSelected: boolean;
+  readonly onSelect: () => void;
+}) {
+  const deadline = item.pendingOffer
+    ? getOfferDeadlineState(item.pendingOffer.responseDueAt)
+    : null;
+  const offerPriceSegment = item.pendingOffer
+    ? ` · Đề xuất: ${formatVnd(item.pendingOffer.priceVnd)}`
+    : '';
+  const desiredPriceLabel = item.desiredPriceVnd != null ? formatVnd(item.desiredPriceVnd) : '—';
+
+  return (
+    <Card tone={isSelected ? 'elevated' : 'muted'}>
+      <VStack gap="xs">
+        <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+          <Text variant="secondary">{item.itemName}</Text>
+          <Badge
+            label={deadline ? deadline.remainingLabel : getConsignmentItemStatusLabel(item.status)}
+            tone={deadline ? getDeadlineBadgeTone(deadline) : getItemStatusTone(item.status)}
+          />
+        </HStack>
+        <Text variant="caption" tone="muted">
+          {getItemTypeLabel(item.itemType)} · {getConditionGradeLabel(item.grade)} ·{' '}
+          {item.labName ?? `Lab #${item.filmLabId ?? '—'}`}
+        </Text>
+        <Text variant="caption">
+          Mong muốn: {desiredPriceLabel}
+          {offerPriceSegment}
+        </Text>
+        <Button
+          testID={`marketplace.mine.offer-select.${item.id}`}
+          label={isSelected ? 'Đang xem & xử lý' : 'Chọn xem & xử lý'}
+          size="sm"
+          variant={isSelected ? 'secondary' : 'outline'}
+          onPress={onSelect}
+        />
+      </VStack>
+    </Card>
+  );
+}
+
+function PendingOffersBody({
+  isPending,
+  isError,
+  error,
+  items,
+  effectiveItemId,
+  onRetry,
+  onSelect,
+  onGoToItems,
+  onConfigurePayout,
+}: {
+  readonly isPending: boolean;
+  readonly isError: boolean;
+  readonly error: unknown;
+  readonly items: readonly ConsignmentItemOverviewResponse[];
+  readonly effectiveItemId: number | null;
+  readonly onRetry: () => void;
+  readonly onSelect: (itemId: number) => void;
+  readonly onGoToItems?: () => void;
+  readonly onConfigurePayout?: () => void;
+}) {
+  if (isPending) {
+    return (
+      <Text testID="marketplace.mine.offers-loading" variant="caption" tone="muted">
+        Đang tải danh sách đề xuất giá chờ xử lý...
+      </Text>
+    );
+  }
+
+  if (isError) {
+    return (
+      <VStack gap="xs">
+        <Alert
+          testID="marketplace.mine.offers-error"
+          tone="danger"
+          message={mapConsignmentApiError(error, 'Không thể tải danh sách đề xuất giá.')}
+        />
+        <Button
+          testID="marketplace.mine.offers-retry"
+          label="Thử lại"
+          size="sm"
+          variant="outline"
+          onPress={onRetry}
+        />
+      </VStack>
+    );
+  }
+
+  if (items.length === 0) {
+    return (
+      <VStack gap="xs">
+        <Alert
+          testID="marketplace.mine.offers-empty"
+          tone="info"
+          message="Hiện không có đề xuất giá nào cần phản hồi."
+        />
+        {onGoToItems ? (
+          <Button
+            testID="marketplace.mine.offers-go-items"
+            label="Xem thiết bị đang gửi"
+            size="sm"
+            variant="outline"
+            onPress={onGoToItems}
+          />
+        ) : null}
+      </VStack>
+    );
+  }
+
+  return (
+    <VStack gap="sm">
+      {items.map((item) => (
+        <PendingOfferSelectorRow
+          key={`offer-item-${item.id}`}
+          item={item}
+          isSelected={item.id === effectiveItemId}
+          onSelect={() => onSelect(item.id)}
+        />
+      ))}
+      {effectiveItemId !== null ? (
+        <SellerItemDetailPanel
+          key={`offer-detail-${effectiveItemId}`}
+          itemId={effectiveItemId}
+          onConfigurePayout={onConfigurePayout}
+        />
+      ) : null}
+    </VStack>
+  );
+}
+
+export function PendingOffersReviewCard({
+  onGoToItems,
+  onConfigurePayout,
+}: {
+  readonly onGoToItems?: () => void;
+  readonly onConfigurePayout?: () => void;
+}) {
+  const [selectedItemId, setSelectedItemId] = useState<number | null>(null);
+  const pendingQuery = usePendingConsignmentOffersQuery();
+  const pendingItems = pendingQuery.data ?? [];
+  const effectiveItemId = pendingItems.some((item) => item.id === selectedItemId)
+    ? selectedItemId
+    : (pendingItems[0]?.id ?? null);
+
+  return (
+    <Card testID="marketplace.mine.offers-card">
+      <VStack gap="sm">
+        <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+          <Text variant="heading">Duyệt giá đề xuất</Text>
+          {pendingItems.length > 0 ? (
+            <Badge label={`${pendingItems.length} thiết bị`} tone="warning" />
+          ) : null}
+        </HStack>
+        <Text variant="caption" tone="muted">
+          Tự động tổng hợp các thiết bị đã kiểm định và đang có đề xuất giá chờ phản hồi hoặc đang
+          thương lượng.
+        </Text>
+        <PendingOffersBody
+          isPending={pendingQuery.isPending}
+          isError={pendingQuery.isError}
+          error={pendingQuery.error}
+          items={pendingItems}
+          effectiveItemId={effectiveItemId}
+          onRetry={() => void pendingQuery.refetch()}
+          onSelect={setSelectedItemId}
+          onGoToItems={onGoToItems}
+          onConfigurePayout={onConfigurePayout}
+        />
+      </VStack>
+    </Card>
+  );
+}
+
+export function SellerItemsLiveCard({
+  onConfigurePayout,
+}: {
+  readonly onConfigurePayout?: () => void;
+}) {
   const [page, setPage] = useState(0);
+  const [lifecycleGroup, setLifecycleGroup] = useState<ConsignmentLifecycleGroup>('ALL');
   const [statusFilter, setStatusFilter] = useState<ConsignmentItemStatus | 'ALL'>('ALL');
   const [selectedItemId, setSelectedItemId] = useState<number | null>(null);
+  const groupStatuses = getLifecycleGroupStatuses(lifecycleGroup);
+  const scopedStatusFilters = getScopedItemStatusFilters(lifecycleGroup);
+  const isMultiStatusGroup = lifecycleGroup !== 'ALL' && statusFilter === 'ALL';
   const itemParams =
     statusFilter === 'ALL' ? { page, size: 20 } : { status: statusFilter, page, size: 20 };
-  const itemsQuery = useQuery({
+
+  const pagedItemsQuery = useQuery({
     queryKey: filmLinkQueryKeys.consignmentPrivate.items(itemParams),
     queryFn: () => fetchSellerConsignmentItems(itemParams),
+    enabled: !isMultiStatusGroup,
   });
 
-  const items = itemsQuery.data?.content ?? [];
-  const totalPages = itemsQuery.data?.totalPages ?? 0;
-  const showEmpty = !itemsQuery.isPending && !itemsQuery.isError && items.length === 0;
+  const groupedItemsQuery = useQuery({
+    queryKey: [...filmLinkQueryKeys.consignmentPrivate.all, 'group', lifecycleGroup] as const,
+    queryFn: () => fetchSellerItemsByStatuses(groupStatuses, 50),
+    enabled: isMultiStatusGroup,
+  });
+
+  const isPending = isMultiStatusGroup ? groupedItemsQuery.isPending : pagedItemsQuery.isPending;
+  const isError = isMultiStatusGroup ? groupedItemsQuery.isError : pagedItemsQuery.isError;
+  const queryError = isMultiStatusGroup ? groupedItemsQuery.error : pagedItemsQuery.error;
+  const items = isMultiStatusGroup
+    ? (groupedItemsQuery.data ?? [])
+    : (pagedItemsQuery.data?.content ?? []);
+  const totalPages = isMultiStatusGroup
+    ? items.length > 0
+      ? 1
+      : 0
+    : (pagedItemsQuery.data?.totalPages ?? 0);
+  const showEmpty = !isPending && !isError && items.length === 0;
 
   return (
     <Card testID="marketplace.mine.items-card">
       <VStack gap="sm">
         <Text variant="heading">Thiết bị ký gửi của bạn</Text>
         <FilterChipGroup
+          testIDPrefix="marketplace.mine.items-group"
+          label="Nhóm quy trình"
+          options={CONSIGNMENT_LIFECYCLE_GROUPS.map((group) => ({
+            value: group.value,
+            label: group.label,
+          }))}
+          value={lifecycleGroup}
+          onChange={(nextGroup) => {
+            setLifecycleGroup(nextGroup);
+            setStatusFilter('ALL');
+            setPage(0);
+            setSelectedItemId(null);
+          }}
+          scrollable
+        />
+        <FilterChipGroup
           testIDPrefix="marketplace.mine.items-status"
-          label="Trạng thái thiết bị"
-          options={CONSIGNMENT_ITEM_STATUS_FILTERS}
+          label="Trạng thái chi tiết"
+          options={scopedStatusFilters}
           value={statusFilter}
           onChange={(nextStatus) => {
             setStatusFilter(nextStatus);
@@ -1048,15 +1554,15 @@ export function SellerItemsLiveCard() {
           scrollable
         />
         <LiveListSection
-          isPending={itemsQuery.isPending}
-          isError={itemsQuery.isError}
+          isPending={isPending}
+          isError={isError}
           isEmpty={showEmpty}
           loadingText="Đang tải danh sách thiết bị..."
           errorAlert={
             <Alert
               testID="marketplace.mine.items-error"
               tone="danger"
-              message={mapConsignmentApiError(itemsQuery.error, 'Không thể tải thiết bị ký gửi.')}
+              message={mapConsignmentApiError(queryError, 'Không thể tải thiết bị ký gửi.')}
             />
           }
           emptyNode={
@@ -1084,6 +1590,7 @@ export function SellerItemsLiveCard() {
             key={selectedItemId}
             itemId={selectedItemId}
             onClose={() => setSelectedItemId(null)}
+            onConfigurePayout={onConfigurePayout}
           />
         ) : null}
       </VStack>

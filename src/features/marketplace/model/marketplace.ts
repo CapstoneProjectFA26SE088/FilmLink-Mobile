@@ -1,14 +1,24 @@
-import type { ConsignmentListingListParams, ConsignmentListingSummaryResponse } from '@/shared/api';
+import {
+  type ConsignmentItemOverviewResponse,
+  type ConsignmentListingListParams,
+  type ConsignmentListingSummaryResponse,
+  fetchSellerConsignmentItems,
+} from '@/shared/api';
 import {
   ConditionCheckCode,
   ConditionCheckResult,
   ConditionConclusion,
   ConditionGrade,
   ConsignmentBookingStatus,
+  ConsignmentClosingReason,
   ConsignmentItemStatus,
   ConsignmentItemType,
+  ConsignmentListingStatus,
   ConsignmentSaleStatus,
   ErrorCode,
+  PriceOfferParty,
+  PriceOfferPurpose,
+  PriceOfferStatus,
 } from '@/shared/domain';
 import {
   getErrorMessage,
@@ -71,18 +81,116 @@ export const CONSIGNMENT_SORT_OPTIONS: readonly {
   { value: 'price', label: 'Giá thấp trước' },
 ];
 
-export type ConsignmentMineSectionFilter = 'all' | 'bookings' | 'items' | 'sales' | 'purchases';
+export type MarketplaceFilterValues = {
+  readonly itemType: ConsignmentItemType | 'ALL';
+  readonly grade: ConditionGrade | 'ALL';
+  readonly priceRange: ConsignmentPriceRangeFilter;
+  readonly labId: string;
+  readonly sort: ConsignmentSortOption;
+};
+
+export const DEFAULT_MARKETPLACE_FILTERS: MarketplaceFilterValues = {
+  itemType: 'ALL',
+  grade: 'ALL',
+  priceRange: 'ALL',
+  labId: 'ALL',
+  sort: 'newest',
+};
+
+export function countActiveMarketplaceFilters(filters: MarketplaceFilterValues): number {
+  let count = 0;
+  if (filters.itemType !== 'ALL') {
+    count += 1;
+  }
+  if (filters.grade !== 'ALL') {
+    count += 1;
+  }
+  if (filters.priceRange !== 'ALL') {
+    count += 1;
+  }
+  if (filters.labId !== 'ALL') {
+    count += 1;
+  }
+  if (filters.sort !== 'newest') {
+    count += 1;
+  }
+  return count;
+}
+
+export function areMarketplaceFiltersEqual(
+  a: MarketplaceFilterValues,
+  b: MarketplaceFilterValues,
+): boolean {
+  return (
+    a.itemType === b.itemType &&
+    a.grade === b.grade &&
+    a.priceRange === b.priceRange &&
+    a.labId === b.labId &&
+    a.sort === b.sort
+  );
+}
+
+export type ConsignmentMineSectionFilter =
+  | 'all'
+  | 'offers'
+  | 'bookings'
+  | 'items'
+  | 'sales'
+  | 'purchases';
 
 export const CONSIGNMENT_MINE_SECTION_FILTERS: readonly {
   readonly value: ConsignmentMineSectionFilter;
   readonly label: string;
 }[] = [
   { value: 'all', label: 'Tất cả' },
+  { value: 'offers', label: 'Duyệt giá' },
   { value: 'bookings', label: 'Lịch hẹn' },
   { value: 'items', label: 'Thiết bị' },
   { value: 'sales', label: 'Doanh số & Chi trả' },
   { value: 'purchases', label: 'Đơn mua' },
 ];
+
+export type ConsignmentLifecycleGroup = 'ALL' | 'NEGOTIATION' | 'SELLING' | 'CLOSED';
+
+export const CONSIGNMENT_LIFECYCLE_GROUPS: readonly {
+  readonly value: ConsignmentLifecycleGroup;
+  readonly label: string;
+  readonly statuses: readonly ConsignmentItemStatus[];
+}[] = [
+  { value: 'ALL', label: 'Tất cả', statuses: [] },
+  {
+    value: 'NEGOTIATION',
+    label: 'Đang kiểm định & thương lượng',
+    statuses: [
+      ConsignmentItemStatus.AWAITING_DROP_OFF,
+      ConsignmentItemStatus.AWAITING_INSPECTION,
+      ConsignmentItemStatus.AWAITING_SELLER_CONFIRMATION,
+      ConsignmentItemStatus.NEGOTIATING,
+    ],
+  },
+  {
+    value: 'SELLING',
+    label: 'Đang mở bán',
+    statuses: [ConsignmentItemStatus.READY_TO_LIST, ConsignmentItemStatus.LISTED],
+  },
+  {
+    value: 'CLOSED',
+    label: 'Đã bán & đã đóng',
+    statuses: [
+      ConsignmentItemStatus.SOLD,
+      ConsignmentItemStatus.AWAITING_COLLECTION,
+      ConsignmentItemStatus.COLLECTED,
+      ConsignmentItemStatus.CANCELLED,
+      ConsignmentItemStatus.LOST_OR_DAMAGED,
+    ],
+  },
+];
+
+export type OfferDeadlineState = {
+  readonly expired: boolean;
+  readonly urgent: boolean;
+  readonly remainingLabel: string;
+};
 
 export const CONSIGNMENT_BOOKING_STATUS_FILTERS: readonly {
   readonly value: ConsignmentBookingStatus | 'ALL';
@@ -197,6 +305,49 @@ const SALE_STATUS_LABELS: Readonly<Record<ConsignmentSaleStatus, string>> = {
   [ConsignmentSaleStatus.COMPLETED]: 'Đã hoàn tất',
   [ConsignmentSaleStatus.CANCELLED]: 'Đã hủy',
   [ConsignmentSaleStatus.RETURNED]: 'Đã hoàn trả',
+};
+
+const PRICE_OFFER_STATUS_LABELS: Readonly<Record<PriceOfferStatus, string>> = {
+  [PriceOfferStatus.PENDING]: 'Đang chờ phản hồi',
+  [PriceOfferStatus.ACCEPTED]: 'Đã chấp nhận',
+  [PriceOfferStatus.COUNTERED]: 'Đã phản đề xuất',
+  [PriceOfferStatus.REJECTED]: 'Đã từ chối',
+  [PriceOfferStatus.EXPIRED]: 'Đã hết hạn',
+  [PriceOfferStatus.WITHDRAWN]: 'Đã thu hồi',
+};
+
+const PRICE_OFFER_PARTY_LABELS: Readonly<Record<PriceOfferParty, string>> = {
+  [PriceOfferParty.LAB]: 'Film Lab',
+  [PriceOfferParty.SELLER]: 'Người gửi',
+};
+
+const PRICE_OFFER_PURPOSE_LABELS: Readonly<Record<PriceOfferPurpose, string>> = {
+  [PriceOfferPurpose.INITIAL]: 'Đề xuất ban đầu',
+  [PriceOfferPurpose.PRICE_REDUCTION]: 'Giảm giá định kỳ',
+  [PriceOfferPurpose.EXPIRY_REDUCTION]: 'Giảm giá trước hết hạn',
+};
+
+const CONSIGNMENT_LISTING_STATUS_LABELS: Readonly<Record<ConsignmentListingStatus, string>> = {
+  [ConsignmentListingStatus.DRAFT]: 'Bản nháp',
+  [ConsignmentListingStatus.ON_SALE]: 'Đang mở bán',
+  [ConsignmentListingStatus.LOCKED]: 'Đang giữ chỗ thanh toán',
+  [ConsignmentListingStatus.SOLD]: 'Đã bán',
+  [ConsignmentListingStatus.HIDDEN]: 'Đang ẩn',
+  [ConsignmentListingStatus.AWAITING_COLLECTION]: 'Chờ nhận lại',
+  [ConsignmentListingStatus.REMOVED]: 'Đã gỡ',
+};
+
+const CONSIGNMENT_CLOSING_REASON_LABELS: Readonly<Record<ConsignmentClosingReason, string>> = {
+  [ConsignmentClosingReason.DECLINED_AT_INSPECTION]: 'Không đạt kiểm định tại Lab',
+  [ConsignmentClosingReason.GRADE_DISPUTED]: 'Chưa đồng thuận phân hạng',
+  [ConsignmentClosingReason.NEGOTIATION_FAILED]: 'Thương lượng giá không thành',
+  [ConsignmentClosingReason.WITHDRAWN_BY_SELLER]: 'Người gửi đã rút thiết bị',
+  [ConsignmentClosingReason.EXPIRED_NO_RESPONSE]: 'Quá hạn phản hồi đề xuất giá',
+  [ConsignmentClosingReason.TAKEN_BACK_AT_EXPIRY]: 'Đã nhận lại khi hết hạn ký gửi',
+  [ConsignmentClosingReason.REMOVED_BY_MODERATOR]: 'Đã gỡ bởi quản trị viên',
+  [ConsignmentClosingReason.BOOKING_MISSED]: 'Trễ hẹn mang thiết bị tới Lab',
+  [ConsignmentClosingReason.RETURNED_BY_BUYER]: 'Người mua đã trả hàng',
+  [ConsignmentClosingReason.LOST_OR_DAMAGED_AT_LAB]: 'Thất lạc / hư hỏng tại Lab',
 };
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -385,6 +536,119 @@ export function getConsignmentItemStatusLabel(status: ConsignmentItemStatus): st
 
 export function getSaleStatusLabel(status: ConsignmentSaleStatus): string {
   return SALE_STATUS_LABELS[status];
+}
+
+export function getPriceOfferStatusLabel(status: PriceOfferStatus): string {
+  return PRICE_OFFER_STATUS_LABELS[status];
+}
+
+export function getPriceOfferPartyLabel(party: PriceOfferParty): string {
+  return PRICE_OFFER_PARTY_LABELS[party];
+}
+
+export function getPriceOfferPurposeLabel(purpose: PriceOfferPurpose): string {
+  return PRICE_OFFER_PURPOSE_LABELS[purpose];
+}
+
+export function getConsignmentListingStatusLabel(status: ConsignmentListingStatus): string {
+  return CONSIGNMENT_LISTING_STATUS_LABELS[status];
+}
+
+export function getConsignmentClosingReasonLabel(reason: ConsignmentClosingReason): string {
+  return CONSIGNMENT_CLOSING_REASON_LABELS[reason];
+}
+
+export function getLifecycleGroupStatuses(
+  group: ConsignmentLifecycleGroup,
+): readonly ConsignmentItemStatus[] {
+  return CONSIGNMENT_LIFECYCLE_GROUPS.find((entry) => entry.value === group)?.statuses ?? [];
+}
+
+export function getScopedItemStatusFilters(group: ConsignmentLifecycleGroup): readonly {
+  readonly value: ConsignmentItemStatus | 'ALL';
+  readonly label: string;
+}[] {
+  if (group === 'ALL') {
+    return CONSIGNMENT_ITEM_STATUS_FILTERS;
+  }
+  const allowed = new Set(getLifecycleGroupStatuses(group));
+  return CONSIGNMENT_ITEM_STATUS_FILTERS.filter(
+    (entry) => entry.value === 'ALL' || allowed.has(entry.value),
+  );
+}
+
+export function mergeConsignmentItemPages<
+  T extends { readonly id: number; readonly pendingOffer?: { readonly id: number } | null },
+>(pages: readonly (readonly T[] | { readonly content: readonly T[] })[]): readonly T[] {
+  const byId = new Map<number, T>();
+  for (const page of pages) {
+    const items = 'content' in page ? page.content : page;
+    for (const item of items) {
+      byId.set(item.id, item);
+    }
+  }
+  return Array.from(byId.values()).sort((a, b) => {
+    const aHasOffer = a.pendingOffer != null ? 1 : 0;
+    const bHasOffer = b.pendingOffer != null ? 1 : 0;
+    if (aHasOffer !== bHasOffer) {
+      return bHasOffer - aHasOffer;
+    }
+    return b.id - a.id;
+  });
+}
+
+export async function fetchSellerItemsByStatuses(
+  statuses: readonly ConsignmentItemStatus[],
+  size = 50,
+): Promise<readonly ConsignmentItemOverviewResponse[]> {
+  if (statuses.length === 0) {
+    return [];
+  }
+  const pages = await Promise.all(
+    statuses.map((status) => fetchSellerConsignmentItems({ status, page: 0, size })),
+  );
+  return mergeConsignmentItemPages(pages);
+}
+
+export function getOfferDeadlineState(
+  responseDueAt: string | null | undefined,
+  nowMs: number = Date.now(),
+): OfferDeadlineState {
+  if (!responseDueAt) {
+    return { expired: false, urgent: false, remainingLabel: 'Chưa rõ hạn phản hồi' };
+  }
+  const dueMs = new Date(responseDueAt).getTime();
+  if (!Number.isFinite(dueMs)) {
+    return { expired: false, urgent: false, remainingLabel: 'Chưa rõ hạn phản hồi' };
+  }
+  const diffMs = dueMs - nowMs;
+  if (diffMs <= 0) {
+    return { expired: true, urgent: false, remainingLabel: 'Đã quá hạn phản hồi' };
+  }
+  const totalMinutes = Math.max(1, Math.floor(diffMs / 60_000));
+  const totalHours = Math.floor(totalMinutes / 60);
+  const days = Math.floor(totalHours / 24);
+  const hours = totalHours % 24;
+  const minutes = totalMinutes % 60;
+  if (days >= 1) {
+    return {
+      expired: false,
+      urgent: false,
+      remainingLabel: `Còn ${days} ngày ${hours} giờ`,
+    };
+  }
+  if (totalHours >= 1) {
+    return {
+      expired: false,
+      urgent: totalHours < 12,
+      remainingLabel: `Còn ${totalHours} giờ ${minutes} phút`,
+    };
+  }
+  return {
+    expired: false,
+    urgent: true,
+    remainingLabel: `Còn ${totalMinutes} phút`,
+  };
 }
 
 const CONSIGNMENT_ERROR_MESSAGES: readonly (readonly [ErrorCode, string])[] = [

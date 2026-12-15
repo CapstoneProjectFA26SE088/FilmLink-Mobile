@@ -1,24 +1,21 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
+  type ConsignmentListingSummaryResponse,
   fetchConsignmentListings,
   filmLinkQueryKeys,
   SIGNED_URL_STALE_TIME_MS,
   searchPublicFilmLabs,
 } from '@/shared/api';
-import { authStore, type ConditionGrade, type ConsignmentItemType } from '@/shared/domain';
+import { authStore, type ConsignmentItemType } from '@/shared/domain';
 import { useConsignmentHistory, useRefreshOnFocus } from '@/shared/hooks';
 import { firstRouteParam, type RawRouteParam, useStore } from '@/shared/lib';
-import { useTheme } from '@/shared/theme';
 import {
   Alert,
   Button,
   Card,
   EmptyState,
-  FilterChipGroup,
-  Icon,
-  Input,
   Screen,
   SegmentedControl,
   Text,
@@ -26,19 +23,19 @@ import {
   VStack,
 } from '@/shared/ui';
 import {
+  areMarketplaceFiltersEqual,
   buildListingFilterParams,
-  CONSIGNMENT_CATALOG_TYPE_FILTERS,
-  CONSIGNMENT_GRADE_FILTERS,
-  CONSIGNMENT_PRICE_RANGE_FILTERS,
-  CONSIGNMENT_SORT_OPTIONS,
-  type ConsignmentPriceRangeFilter,
   type ConsignmentSortOption,
+  countActiveMarketplaceFilters,
+  DEFAULT_MARKETPLACE_FILTERS,
   filterConsignmentListingsByKeyword,
+  type MarketplaceFilterValues,
   mapConsignmentApiError,
 } from '../model/marketplace';
 import { ConsignmentFormSection } from './ConsignmentFormSection';
 import { ConsignmentMineSection } from './ConsignmentMineSection';
 import { ListingCardSection } from './ListingCardSection';
+import { MarketplaceFilterPanel } from './MarketplaceFilterPanel';
 
 type MarketplaceTab = 'catalog' | 'consign' | 'mine';
 
@@ -50,6 +47,13 @@ function resolveMarketplaceTab(raw: string | undefined): MarketplaceTab {
 }
 
 const CATALOG_PAGE_SIZE = 20;
+
+function resolveNumericLabId(rawLabId: string): number | 'ALL' {
+  const parsedLabId = Number(rawLabId);
+  return rawLabId !== 'ALL' && Number.isInteger(parsedLabId) && parsedLabId > 0
+    ? parsedLabId
+    : 'ALL';
+}
 
 function AuthPromptCard({ description }: { readonly description: string }) {
   return (
@@ -76,10 +80,10 @@ function MarketplaceTopSection({
   myReceiptsCount,
   onChangeTab,
 }: {
-  readonly activeTab: 'catalog' | 'consign' | 'mine';
+  readonly activeTab: MarketplaceTab;
   readonly totalCount: number;
   readonly myReceiptsCount: number;
-  readonly onChangeTab: (tab: 'catalog' | 'consign' | 'mine') => void;
+  readonly onChangeTab: (tab: MarketplaceTab) => void;
 }) {
   return (
     <>
@@ -109,47 +113,38 @@ function MarketplaceCatalogHeader({
   totalCount,
   myReceiptsCount,
   searchKeyword,
-  selectedItemType,
-  selectedGrade,
-  selectedPriceRange,
-  selectedLabId,
-  selectedSort,
+  appliedFilters,
+  filterOpen,
   labFilterOptions,
   showLoading,
   showError,
   error,
   onChangeTab,
   onChangeSearch,
-  onSelectItemType,
-  onSelectGrade,
-  onSelectPriceRange,
-  onSelectLabId,
-  onSelectSort,
+  onToggleFilter,
+  onApplyFilters,
+  onQuickChangeSort,
+  onQuickChangeItemType,
   onRetry,
 }: {
   readonly activeTab: MarketplaceTab;
   readonly totalCount: number;
   readonly myReceiptsCount: number;
   readonly searchKeyword: string;
-  readonly selectedItemType: ConsignmentItemType | 'ALL';
-  readonly selectedGrade: ConditionGrade | 'ALL';
-  readonly selectedPriceRange: ConsignmentPriceRangeFilter;
-  readonly selectedLabId: string;
-  readonly selectedSort: ConsignmentSortOption;
+  readonly appliedFilters: MarketplaceFilterValues;
+  readonly filterOpen: boolean;
   readonly labFilterOptions: readonly { readonly value: string; readonly label: string }[];
   readonly showLoading: boolean;
   readonly showError: boolean;
   readonly error: unknown;
   readonly onChangeTab: (tab: MarketplaceTab) => void;
   readonly onChangeSearch: (value: string) => void;
-  readonly onSelectItemType: (value: ConsignmentItemType | 'ALL') => void;
-  readonly onSelectGrade: (value: ConditionGrade | 'ALL') => void;
-  readonly onSelectPriceRange: (value: ConsignmentPriceRangeFilter) => void;
-  readonly onSelectLabId: (value: string) => void;
-  readonly onSelectSort: (value: ConsignmentSortOption) => void;
+  readonly onToggleFilter: () => void;
+  readonly onApplyFilters: (filters: MarketplaceFilterValues) => void;
+  readonly onQuickChangeSort: (sort: ConsignmentSortOption) => void;
+  readonly onQuickChangeItemType: (itemType: ConsignmentItemType | 'ALL') => void;
   readonly onRetry: () => void;
 }) {
-  const { palette } = useTheme();
   return (
     <VStack gap="md" className="pb-3">
       <MarketplaceTopSection
@@ -158,55 +153,16 @@ function MarketplaceCatalogHeader({
         myReceiptsCount={myReceiptsCount}
         onChangeTab={onChangeTab}
       />
-      <Input
-        testID="marketplace.search"
-        label="Tìm nhanh thiết bị"
-        placeholder="Tìm theo tên máy, ống kính hoặc Film Lab..."
-        value={searchKeyword}
-        onChangeText={onChangeSearch}
-        icon={<Icon name="search" size={18} color={palette.textMuted} />}
-      />
-      <FilterChipGroup
-        testIDPrefix="marketplace.type"
-        label="Loại thiết bị analog"
-        options={CONSIGNMENT_CATALOG_TYPE_FILTERS}
-        value={selectedItemType}
-        onChange={onSelectItemType}
-        scrollable
-      />
-      <FilterChipGroup
-        testIDPrefix="marketplace.grade"
-        label="Phân hạng kiểm định Lab"
-        options={CONSIGNMENT_GRADE_FILTERS}
-        value={selectedGrade}
-        onChange={onSelectGrade}
-        scrollable
-      />
-      <FilterChipGroup
-        testIDPrefix="marketplace.price"
-        label="Khoảng giá"
-        options={CONSIGNMENT_PRICE_RANGE_FILTERS}
-        value={selectedPriceRange}
-        onChange={onSelectPriceRange}
-        scrollable
-      />
-      {labFilterOptions.length > 1 ? (
-        <FilterChipGroup
-          testIDPrefix="marketplace.lab"
-          label="Film Lab kiểm định"
-          options={labFilterOptions}
-          value={selectedLabId}
-          onChange={onSelectLabId}
-          scrollable
-        />
-      ) : null}
-      <FilterChipGroup
-        testIDPrefix="marketplace.sort"
-        label="Sắp xếp"
-        options={CONSIGNMENT_SORT_OPTIONS}
-        value={selectedSort}
-        onChange={onSelectSort}
-        scrollable
+      <MarketplaceFilterPanel
+        searchKeyword={searchKeyword}
+        onChangeSearch={onChangeSearch}
+        appliedFilters={appliedFilters}
+        expanded={filterOpen}
+        labFilterOptions={labFilterOptions}
+        onToggle={onToggleFilter}
+        onApply={onApplyFilters}
+        onQuickChangeSort={onQuickChangeSort}
+        onQuickChangeItemType={onQuickChangeItemType}
       />
       {showLoading ? (
         <Card testID="marketplace.loading">
@@ -308,7 +264,7 @@ function MarketplaceSecondaryContent({
   readonly activeTab: 'consign' | 'mine';
   readonly isAuthenticated: boolean;
   readonly history: ReturnType<typeof useConsignmentHistory>;
-  readonly onChangeTab: (tab: 'catalog' | 'consign' | 'mine') => void;
+  readonly onChangeTab: (tab: MarketplaceTab) => void;
 }) {
   if (!isAuthenticated) {
     return (
@@ -346,28 +302,25 @@ export function MarketplaceScreen() {
   const user = useStore(authStore, (state) => state.user);
   const [tabOverride, setTabOverride] = useState<MarketplaceTab | null>(null);
   const [searchKeyword, setSearchKeyword] = useState('');
-  const [selectedItemType, setSelectedItemType] = useState<ConsignmentItemType | 'ALL'>('ALL');
-  const [selectedGrade, setSelectedGrade] = useState<ConditionGrade | 'ALL'>('ALL');
-  const [selectedPriceRange, setSelectedPriceRange] = useState<ConsignmentPriceRangeFilter>('ALL');
-  const [selectedLabId, setSelectedLabId] = useState<string>('ALL');
-  const [selectedSort, setSelectedSort] = useState<ConsignmentSortOption>('newest');
+  const [appliedFilters, setAppliedFilters] = useState<MarketplaceFilterValues>(
+    DEFAULT_MARKETPLACE_FILTERS,
+  );
+  const [filterOpen, setFilterOpen] = useState(false);
 
   const activeTab = tabOverride ?? resolveMarketplaceTab(paramTab);
   const history = useConsignmentHistory({ accountId: user?.id ?? null });
 
-  const serverFilterParams = useMemo(() => {
-    const parsedLabId = Number(selectedLabId);
-    return buildListingFilterParams({
-      itemType: selectedItemType,
-      grade: selectedGrade,
-      priceRange: selectedPriceRange,
-      filmLabId:
-        selectedLabId !== 'ALL' && Number.isInteger(parsedLabId) && parsedLabId > 0
-          ? parsedLabId
-          : 'ALL',
-      sort: selectedSort,
-    });
-  }, [selectedGrade, selectedItemType, selectedLabId, selectedPriceRange, selectedSort]);
+  const serverFilterParams = useMemo(
+    () =>
+      buildListingFilterParams({
+        itemType: appliedFilters.itemType,
+        grade: appliedFilters.grade,
+        priceRange: appliedFilters.priceRange,
+        filmLabId: resolveNumericLabId(appliedFilters.labId),
+        sort: appliedFilters.sort,
+      }),
+    [appliedFilters],
+  );
 
   const labsQuery = useQuery({
     queryKey: filmLinkQueryKeys.labs.list({ page: 0, size: 30 }),
@@ -399,87 +352,158 @@ export function MarketplaceScreen() {
     staleTime: SIGNED_URL_STALE_TIME_MS,
   });
 
-  useRefreshOnFocus(() => (activeTab === 'catalog' ? listingsQuery.refetch() : undefined));
+  const { refetch, fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError } =
+    listingsQuery;
 
-  const allListings = listingsQuery.data?.pages.flatMap((page) => page.content) ?? [];
+  const handleFocusRefresh = useCallback(
+    () => (activeTab === 'catalog' ? refetch() : undefined),
+    [activeTab, refetch],
+  );
+  useRefreshOnFocus(handleFocusRefresh);
+
+  const handleRefresh = useCallback(() => {
+    void refetch();
+  }, [refetch]);
+
+  const handleApplyFilters = useCallback(
+    (nextFilters: MarketplaceFilterValues) => {
+      setFilterOpen(false);
+      if (areMarketplaceFiltersEqual(nextFilters, appliedFilters)) {
+        if (listingsQuery.isError) {
+          void refetch();
+        }
+        return;
+      }
+      setAppliedFilters(nextFilters);
+    },
+    [appliedFilters, listingsQuery.isError, refetch],
+  );
+
+  const handleQuickChangeSort = useCallback((sort: ConsignmentSortOption) => {
+    setAppliedFilters((prev) => ({ ...prev, sort }));
+  }, []);
+
+  const handleQuickChangeItemType = useCallback((itemType: ConsignmentItemType | 'ALL') => {
+    setAppliedFilters((prev) => ({ ...prev, itemType }));
+  }, []);
+
+  const handleResetFilters = useCallback(() => {
+    setSearchKeyword('');
+    setAppliedFilters(DEFAULT_MARKETPLACE_FILTERS);
+    setFilterOpen(false);
+  }, []);
+
+  const handleToggleFilter = useCallback(() => {
+    setFilterOpen((prev) => !prev);
+  }, []);
+
+  const allListings = useMemo(
+    () => listingsQuery.data?.pages.flatMap((page) => page.content) ?? [],
+    [listingsQuery.data],
+  );
   const visibleListings = useMemo(
     () => filterConsignmentListingsByKeyword(allListings, searchKeyword),
     [allListings, searchKeyword],
   );
   const totalCount = listingsQuery.data?.pages[0]?.totalElements ?? allListings.length;
   const hasActiveFilter =
-    searchKeyword.trim().length > 0 ||
-    selectedItemType !== 'ALL' ||
-    selectedGrade !== 'ALL' ||
-    selectedPriceRange !== 'ALL' ||
-    selectedLabId !== 'ALL' ||
-    selectedSort !== 'newest';
+    searchKeyword.trim().length > 0 || countActiveMarketplaceFilters(appliedFilters) > 0;
   const myReceiptsCount = history.bookings.length + history.purchases.length;
   const isInitialLoading = listingsQuery.isPending && allListings.length === 0;
   const isInitialError = listingsQuery.isError && allListings.length === 0;
+  const showEmpty = !isInitialLoading && !isInitialError && visibleListings.length === 0;
+
+  const keyExtractor = useCallback(
+    (item: ConsignmentListingSummaryResponse) => String(item.id),
+    [],
+  );
+  const renderItem = useCallback(
+    ({ item }: { readonly item: ConsignmentListingSummaryResponse }) => (
+      <ListingCardSection item={item} onExpiredMedia={handleRefresh} />
+    ),
+    [handleRefresh],
+  );
+
+  const headerComponent = useMemo(
+    () => (
+      <MarketplaceCatalogHeader
+        activeTab={activeTab}
+        totalCount={totalCount}
+        myReceiptsCount={myReceiptsCount}
+        searchKeyword={searchKeyword}
+        appliedFilters={appliedFilters}
+        filterOpen={filterOpen}
+        labFilterOptions={labFilterOptions}
+        showLoading={isInitialLoading}
+        showError={isInitialError}
+        error={listingsQuery.error}
+        onChangeTab={setTabOverride}
+        onChangeSearch={setSearchKeyword}
+        onToggleFilter={handleToggleFilter}
+        onApplyFilters={handleApplyFilters}
+        onQuickChangeSort={handleQuickChangeSort}
+        onQuickChangeItemType={handleQuickChangeItemType}
+        onRetry={handleRefresh}
+      />
+    ),
+    [
+      activeTab,
+      appliedFilters,
+      filterOpen,
+      handleApplyFilters,
+      handleQuickChangeItemType,
+      handleQuickChangeSort,
+      handleRefresh,
+      handleToggleFilter,
+      isInitialError,
+      isInitialLoading,
+      labFilterOptions,
+      listingsQuery.error,
+      myReceiptsCount,
+      searchKeyword,
+      totalCount,
+    ],
+  );
+
+  const emptyComponent = useMemo(
+    () => (
+      <MarketplaceCatalogEmpty
+        show={showEmpty}
+        hasActiveFilter={hasActiveFilter}
+        onResetFilters={handleResetFilters}
+        onRetry={handleRefresh}
+      />
+    ),
+    [handleRefresh, handleResetFilters, hasActiveFilter, showEmpty],
+  );
+
+  const footerComponent = useMemo(
+    () => (
+      <MarketplaceCatalogFooter
+        isFetchNextPageError={isFetchNextPageError}
+        hasNextPage={Boolean(hasNextPage)}
+        isFetchingNextPage={isFetchingNextPage}
+        error={listingsQuery.error}
+        onFetchNextPage={() => void fetchNextPage()}
+      />
+    ),
+    [fetchNextPage, hasNextPage, isFetchNextPageError, isFetchingNextPage, listingsQuery.error],
+  );
 
   if (activeTab === 'catalog') {
-    const showEmpty = !isInitialLoading && !isInitialError && visibleListings.length === 0;
     return (
       <VirtualizedScreenList
         testID="marketplace.screen"
         edges="top"
+        numColumns={2}
         data={isInitialError ? [] : visibleListings}
-        keyExtractor={(item) => String(item.id)}
+        keyExtractor={keyExtractor}
         refreshing={listingsQuery.isRefetching}
-        onRefresh={() => void listingsQuery.refetch()}
-        ListHeaderComponent={
-          <MarketplaceCatalogHeader
-            activeTab={activeTab}
-            totalCount={totalCount}
-            myReceiptsCount={myReceiptsCount}
-            searchKeyword={searchKeyword}
-            selectedItemType={selectedItemType}
-            selectedGrade={selectedGrade}
-            selectedPriceRange={selectedPriceRange}
-            selectedLabId={selectedLabId}
-            selectedSort={selectedSort}
-            labFilterOptions={labFilterOptions}
-            showLoading={isInitialLoading}
-            showError={isInitialError}
-            error={listingsQuery.error}
-            onChangeTab={setTabOverride}
-            onChangeSearch={setSearchKeyword}
-            onSelectItemType={setSelectedItemType}
-            onSelectGrade={setSelectedGrade}
-            onSelectPriceRange={setSelectedPriceRange}
-            onSelectLabId={setSelectedLabId}
-            onSelectSort={setSelectedSort}
-            onRetry={() => void listingsQuery.refetch()}
-          />
-        }
-        renderItem={({ item }) => (
-          <ListingCardSection item={item} onExpiredMedia={() => void listingsQuery.refetch()} />
-        )}
-        ListEmptyComponent={
-          <MarketplaceCatalogEmpty
-            show={showEmpty}
-            hasActiveFilter={hasActiveFilter}
-            onResetFilters={() => {
-              setSearchKeyword('');
-              setSelectedItemType('ALL');
-              setSelectedGrade('ALL');
-              setSelectedPriceRange('ALL');
-              setSelectedLabId('ALL');
-              setSelectedSort('newest');
-            }}
-            onRetry={() => void listingsQuery.refetch()}
-          />
-        }
-        ListFooterComponent={
-          <MarketplaceCatalogFooter
-            isFetchNextPageError={listingsQuery.isFetchNextPageError}
-            hasNextPage={Boolean(listingsQuery.hasNextPage)}
-            isFetchingNextPage={listingsQuery.isFetchingNextPage}
-            error={listingsQuery.error}
-            onFetchNextPage={() => void listingsQuery.fetchNextPage()}
-          />
-        }
+        onRefresh={handleRefresh}
+        ListHeaderComponent={headerComponent}
+        renderItem={renderItem}
+        ListEmptyComponent={emptyComponent}
+        ListFooterComponent={footerComponent}
       />
     );
   }

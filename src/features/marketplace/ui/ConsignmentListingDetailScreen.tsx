@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import { type ReactElement, useRef, useState } from 'react';
 import {
   type ConsignmentListingDetailResponse,
   type ConsignmentSaleResponse,
@@ -20,7 +20,7 @@ import {
   ConsignmentSaleStatus,
   ErrorCode,
 } from '@/shared/domain';
-import { useConsignmentHistory, useRefreshOnFocus } from '@/shared/hooks';
+import { useConsignmentHistory, useDeferredMount, useRefreshOnFocus } from '@/shared/hooks';
 import {
   createIdempotencyKey,
   firstRouteParam,
@@ -38,9 +38,8 @@ import {
   Card,
   HStack,
   IconButton,
-  type ImageLightboxItem,
-  ImageLightboxModal,
-  MediaImage,
+  PhotoGallery,
+  type PhotoGalleryItem,
   Screen,
   Text,
   VnpayCheckoutModal,
@@ -82,7 +81,6 @@ function ListingPhotosCard({
   readonly onExpiredMedia: () => void;
 }) {
   const retriedUrlsRef = useRef<Set<string>>(new Set());
-  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const photos = [...detail.conditionReport.photos]
     .filter((photo): photo is typeof photo & { readonly downloadUrl: string } =>
       Boolean(photo.downloadUrl),
@@ -97,45 +95,21 @@ function ListingPhotosCard({
     onExpiredMedia();
   };
 
-  if (photos.length === 0) {
-    return (
-      <Card tone="muted">
-        <Text variant="caption" tone="muted">
-          Chưa có ảnh kiểm định khả dụng cho thiết bị này.
-        </Text>
-      </Card>
-    );
-  }
-
-  const lightboxItems: readonly ImageLightboxItem[] = photos.map((photo, index) => ({
+  const galleryItems: readonly PhotoGalleryItem[] = photos.map((photo, index) => ({
+    id: photo.id,
     uri: photo.downloadUrl,
+    accessibilityLabel: `${detail.title} ảnh kiểm định ${index + 1}`,
     caption: `${detail.title} · Ảnh kiểm định ${index + 1}/${photos.length}`,
   }));
 
   return (
-    <VStack gap="sm">
-      {photos.map((photo, index) => (
-        <MediaImage
-          key={photo.id}
-          testID={`marketplace.detail.photo.${index}`}
-          uri={photo.downloadUrl}
-          accessibilityLabel={`${detail.title} ảnh kiểm định ${index + 1}`}
-          onPress={() => setLightboxIndex(index)}
-          onError={() => handleImageError(photo.downloadUrl)}
-        />
-      ))}
-      <Text variant="caption" tone="muted">
-        Nhấn vào ảnh để xem toàn màn hình.
-      </Text>
-      <ImageLightboxModal
-        visible={lightboxIndex !== null}
-        items={lightboxItems}
-        initialIndex={lightboxIndex ?? 0}
-        title="Ảnh kiểm định thiết bị"
-        onClose={() => setLightboxIndex(null)}
-        testIDPrefix="marketplace.detail.lightbox"
-      />
-    </VStack>
+    <PhotoGallery
+      items={galleryItems}
+      testIDPrefix="marketplace.detail"
+      lightboxTitle="Ảnh kiểm định thiết bị"
+      emptyMessage="Chưa có ảnh kiểm định khả dụng cho thiết bị này."
+      onImageError={handleImageError}
+    />
   );
 }
 
@@ -392,6 +366,113 @@ function DetailOverviewCard({ detail }: { readonly detail: ConsignmentListingDet
   );
 }
 
+function ListingDetailContent({
+  detail,
+  isSecondaryReady,
+  isAuthenticated,
+  createdSale,
+  checkedPayment,
+  buyError,
+  paymentCheckError,
+  isPurchasing,
+  isCheckingPayment,
+  onExpiredMedia,
+  onBuy,
+  onReopenVnpay,
+  onCheckPayment,
+}: {
+  readonly detail: ConsignmentListingDetailResponse;
+  readonly isSecondaryReady: boolean;
+  readonly isAuthenticated: boolean;
+  readonly createdSale: ConsignmentSaleResponse | null;
+  readonly checkedPayment: PaymentResponse | null;
+  readonly buyError: string | null;
+  readonly paymentCheckError: string | null;
+  readonly isPurchasing: boolean;
+  readonly isCheckingPayment: boolean;
+  readonly onExpiredMedia: () => void;
+  readonly onBuy: () => void;
+  readonly onReopenVnpay: () => void;
+  readonly onCheckPayment: () => void;
+}) {
+  return (
+    <VStack gap="md">
+      <ListingPhotosCard detail={detail} onExpiredMedia={onExpiredMedia} />
+      <DetailOverviewCard detail={detail} />
+      {isSecondaryReady ? (
+        <>
+          <ConditionReportCard detail={detail} />
+          <BuyerCheckoutSection
+            detail={detail}
+            isAuthenticated={isAuthenticated}
+            createdSale={createdSale}
+            checkedPayment={checkedPayment}
+            buyError={buyError}
+            paymentCheckError={paymentCheckError}
+            isPurchasing={isPurchasing}
+            isCheckingPayment={isCheckingPayment}
+            onBuy={onBuy}
+            onReopenVnpay={onReopenVnpay}
+            onCheckPayment={onCheckPayment}
+          />
+        </>
+      ) : (
+        <Card tone="muted">
+          <Text variant="caption" tone="muted">
+            Đang chuẩn bị biên bản kiểm định...
+          </Text>
+        </Card>
+      )}
+    </VStack>
+  );
+}
+
+function resolveListingDetailStateView({
+  isPending,
+  isError,
+  detail,
+  hasCreatedSale,
+  error,
+  onRetry,
+  children,
+}: {
+  readonly isPending: boolean;
+  readonly isError: boolean;
+  readonly detail: ConsignmentListingDetailResponse | undefined;
+  readonly hasCreatedSale: boolean;
+  readonly error: unknown;
+  readonly onRetry: () => void;
+  readonly children: ReactElement | null;
+}) {
+  if (isPending && !detail) {
+    return (
+      <Card testID="marketplace.detail.loading">
+        <Text variant="secondary" tone="muted">
+          Đang tải thông tin thiết bị và biên bản kiểm định...
+        </Text>
+      </Card>
+    );
+  }
+  if (isError && !detail && !hasCreatedSale) {
+    return (
+      <VStack gap="sm">
+        <Alert
+          testID="marketplace.detail.error"
+          tone="danger"
+          message={mapConsignmentApiError(error)}
+        />
+        <Button
+          testID="marketplace.detail.retry"
+          label="Thử tải lại"
+          variant="outline"
+          onPress={onRetry}
+        />
+      </VStack>
+    );
+  }
+  return children;
+}
+
 export function ConsignmentListingDetailScreen() {
   const params = useLocalSearchParams<{ listingId?: RawRouteParam }>();
   const listingId = parseListingId(firstRouteParam(params.listingId));
@@ -414,6 +495,9 @@ export function ConsignmentListingDetailScreen() {
     enabled: listingId !== null && createdSale === null,
     staleTime: SIGNED_URL_STALE_TIME_MS,
   });
+
+  const detail = detailQuery.data;
+  const isSecondaryReady = useDeferredMount(listingId !== null && Boolean(detail));
 
   useRefreshOnFocus(() =>
     listingId !== null && createdSale === null ? detailQuery.refetch() : undefined,
@@ -497,8 +581,6 @@ export function ConsignmentListingDetailScreen() {
     );
   }
 
-  const detail = detailQuery.data;
-
   return (
     <Screen
       testID="marketplace.detail.screen"
@@ -520,33 +602,17 @@ export function ConsignmentListingDetailScreen() {
           </Text>
         </HStack>
 
-        {detailQuery.isPending && !detail ? (
-          <Card testID="marketplace.detail.loading">
-            <Text variant="secondary" tone="muted">
-              Đang tải thông tin thiết bị và biên bản kiểm định...
-            </Text>
-          </Card>
-        ) : detailQuery.isError && !detail && !createdSale ? (
-          <VStack gap="sm">
-            <Alert
-              testID="marketplace.detail.error"
-              tone="danger"
-              message={mapConsignmentApiError(detailQuery.error)}
-            />
-            <Button
-              testID="marketplace.detail.retry"
-              label="Thử tải lại"
-              variant="outline"
-              onPress={() => void detailQuery.refetch()}
-            />
-          </VStack>
-        ) : detail ? (
-          <VStack gap="md">
-            <ListingPhotosCard detail={detail} onExpiredMedia={() => void detailQuery.refetch()} />
-            <DetailOverviewCard detail={detail} />
-            <ConditionReportCard detail={detail} />
-            <BuyerCheckoutSection
+        {resolveListingDetailStateView({
+          isPending: detailQuery.isPending,
+          isError: detailQuery.isError,
+          detail,
+          hasCreatedSale: createdSale !== null,
+          error: detailQuery.error,
+          onRetry: () => void detailQuery.refetch(),
+          children: detail ? (
+            <ListingDetailContent
               detail={detail}
+              isSecondaryReady={isSecondaryReady}
               isAuthenticated={Boolean(user)}
               createdSale={createdSale}
               checkedPayment={checkedPayment}
@@ -554,6 +620,7 @@ export function ConsignmentListingDetailScreen() {
               paymentCheckError={paymentCheckError}
               isPurchasing={purchaseMutation.isPending}
               isCheckingPayment={checkPaymentMutation.isPending}
+              onExpiredMedia={() => void detailQuery.refetch()}
               onBuy={() => purchaseMutation.mutate(detail)}
               onReopenVnpay={() => setModalPaymentUrl(createdSale?.paymentLink?.paymentUrl ?? null)}
               onCheckPayment={() => {
@@ -563,8 +630,8 @@ export function ConsignmentListingDetailScreen() {
                 }
               }}
             />
-          </VStack>
-        ) : null}
+          ) : null,
+        })}
       </VStack>
 
       <VnpayCheckoutModal

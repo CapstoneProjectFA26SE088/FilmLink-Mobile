@@ -1,11 +1,11 @@
 import { router } from 'expo-router';
-import { useRef } from 'react';
+import { memo, useRef } from 'react';
 import type { ConsignmentListingSummaryResponse } from '@/shared/api';
-import { formatDateVn, formatVnd } from '@/shared/lib';
-import { Badge, Button, Card, HStack, MediaImage, Text, VStack } from '@/shared/ui';
+import { formatVnd } from '@/shared/lib';
+import { Badge, Card, HStack, Icon, MediaImage, Text, VStack } from '@/shared/ui';
 import { getConditionGradeLabel, getItemTypeLabel } from '../model/marketplace';
 
-export function ListingCardSection({
+export const ListingCardSection = memo(function ListingCardSection({
   item,
   onExpiredMedia,
 }: {
@@ -28,45 +28,49 @@ export function ListingCardSection({
   };
 
   return (
-    <Card>
-      <VStack gap="sm">
+    <Card
+      testID={`marketplace.card.${item.id}`}
+      onPress={handleOpenDetail}
+      accessibilityLabel={`${item.title}, ${formatVnd(item.priceVnd)}`}
+      className="flex-1 justify-between p-2.5"
+    >
+      <VStack gap="xs">
         <MediaImage
           uri={item.thumbnailUrl ?? ''}
           accessibilityLabel={item.title}
+          className="h-36 w-full rounded-xl"
           onError={handleImageError}
         />
 
-        <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+        <HStack gap="xs" align="center" className="flex-wrap">
           <Badge
             label={getConditionGradeLabel(item.overallGrade)}
             tone={item.overallGrade ? 'success' : 'neutral'}
           />
           <Badge label={getItemTypeLabel(item.itemType)} tone="neutral" />
-          <Badge label={item.labName ?? `Lab #${item.filmLabId}`} tone="info" />
         </HStack>
 
-        <Text variant="heading">{item.title}</Text>
-        <Text variant="section" tone="brand">
+        <Text variant="secondary" className="font-semibold leading-5" numberOfLines={2}>
+          {item.title}
+        </Text>
+      </VStack>
+
+      <VStack gap="none" className="pt-2">
+        <Text variant="heading" tone="brand" className="font-bold">
           {formatVnd(item.priceVnd)}
         </Text>
-
-        <HStack gap="xs" className="flex-wrap">
-          {item.isPickupAtLab ? <Badge label="Nhận tại Lab" tone="brand" /> : null}
-          {item.isDeliveryAvailable ? <Badge label="Có hỗ trợ giao" tone="surface" /> : null}
+        <HStack gap="xs" align="center" className="pt-1">
+          <Icon name="shield-checkmark-outline" size="xs" tone="secondary" />
+          <Text variant="caption" tone="secondary" className="flex-1 min-w-0" numberOfLines={1}>
+            {item.labName ?? `Lab #${item.filmLabId}`}
+          </Text>
         </HStack>
-
-        <Text variant="caption" tone="muted">
-          Hạn ký gửi đến {formatDateVn(item.expiresAt)}
-        </Text>
-
-        <Button
-          testID={`marketplace.detail-btn.${item.id}`}
-          label="Xem kiểm định & Mua"
-          size="sm"
-          variant="primary"
-          onPress={handleOpenDetail}
-        />
+        {item.isPickupAtLab ? (
+          <Text variant="caption" tone="muted" numberOfLines={1}>
+            Nhận tại Lab{item.isDeliveryAvailable ? ' · Có giao' : ''}
+          </Text>
+        ) : null}
       </VStack>
     </Card>
   );
-}
+});

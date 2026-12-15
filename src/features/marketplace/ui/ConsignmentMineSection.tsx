@@ -1,21 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
-  acceptConsignmentOffer,
   fetchMyPayoutAccount,
   fetchPaymentByCode,
   filmLinkQueryKeys,
   type PayoutAccountResponse,
-  type PriceOfferResponse,
   updateMyPayoutAccount,
   verifyVnpayReturn,
 } from '@/shared/api';
-import {
-  ConsignmentSaleStatus,
-  ErrorCode,
-  validatePayoutAccountInput,
-  validatePriceOfferIdInput,
-} from '@/shared/domain';
+import { ConsignmentSaleStatus, ErrorCode, validatePayoutAccountInput } from '@/shared/domain';
 import {
   formatDateTimeVn,
   formatVnd,
@@ -45,9 +38,11 @@ import {
 } from '../model/marketplace';
 import {
   BuyerSalesLiveCard,
+  PendingOffersReviewCard,
   SellerBookingsLiveCard,
   SellerItemsLiveCard,
   SellerSalesAndPayoutsCard,
+  usePendingConsignmentOffersQuery,
 } from './ConsignmentMineLivePanels';
 
 function PayoutAccountForm({
@@ -134,7 +129,7 @@ function PayoutAccountForm({
   );
 }
 
-function PayoutAccountCard() {
+function PayoutAccountCard({ highlighted = false }: { readonly highlighted?: boolean }) {
   const queryClient = useQueryClient();
   const [saveSuccessMessage, setSaveSuccessMessage] = useState<string | null>(null);
 
@@ -161,12 +156,19 @@ function PayoutAccountCard() {
   });
 
   return (
-    <Card>
+    <Card testID="marketplace.mine.payout-card" tone={highlighted ? 'elevated' : 'default'}>
       <VStack gap="sm">
         <Text variant="heading">Tài khoản nhận tiền ký gửi</Text>
         <Text variant="caption" tone="muted">
           Dùng để Admin giải ngân tiền bán thiết bị sau khi hết thời gian bảo vệ người mua.
         </Text>
+        {highlighted ? (
+          <Alert
+            testID="marketplace.mine.payout-focus-notice"
+            tone="info"
+            message="Vui lòng điền thông tin tài khoản ngân hàng nhận tiền ký gửi tại đây, sau đó quay lại mục Duyệt giá."
+          />
+        ) : null}
 
         {accountQuery.isPending ? (
           <Text testID="marketplace.mine.payout-loading" variant="caption" tone="muted">
@@ -210,74 +212,6 @@ function PayoutAccountCard() {
             }}
           />
         )}
-      </VStack>
-    </Card>
-  );
-}
-
-function OfferAcceptCard() {
-  const queryClient = useQueryClient();
-  const [offerIdText, setOfferIdText] = useState('');
-  const [offerError, setOfferError] = useState<string | null>(null);
-  const [acceptedOffer, setAcceptedOffer] = useState<PriceOfferResponse | null>(null);
-
-  const acceptMutation = useMutation({
-    mutationFn: (offerId: number) => acceptConsignmentOffer(offerId),
-    onSuccess: (offer) => {
-      setOfferError(null);
-      setAcceptedOffer(offer);
-      setOfferIdText('');
-      void queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.consignmentPrivate.all });
-      void queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.marketplace.all });
-    },
-    onError: (error) => {
-      setOfferError(mapConsignmentApiError(error, 'Không thể chấp nhận đề xuất giá.'));
-    },
-  });
-
-  const handleAccept = () => {
-    const check = validatePriceOfferIdInput(offerIdText);
-    if (!check.valid || !check.offerId) {
-      setOfferError(check.error ?? 'Mã đề xuất giá không hợp lệ.');
-      return;
-    }
-    setOfferError(null);
-    acceptMutation.mutate(check.offerId);
-  };
-
-  return (
-    <Card>
-      <VStack gap="sm">
-        <Text variant="heading">Chấp nhận đề xuất giá từ Lab</Text>
-        <Text variant="caption" tone="muted">
-          Nhập mã đề xuất giá (Offer ID) từ thông báo hoặc mục Thiết bị bên dưới để chốt giá mở bán.
-        </Text>
-        <Input
-          testID="marketplace.mine.offer-id"
-          label="Mã đề xuất giá (Offer ID)"
-          placeholder="Ví dụ: 77"
-          value={offerIdText}
-          onChangeText={setOfferIdText}
-          keyboardType="numeric"
-        />
-        {offerError ? (
-          <Alert testID="marketplace.mine.offer-error" tone="danger" message={offerError} />
-        ) : null}
-        {acceptedOffer ? (
-          <Alert
-            testID="marketplace.mine.offer-success"
-            tone="success"
-            message={`Đã chốt giá ${formatVnd(acceptedOffer.agreedPriceVnd ?? acceptedOffer.priceVnd)} · Trạng thái: ${acceptedOffer.itemStatus ?? 'READY_TO_LIST'}.`}
-          />
-        ) : null}
-        <Button
-          testID="marketplace.mine.offer-submit"
-          label={acceptMutation.isPending ? 'Đang xác nhận...' : 'Chấp nhận đề xuất giá'}
-          variant="secondary"
-          size="sm"
-          disabled={acceptMutation.isPending}
-          onPress={handleAccept}
-        />
       </VStack>
     </Card>
   );
@@ -423,11 +357,23 @@ export function ConsignmentMineSection({
 }) {
   const queryClient = useQueryClient();
   const [sectionFilter, setSectionFilter] = useState<ConsignmentMineSectionFilter>('all');
+  const [payoutHighlightNonce, setPayoutHighlightNonce] = useState(0);
   const [checkingSaleId, setCheckingSaleId] = useState<number | null>(null);
   const [paymentCheckError, setPaymentCheckError] = useState<string | null>(null);
   const [resumePaymentUrl, setResumePaymentUrl] = useState<string | null>(null);
   const [resumeSaleId, setResumeSaleId] = useState<number | null>(null);
   const [resumeTxCode, setResumeTxCode] = useState<string | null>(null);
+  const pendingOffersQuery = usePendingConsignmentOffersQuery();
+  const pendingOffersCount = pendingOffersQuery.data?.length ?? 0;
+  const sectionFilterOptions = CONSIGNMENT_MINE_SECTION_FILTERS.map((entry) =>
+    entry.value === 'offers' && pendingOffersCount > 0
+      ? { value: entry.value, label: `${entry.label} (${pendingOffersCount})` }
+      : entry,
+  );
+  const handleConfigurePayout = () => {
+    setSectionFilter('all');
+    setPayoutHighlightNonce((value) => value + 1);
+  };
 
   const checkPaymentMutation = useMutation({
     mutationFn: async (purchase: SavedConsignmentPurchase) => {
@@ -467,21 +413,27 @@ export function ConsignmentMineSection({
       <FilterChipGroup
         testIDPrefix="marketplace.mine.section"
         label="Phân mục quản lý ký gửi"
-        options={CONSIGNMENT_MINE_SECTION_FILTERS}
+        options={sectionFilterOptions}
         value={sectionFilter}
         onChange={setSectionFilter}
         scrollable
       />
 
       {sectionFilter === 'all' ? (
-        <>
-          <PayoutAccountCard />
-          <OfferAcceptCard />
-        </>
+        <PayoutAccountCard highlighted={payoutHighlightNonce > 0} />
+      ) : null}
+
+      {sectionFilter === 'all' || sectionFilter === 'offers' ? (
+        <PendingOffersReviewCard
+          onGoToItems={() => setSectionFilter('items')}
+          onConfigurePayout={handleConfigurePayout}
+        />
       ) : null}
 
       {sectionFilter === 'all' || sectionFilter === 'bookings' ? <SellerBookingsLiveCard /> : null}
-      {sectionFilter === 'all' || sectionFilter === 'items' ? <SellerItemsLiveCard /> : null}
+      {sectionFilter === 'all' || sectionFilter === 'items' ? (
+        <SellerItemsLiveCard onConfigurePayout={handleConfigurePayout} />
+      ) : null}
       {sectionFilter === 'all' || sectionFilter === 'sales' ? <SellerSalesAndPayoutsCard /> : null}
       {sectionFilter === 'all' || sectionFilter === 'purchases' ? (
         <>

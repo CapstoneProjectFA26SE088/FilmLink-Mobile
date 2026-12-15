@@ -184,7 +184,6 @@ export {
   validatePasswordComplexity,
   validatePayoutAccountInput,
   validatePhoneNumber,
-  validatePriceOfferIdInput,
   validateProfileFullName,
   validateRegisterFields,
   validateRegistrationForm,
