@@ -156,7 +156,7 @@ test.describe('Orders & Digital Film Archive (SCR-08, SCR-09)', () => {
     });
     await page.goto('/archive/88');
     await expect(page.getByTestId('orders.archive-detail.screen')).toBeVisible();
-    await expect(page.getByTestId('orders.archive-detail.open-full-res')).toBeVisible();
+    await expect(page.getByTestId('orders.archive-detail.open-full-res')).toHaveCount(0);
     await captureShot(page, testInfo, 'SCR-09-EMPTY-PREVIEWS');
 
     await page.unroute('**/api/v1/me/archive/rolls/88');

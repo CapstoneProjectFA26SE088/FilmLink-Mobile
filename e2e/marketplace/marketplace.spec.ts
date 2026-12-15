@@ -14,7 +14,18 @@ test.describe('Consignment Marketplace & Listing Detail (SCR-10, SCR-11)', () =>
     await page.goto('/marketplace');
     await expect(page.getByTestId('marketplace.screen')).toBeVisible();
     await expect(page.getByTestId('marketplace.loading')).toBeHidden({ timeout: 15_000 });
+    await expect(page.getByTestId('marketplace.filter.panel')).toBeHidden();
     await captureShot(page, testInfo, 'SCR-10-CATALOG-BASE');
+
+    await page.getByTestId('marketplace.filter.toggle').click();
+    await expect(page.getByTestId('marketplace.filter.panel')).toBeVisible();
+    await captureShot(
+      page,
+      testInfo,
+      'SCR-10-CATALOG-FILTER-PANEL',
+      page.getByTestId('marketplace.filter.panel'),
+    );
+    await page.getByTestId('marketplace.filter.toggle').click();
 
     await page.getByTestId('marketplace.type.CAMERA_BODY').click();
     await expect(page.getByTestId('marketplace.loading')).toBeHidden({ timeout: 15_000 });
@@ -26,16 +37,24 @@ test.describe('Consignment Marketplace & Listing Detail (SCR-10, SCR-11)', () =>
     await captureShot(page, testInfo, 'SCR-10-CATALOG-EMPTY', page.getByTestId('marketplace.empty'));
     await page.getByTestId('marketplace.search').fill('');
 
-    const detailBtn = page.locator('[data-testid^="marketplace.detail-btn."]').first();
-    if ((await detailBtn.count()) > 0) {
-      await detailBtn.click();
+    const listingCard = page.locator('[data-testid^="marketplace.card."]').first();
+    if ((await listingCard.count()) > 0) {
+      await listingCard.click();
       await expect(page.getByTestId('marketplace.detail.screen')).toBeVisible();
       await expect(page.getByTestId('marketplace.detail.loading')).toBeHidden({ timeout: 15_000 });
       await captureShot(page, testInfo, 'SCR-11-BASE');
 
-      const firstPhoto = page.getByTestId('marketplace.detail.photo.0.pressable');
-      if ((await firstPhoto.count()) > 0) {
-        await firstPhoto.click();
+      const secondThumb = page.getByTestId('marketplace.detail.thumb.1');
+      if ((await secondThumb.count()) > 0) {
+        await secondThumb.click();
+        await expect(page.getByTestId('marketplace.detail.counter')).toBeVisible();
+      }
+
+      const featuredPhoto = page
+        .locator('[data-testid^="marketplace.detail.photo."][data-testid$=".pressable"]')
+        .first();
+      if ((await featuredPhoto.count()) > 0) {
+        await featuredPhoto.click();
         await expect(page.getByTestId('marketplace.detail.lightbox.close')).toBeVisible();
         await captureShot(page, testInfo, 'SCR-11-LIGHTBOX');
         await page.getByTestId('marketplace.detail.lightbox.close').click();
@@ -138,24 +157,22 @@ test.describe('Consignment Marketplace & Listing Detail (SCR-10, SCR-11)', () =>
       page.getByTestId('marketplace.mine.payout-error'),
     );
 
-    await page.getByTestId('marketplace.mine.offer-id').fill('abc');
-    await page.getByTestId('marketplace.mine.offer-submit').click();
-    await expect(page.getByTestId('marketplace.mine.offer-error')).toBeVisible();
-    await captureShot(
-      page,
-      testInfo,
-      'SCR-10-MINE-OFFER-ERR',
-      page.getByTestId('marketplace.mine.offer-error'),
-    );
-
     await page.route('**/api/v1/consignments/items?*', async (route) => {
-      await fulfillJson(route, buildPageResponse(MOCK_SELLER_ITEMS));
+      const url = new URL(route.request().url());
+      const status = url.searchParams.get('status');
+      const filtered = status
+        ? MOCK_SELLER_ITEMS.filter((item) => item.status === status)
+        : MOCK_SELLER_ITEMS;
+      await fulfillJson(route, buildPageResponse(filtered));
     });
     await page.route('**/api/v1/consignments/items/601', async (route) => {
       await fulfillJson(route, buildSellerItemDetail(601, 'LAB'));
     });
     await page.route('**/api/v1/consignments/items/602', async (route) => {
       await fulfillJson(route, buildSellerItemDetail(602, 'SELLER'));
+    });
+    await page.route('**/api/v1/consignments/items/603', async (route) => {
+      await fulfillJson(route, buildSellerItemDetail(603, 'LAB'));
     });
     await page.route('**/api/v1/consignments/offers/71/counter', async (route) => {
       await fulfillProblem(
@@ -173,7 +190,29 @@ test.describe('Consignment Marketplace & Listing Detail (SCR-10, SCR-11)', () =>
     });
 
     await page.goto('/marketplace?tab=mine');
+    await expect(page.getByTestId('marketplace.mine.offers-card')).toBeVisible();
+    await page.getByTestId('marketplace.mine.section.offers').click();
+    await expect(page.getByTestId('marketplace.mine.item-offer-timeline')).toBeVisible();
+    await expect(page.getByTestId('marketplace.mine.item-corrected-name')).toBeVisible();
+    await captureShot(
+      page,
+      testInfo,
+      'SCR-10-MINE-OFFERS-AUTO',
+      page.getByTestId('marketplace.mine.offers-card'),
+    );
+
+    await page.getByTestId('marketplace.mine.offer-select.603').click();
+    await expect(page.getByTestId('marketplace.mine.item-offer-expired')).toBeVisible();
+    await expect(page.getByTestId('marketplace.mine.item-accept-offer')).toBeDisabled();
+    await captureShot(
+      page,
+      testInfo,
+      'SCR-10-MINE-OFFER-EXPIRED',
+      page.getByTestId('marketplace.mine.item-offer-expired'),
+    );
+
     await page.getByTestId('marketplace.mine.section.items').click();
+    await page.getByTestId('marketplace.mine.items-group.NEGOTIATION').click();
     await expect(page.getByTestId('marketplace.mine.item-detail-btn.601')).toBeVisible();
     await page.getByTestId('marketplace.mine.item-detail-btn.601').click();
     await expect(page.getByTestId('marketplace.mine.item-detail')).toBeVisible();
@@ -184,10 +223,11 @@ test.describe('Consignment Marketplace & Listing Detail (SCR-10, SCR-11)', () =>
       page.getByTestId('marketplace.mine.item-detail'),
     );
 
-    await page.getByTestId('marketplace.mine.item-photo.0.pressable').click();
-    await expect(page.getByTestId('marketplace.mine.item-lightbox.close')).toBeVisible();
+    await page.getByTestId('marketplace.mine.item-photo.thumb.1').click();
+    await page.getByTestId('marketplace.mine.item-photo.photo.1.pressable').click();
+    await expect(page.getByTestId('marketplace.mine.item-photo.lightbox.close')).toBeVisible();
     await captureShot(page, testInfo, 'SCR-10-MINE-ITEM-LIGHTBOX');
-    await page.getByTestId('marketplace.mine.item-lightbox.close').click();
+    await page.getByTestId('marketplace.mine.item-photo.lightbox.close').click();
 
     await page.getByTestId('marketplace.mine.item-counter-offer').click();
     await expect(page.getByTestId('marketplace.mine.item-counter-price')).toBeVisible();

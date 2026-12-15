@@ -26,10 +26,13 @@ test.describe('Services Directory, Comparison & Booking (SCR-07)', () => {
     await page.getByTestId('services.filter.toggle').click();
 
     await labCards.first().click();
+    await expect(page.getByTestId('services.lab-detail.modal')).toBeVisible({ timeout: 15_000 });
     await expect(page.locator('[data-testid^="services.pkg."]').first()).toBeVisible({
       timeout: 15_000,
     });
-    await captureShot(page, testInfo, 'SCR-07-LAB-EXPANDED', labCards.first());
+    await captureShot(page, testInfo, 'SCR-07-LAB-EXPANDED', page.getByTestId('services.lab-detail.modal'));
+    await page.getByTestId('services.lab-detail.close').click();
+    await expect(page.getByTestId('services.lab-detail.modal')).toBeHidden();
 
     const compareToggles = page.locator('[data-testid^="services.compare.toggle."]');
     const toggleCount = await compareToggles.count();
