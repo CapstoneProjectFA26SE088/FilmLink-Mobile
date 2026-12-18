@@ -13,6 +13,7 @@ import {
   authStore,
   checkRoleCapabilities,
   draftStore,
+  normalizeVnPhone,
   Role,
   setAuthUser,
   updateProfile,
@@ -20,7 +21,7 @@ import {
   validateProfileFullName,
 } from '@/shared/domain';
 import { raceTimeout, useRefreshOnFocus, useUnreadNotificationsCount } from '@/shared/hooks';
-import { purgeAccountLocalData, useStore } from '@/shared/lib';
+import { pickAvatarFromLibrary, purgeAccountLocalData, useStore } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
 import {
   Alert,
@@ -33,12 +34,18 @@ import {
   type IconName,
   type IconTone,
   Input,
+  MediaImage,
   Screen,
   Text,
   VStack,
 } from '@/shared/ui';
-import { extractProfileInitials, mapUpdateAccountErrorMessage } from '../model/profile';
+import {
+  extractProfileInitials,
+  mapAvatarUploadErrorMessage,
+  mapUpdateAccountErrorMessage,
+} from '../model/profile';
 import { ChangePasswordCard } from './ChangePasswordCard';
+import { NotificationPreferencesCard } from './NotificationPreferencesCard';
 import { ProfileThemeSelector } from './ProfileThemeSelector';
 
 function ProfileHeroCard({
@@ -46,43 +53,95 @@ function ProfileHeroCard({
   displayEmail,
   displayPhone,
   displayInitials,
+  avatarUrl,
+  showAvatarImage,
   isExpert,
+  isAuthenticated,
+  avatarBusy,
+  avatarError,
+  onAvatarError,
+  onUploadAvatar,
+  onRemoveAvatar,
 }: {
   readonly displayName: string;
   readonly displayEmail: string;
   readonly displayPhone: string;
   readonly displayInitials: string;
+  readonly avatarUrl: string | null;
+  readonly showAvatarImage: boolean;
   readonly isExpert: boolean;
+  readonly isAuthenticated: boolean;
+  readonly avatarBusy: boolean;
+  readonly avatarError: string | null;
+  readonly onAvatarError: (uri: string) => void;
+  readonly onUploadAvatar: () => void;
+  readonly onRemoveAvatar: () => void;
 }) {
   const { palette } = useTheme();
   const hasPhone = displayPhone.trim().length > 0;
   return (
     <Card tone="elevated">
-      <HStack gap="md" align="center">
-        <View
-          className="h-14 w-14 items-center justify-center rounded-full border"
-          style={{ backgroundColor: palette.brandSoft, borderColor: palette.brand }}
-        >
-          <Text variant="heading" tone="brand">
-            {displayInitials}
-          </Text>
-        </View>
-        <VStack gap="xs" className="flex-1 min-w-0">
-          <Text variant="heading" numberOfLines={1}>
-            {displayName}
-          </Text>
-          <Text variant="caption" tone="muted" numberOfLines={1}>
-            {displayEmail}
-          </Text>
-          <HStack gap="xs" align="center" className="flex-wrap">
-            <Badge
-              label={isExpert ? 'Expert' : 'Photographer'}
-              tone={isExpert ? 'brand' : 'neutral'}
+      <VStack gap="sm">
+        <HStack gap="md" align="center">
+          {showAvatarImage && avatarUrl ? (
+            <MediaImage
+              testID="profile.avatar.image"
+              uri={avatarUrl}
+              accessibilityLabel={`Ảnh đại diện của ${displayName}`}
+              className="h-14 w-14 rounded-full"
+              onError={() => onAvatarError(avatarUrl)}
             />
-            {hasPhone ? <Badge label={displayPhone} tone="surface" /> : null}
-          </HStack>
-        </VStack>
-      </HStack>
+          ) : (
+            <View
+              testID="profile.avatar.fallback"
+              className="h-14 w-14 items-center justify-center rounded-full border"
+              style={{ backgroundColor: palette.brandSoft, borderColor: palette.brand }}
+            >
+              <Text variant="heading" tone="brand">
+                {displayInitials}
+              </Text>
+            </View>
+          )}
+          <VStack gap="xs" className="flex-1 min-w-0">
+            <Text variant="heading" numberOfLines={1}>
+              {displayName}
+            </Text>
+            <Text variant="caption" tone="muted" numberOfLines={1}>
+              {displayEmail}
+            </Text>
+            <HStack gap="xs" align="center" className="flex-wrap">
+              <Badge
+                label={isExpert ? 'Expert' : 'Photographer'}
+                tone={isExpert ? 'brand' : 'neutral'}
+              />
+              {hasPhone ? <Badge label={displayPhone} tone="surface" /> : null}
+            </HStack>
+          </VStack>
+        </HStack>
+        <HStack gap="xs" align="center" className="flex-wrap">
+          <Button
+            testID="profile.avatar.upload"
+            label={avatarBusy ? 'Đang xử lý...' : 'Tải ảnh đại diện'}
+            size="sm"
+            variant="secondary"
+            disabled={!isAuthenticated || avatarBusy}
+            onPress={onUploadAvatar}
+          />
+          {avatarUrl ? (
+            <Button
+              testID="profile.avatar.remove"
+              label="Xóa ảnh đại diện"
+              size="sm"
+              variant="ghost"
+              disabled={!isAuthenticated || avatarBusy}
+              onPress={onRemoveAvatar}
+            />
+          ) : null}
+        </HStack>
+        {avatarError ? (
+          <Alert testID="profile.avatar.error" tone="danger" message={avatarError} />
+        ) : null}
+      </VStack>
     </Card>
   );
 }
@@ -164,9 +223,9 @@ function PersonalInfoFormCard({
 
   const handleSave = () => {
     const trimmedName = fullName.trim();
-    const trimmedPhone = phoneNumber.trim();
+    const normalizedPhone = normalizeVnPhone(phoneNumber.trim());
     const nextNameError = validateProfileFullName(trimmedName);
-    const nextPhoneError = validatePhoneNumber(trimmedPhone, false);
+    const nextPhoneError = validatePhoneNumber(normalizedPhone, false);
     if (nextNameError || nextPhoneError) {
       setNameError(nextNameError);
       setPhoneError(nextPhoneError);
@@ -177,7 +236,7 @@ function PersonalInfoFormCard({
     setPhoneError(null);
     onSaveProfile({
       fullName: trimmedName,
-      phoneNumber: trimmedPhone,
+      phoneNumber: normalizedPhone,
       bio: bio.trim(),
     });
   };
@@ -274,6 +333,12 @@ export function ProfileScreen() {
   const [loggingOut, setLoggingOut] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [failedAvatarUri, setFailedAvatarUri] = useState<string | null>(null);
+  const [refetchedAvatarUri, setRefetchedAvatarUri] = useState<string | null>(null);
+
+  const rawAvatarUrl = accountProfile?.avatarUrl ?? user?.avatarUrl ?? null;
+  const showAvatarImage = Boolean(rawAvatarUrl && rawAvatarUrl !== failedAvatarUri);
 
   const updateAccountMutation = useMutation({
     mutationFn: (values: {
@@ -303,6 +368,71 @@ export function ProfileScreen() {
       setSaveError(mapUpdateAccountErrorMessage(err));
     },
   });
+
+  const uploadAvatarMutation = useMutation({
+    mutationFn: (file: {
+      readonly uri: string;
+      readonly name: string;
+      readonly type: string;
+      readonly blob?: Blob;
+    }) => filmLinkApi.uploadMyAvatar(file),
+    onSuccess: (updated) => {
+      setAvatarError(null);
+      setFailedAvatarUri(null);
+      setRefetchedAvatarUri(null);
+      updateProfile({ avatarUrl: updated.avatarUrl ?? undefined });
+      queryClient.setQueryData<UserAccountResponse | undefined>(
+        filmLinkQueryKeys.accounts.me(),
+        updated,
+      );
+    },
+    onError: (err) => {
+      setAvatarError(mapAvatarUploadErrorMessage(err));
+    },
+  });
+
+  const removeAvatarMutation = useMutation({
+    mutationFn: () => filmLinkApi.deleteMyAvatar(),
+    onSuccess: () => {
+      setAvatarError(null);
+      setFailedAvatarUri(null);
+      setRefetchedAvatarUri(null);
+      updateProfile({ avatarUrl: undefined });
+      queryClient.setQueryData<UserAccountResponse | undefined>(
+        filmLinkQueryKeys.accounts.me(),
+        (prev) => (prev ? { ...prev, avatarUrl: null, avatarBlobKey: null } : prev),
+      );
+    },
+    onError: (err) => {
+      setAvatarError(mapAvatarUploadErrorMessage(err));
+    },
+  });
+
+  const handleUploadAvatar = async () => {
+    setAvatarError(null);
+    const picked = await pickAvatarFromLibrary();
+    if (picked.kind === 'cancelled') {
+      return;
+    }
+    if (picked.kind === 'denied' || picked.kind === 'invalid') {
+      setAvatarError(picked.message);
+      return;
+    }
+    uploadAvatarMutation.mutate({
+      uri: picked.asset.uri,
+      name: picked.asset.name,
+      type: picked.asset.mimeType,
+      ...(picked.asset.blob ? { blob: picked.asset.blob } : {}),
+    });
+  };
+
+  const handleAvatarLoadError = (uri: string) => {
+    setFailedAvatarUri(uri);
+    if (isAuthenticated && refetchedAvatarUri !== uri) {
+      setRefetchedAvatarUri(uri);
+      void accountQuery.refetch();
+    }
+  };
 
   const handleSaveProfile = (values: {
     readonly fullName: string;
@@ -366,7 +496,18 @@ export function ProfileScreen() {
           displayEmail={displayEmail}
           displayPhone={displayPhone}
           displayInitials={extractProfileInitials(displayName)}
+          avatarUrl={rawAvatarUrl}
+          showAvatarImage={showAvatarImage}
           isExpert={isExpert}
+          isAuthenticated={isAuthenticated}
+          avatarBusy={uploadAvatarMutation.isPending || removeAvatarMutation.isPending}
+          avatarError={avatarError}
+          onAvatarError={handleAvatarLoadError}
+          onUploadAvatar={() => void handleUploadAvatar()}
+          onRemoveAvatar={() => {
+            setAvatarError(null);
+            removeAvatarMutation.mutate();
+          }}
         />
 
         {!isExpert ? (
@@ -393,6 +534,15 @@ export function ProfileScreen() {
           preference={preference}
           resolvedTheme={resolvedTheme}
           onSelectPreference={setPreference}
+        />
+
+        <NotificationPreferencesCard
+          displayName={displayName}
+          displayPhone={displayPhone}
+          initialInApp={accountProfile?.inAppNotificationEnabled}
+          initialEmail={accountProfile?.emailNotificationEnabled}
+          initialPush={accountProfile?.pushNotificationEnabled}
+          isAuthenticated={isAuthenticated}
         />
 
         <ProfileAccordionSection

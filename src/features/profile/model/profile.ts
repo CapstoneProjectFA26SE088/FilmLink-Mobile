@@ -77,3 +77,20 @@ export function mapUpdateAccountErrorMessage(error: unknown): string {
   }
   return getErrorMessage(error, 'Không thể cập nhật thông tin tài khoản.');
 }
+
+export function mapAvatarUploadErrorMessage(error: unknown): string {
+  if (isNetworkError(error)) {
+    return 'Không thể kết nối máy chủ. Vui lòng kiểm tra mạng và thử lại.';
+  }
+  if (hasErrorCode(error, ErrorCode.STORAGE_FILE_TYPE_NOT_ALLOWED)) {
+    return 'Chỉ hỗ trợ ảnh đại diện định dạng JPEG hoặc PNG.';
+  }
+  if (hasErrorCode(error, ErrorCode.STORAGE_FILE_TOO_LARGE)) {
+    return 'Tệp ảnh đại diện vượt quá giới hạn tối đa 5 MB.';
+  }
+  const detail = normalizeProblemDetail(error);
+  if (detail.status === 401) {
+    return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
+  }
+  return getErrorMessage(error, 'Không thể cập nhật ảnh đại diện.');
+}
