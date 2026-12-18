@@ -80,6 +80,7 @@ export {
   persistDraftMediaFile,
   pickAvatarFromLibrary,
   pickNegativeFromLibrary,
+  pickReviewPhotoFromLibrary,
   pickSimulationImageFromLibrary,
   removeDraftMediaFile,
   saveRemotePositiveToLibrary,

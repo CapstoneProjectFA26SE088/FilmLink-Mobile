@@ -174,4 +174,12 @@ export const {
   deleteExpertArticle,
   submitExpertArticleToKb,
   fetchPublicExpertArticleDetail,
+  createOrderReview,
+  fetchOrderReview,
+  updateLabReview,
+  fetchMyReviews,
+  fetchPublicLabReviews,
+  fetchPublicLabReviewSummary,
+  createContentReport,
+  fetchMyContentReports,
 } = filmLinkApi;

@@ -27,6 +27,12 @@ export const InternationalPhoneSchema = z
   );
 export const PasswordComplexitySchema = z.string().regex(PASSWORD_COMPLEXITY_REGEX);
 
+export const PaginationParamsSchema = z.object({
+  page: z.number().int().nonnegative().optional(),
+  size: z.number().int().min(1).max(100).optional(),
+});
+export type PaginationParams = z.infer<typeof PaginationParamsSchema>;
+
 export function createPageResponseSchema<T extends z.ZodType>(itemSchema: T) {
   return z.object({
     content: z.array(itemSchema),
