@@ -142,6 +142,10 @@ test.describe('Orders & Digital Film Archive (SCR-08, SCR-09)', () => {
 
     await page.goto('/archive/88');
     await expect(page.getByTestId('orders.archive-detail.screen')).toBeVisible();
+    await expect(page.getByTestId('orders.archive-detail.open-full-res')).toBeVisible();
+    await expect(page.getByTestId('orders.archive-detail.full-res-url')).toContainText(
+      'drive.google.com/drive/folders/',
+    );
     await expect(page.getByTestId('orders.archive-detail.preview.9001.pressable')).toBeVisible();
     await captureShot(page, testInfo, 'SCR-09-BASE');
 
@@ -152,11 +156,16 @@ test.describe('Orders & Digital Film Archive (SCR-08, SCR-09)', () => {
 
     await page.unroute('**/api/v1/me/archive/rolls/88');
     await page.route('**/api/v1/me/archive/rolls/88', async (route) => {
-      await fulfillJson(route, { ...MOCK_ARCHIVE_ROLL_DETAIL, previews: [] });
+      await fulfillJson(route, {
+        ...MOCK_ARCHIVE_ROLL_DETAIL,
+        fullResolutionLink: null,
+        previews: [],
+      });
     });
     await page.goto('/archive/88');
     await expect(page.getByTestId('orders.archive-detail.screen')).toBeVisible();
     await expect(page.getByTestId('orders.archive-detail.open-full-res')).toHaveCount(0);
+    await expect(page.getByTestId('orders.archive-detail.full-res-empty')).toBeVisible();
     await captureShot(page, testInfo, 'SCR-09-EMPTY-PREVIEWS');
 
     await page.unroute('**/api/v1/me/archive/rolls/88');

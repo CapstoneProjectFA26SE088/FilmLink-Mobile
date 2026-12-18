@@ -9,8 +9,13 @@ import {
   type TestInfo,
 } from '@playwright/test';
 
-const DEFAULT_SCREENSHOT_DIR =
-  'C:/Users/congv/.gemini/antigravity/brain/582fb8bb-06a1-4ddd-adcb-c6f9b71dff04/mobile_e2e_screenshots';
+const DEFAULT_SCREENSHOT_DIR = path.resolve(
+  __dirname,
+  '..',
+  '..',
+  'artifacts',
+  'e2e_screenshots',
+);
 
 export const SCREENSHOT_ROOT_DIR =
   process.env.E2E_SCREENSHOT_DIR ?? DEFAULT_SCREENSHOT_DIR;

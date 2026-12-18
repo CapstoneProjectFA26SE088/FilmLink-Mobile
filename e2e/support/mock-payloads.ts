@@ -282,7 +282,7 @@ export const MOCK_ARCHIVE_ROLL_DETAIL = {
   filmFormatId: 1,
   filmFormatName: '35mm (135)',
   exposureCount: 36,
-  fullResolutionLink: 'https://storage.filmlink.vn/archive-88.zip',
+  fullResolutionLink: 'https://drive.google.com/drive/folders/1t03htcFukpG6aNhmNkZUFDZdZcQ-cNlz',
   linkVerifiedAt: '2026-12-15T10:00:00Z',
   deliveredAt: '2026-12-15T10:05:00Z',
   camera: 'Nikon FM2n',
