@@ -8,7 +8,13 @@ import {
   SIGNED_URL_STALE_TIME_MS,
 } from '@/shared/api';
 import { useDeferredMount, useRefreshOnFocus } from '@/shared/hooks';
-import { firstRouteParam, formatDateTimeVn, formatDateVn, type RawRouteParam } from '@/shared/lib';
+import {
+  firstRouteParam,
+  formatDateTimeVn,
+  formatDateVn,
+  openSafeExternalUrl,
+  type RawRouteParam,
+} from '@/shared/lib';
 import {
   Alert,
   Badge,
@@ -76,6 +82,59 @@ function ArchiveMetadataCard({ detail }: { readonly detail: FilmArchiveRollRespo
             message={`Ghi chú Lab: ${detail.frameCountDiscrepancyNote}`}
           />
         ) : null}
+      </VStack>
+    </Card>
+  );
+}
+
+function ArchiveFullResolutionCard({ detail }: { readonly detail: FilmArchiveRollResponse }) {
+  const link = detail.fullResolutionLink?.trim() || null;
+  const [openError, setOpenError] = useState(false);
+
+  const handleOpenLink = (url: string) => {
+    void openSafeExternalUrl(url).then((opened) => {
+      setOpenError(!opened);
+    });
+  };
+
+  return (
+    <Card>
+      <VStack gap="sm">
+        <Text variant="heading">File gốc độ phân giải cao (Full-Resolution)</Text>
+        {link ? (
+          <>
+            <Text variant="caption" tone="muted">
+              {detail.linkVerifiedAt
+                ? `Đã kiểm tra link lúc ${formatDateTimeVn(detail.linkVerifiedAt)}`
+                : 'Link tải file gốc từ Phòng Lab'}
+            </Text>
+            <Text
+              testID="orders.archive-detail.full-res-url"
+              variant="caption"
+              tone="link"
+              selectable
+            >
+              {link}
+            </Text>
+            <Button
+              testID="orders.archive-detail.open-full-res"
+              label="Mở liên kết tải Full-Res"
+              variant="primary"
+              onPress={() => handleOpenLink(link)}
+            />
+            {openError ? (
+              <Alert
+                testID="orders.archive-detail.full-res-error"
+                tone="warning"
+                message="Không thể mở liên kết trên thiết bị này. Vui lòng giữ vào đường dẫn phía trên để sao chép."
+              />
+            ) : null}
+          </>
+        ) : (
+          <Text testID="orders.archive-detail.full-res-empty" variant="caption" tone="muted">
+            Chưa có liên kết file Full-Resolution cho cuộn phim này.
+          </Text>
+        )}
       </VStack>
     </Card>
   );
@@ -263,6 +322,7 @@ export function ArchiveRollDetailScreen() {
         {detailQuery.data ? (
           <VStack gap="md">
             <ArchiveMetadataCard detail={detailQuery.data} />
+            <ArchiveFullResolutionCard detail={detailQuery.data} />
             <Text variant="heading">Khung ảnh xem trước ({sortedPreviews.length})</Text>
             {sortedPreviews.length > 0 ? (
               <Alert

@@ -34,6 +34,7 @@ export type TextProps = {
   readonly className?: string;
   readonly testID?: string;
   readonly numberOfLines?: number;
+  readonly selectable?: boolean;
   readonly accessibilityRole?: 'header' | 'text' | 'alert';
 };
 
@@ -45,6 +46,7 @@ export function Text({
   className,
   testID,
   numberOfLines,
+  selectable,
   accessibilityRole = 'text',
 }: TextProps) {
   const { palette } = useTheme();
@@ -66,6 +68,7 @@ export function Text({
     <NativeText
       testID={testID}
       numberOfLines={numberOfLines}
+      selectable={selectable}
       accessibilityRole={accessibilityRole}
       className={cn(variantClass[variant], className)}
       style={

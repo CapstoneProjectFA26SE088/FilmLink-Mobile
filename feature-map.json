@@ -192,6 +192,10 @@
         "orders.archive-detail.error",
         "orders.archive-detail.loading",
         "orders.archive-detail.retry",
+        "orders.archive-detail.open-full-res",
+        "orders.archive-detail.full-res-url",
+        "orders.archive-detail.full-res-error",
+        "orders.archive-detail.full-res-empty",
         "orders.archive-detail.provenance"
       ],
       "invariants": [
