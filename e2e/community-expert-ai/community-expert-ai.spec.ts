@@ -16,64 +16,253 @@ import {
 } from '../support/mock-payloads';
 
 test.describe('Community, Expert, AI Advisor & Negative Preview (SCR-12..SCR-17)', () => {
-  test('SCR-12, SCR-13 & SCR-14: Hidden tab redirects (PHOTOGRAPHER), unlocked Expert Studio (PHOTOGRAPHY_EXPERT) & ExpertUpgrade', async ({
+  test('SCR-12, SCR-13 & SCR-14: Hidden tab guards (PHOTOGRAPHER) & live staging ExpertUpgrade probe', async ({
     page,
   }, testInfo) => {
     await page.goto('/community');
-    await expect(page.getByTestId('home.screen')).toBeVisible();
+    await expect(page.getByTestId('community.screen')).toBeVisible();
     await captureShot(page, testInfo, 'SCR-12-HIDDEN-TAB');
 
     await page.goto('/expert');
-    await expect(page.getByTestId('home.screen')).toBeVisible();
+    await expect(page.getByTestId('expert.studio.locked')).toBeVisible();
     await captureShot(page, testInfo, 'SCR-13-LOCKED-HIDDEN-TAB');
 
     await page.goto('/expert-upgrade');
     await expect(page.getByTestId('expert.upgrade.screen')).toBeVisible();
+    await expect(
+      page
+        .getByTestId('expert.upgrade.submit')
+        .or(page.getByTestId('expert.upgrade.status-card')),
+    ).toBeVisible();
+    await captureShot(page, testInfo, 'SCR-14-LIVE-PROBE');
+  });
+
+  test('SCR-14-MOCKED: ExpertUpgrade validation, PENDING_REVIEW submit & REJECTED resubmit', async ({
+    page,
+  }, testInfo) => {
+    let submittedApplication: Record<string, unknown> | null = null;
+    await page.route('**/api/v1/me/expert-application', async (route) => {
+      if (!submittedApplication) {
+        await fulfillProblem(
+          route,
+          404,
+          'RESOURCE_NOT_FOUND',
+          'Chưa tìm thấy hồ sơ nâng cấp Chuyên gia.',
+        );
+        return;
+      }
+      await fulfillJson(route, submittedApplication);
+    });
+    await page.route('**/api/v1/expert-applications', async (route) => {
+      const payload = route.request().postDataJSON() as {
+        portfolioUrls: string[];
+        experienceSummary: string;
+      };
+      submittedApplication = {
+        id: 14,
+        status: 'PENDING_REVIEW',
+        portfolioUrls: payload.portfolioUrls,
+        experienceSummary: payload.experienceSummary,
+        rejectionReason: null,
+        reviewedAt: null,
+        createdAt: '2026-12-18T08:00:00Z',
+      };
+      await fulfillJson(route, submittedApplication, 201);
+    });
+
+    await page.goto('/expert-upgrade');
+    await expect(page.getByTestId('expert.upgrade.submit')).toBeVisible();
     await captureShot(page, testInfo, 'SCR-14-BASE');
 
-    await page.getByTestId('expert.upgrade.experience').fill('Ít hơn 20');
+    await page.getByTestId('expert.upgrade.experience').fill('Ít hơn 50 ký tự');
     await page.getByTestId('expert.upgrade.submit').click();
-    await expect(page.getByText('Kinh nghiệm thực hành cần tối thiểu 20 ký tự.')).toBeVisible();
+    await expect(page.getByTestId('expert.upgrade.portfolio-error')).toBeVisible();
+    await expect(page.getByText(/tối thiểu 50 ký tự/i)).toBeVisible();
     await captureShot(
       page,
       testInfo,
       'SCR-14-ERR-VALIDATION',
-      page.getByTestId('expert.upgrade.experience'),
+      page.getByTestId('expert.upgrade.portfolio-error'),
     );
 
     await page
+      .getByTestId('expert.upgrade.portfolio.0')
+      .fill('https://filmlink.vn/portfolio/minhkhoi');
+    await page
       .getByTestId('expert.upgrade.experience')
-      .fill('Hơn 6 năm kinh nghiệm chụp và tráng C-41, BW tại phòng lab độc lập.');
+      .fill('Hơn 6 năm kinh nghiệm chụp, tráng phim C-41/BW và rọi ảnh thủ công tại phòng lab.');
     await page.getByTestId('expert.upgrade.submit').click();
-    await expect(page.getByTestId('expert.upgrade.error')).toBeVisible();
+    await expect(page.getByTestId('expert.upgrade.status-card')).toBeVisible();
     await captureShot(
       page,
       testInfo,
-      'SCR-14-ERR-UNAVAILABLE',
-      page.getByTestId('expert.upgrade.error'),
+      'SCR-14-PENDING',
+      page.getByTestId('expert.upgrade.status-card'),
     );
+
+    submittedApplication = {
+      id: 15,
+      status: 'REJECTED',
+      portfolioUrls: ['https://filmlink.vn/portfolio/minhkhoi'],
+      experienceSummary:
+        'Hơn 6 năm kinh nghiệm chụp, tráng phim C-41/BW và rọi ảnh thủ công tại phòng lab.',
+      rejectionReason: 'Cần bổ sung thêm bộ ảnh tráng ECN-2 thực tế.',
+      reviewedAt: '2026-12-18T09:00:00Z',
+      createdAt: '2026-12-18T08:00:00Z',
+    };
+    await page.goto('/expert-upgrade');
+    await expect(page.getByTestId('expert.upgrade.rejection-reason')).toBeVisible();
+    await captureShot(page, testInfo, 'SCR-14-REJECTED');
+
+    await page.getByTestId('expert.upgrade.resubmit').click();
+    await expect(page.getByTestId('expert.upgrade.cancel-resubmit')).toBeVisible();
+    await captureShot(page, testInfo, 'SCR-14-RESUBMIT');
   });
 
-  test('SCR-13-UNLOCKED: ExpertStudioScreen unlocked tabs under PHOTOGRAPHY_EXPERT session', async ({
+  test('SCR-13-UNLOCKED: ExpertStudioScreen live articles CRUD, KB approval warning & conflict', async ({
     page,
   }, testInfo) => {
     await injectRoleSession(page, 'PHOTOGRAPHY_EXPERT');
+    const validMarkdown =
+      'Hướng dẫn kiểm soát nhiệt độ bể ổn nhiệt C-41 sai số 0.2 độ C giúp bảo toàn mật độ âm bản. '.repeat(
+        2,
+      );
+    let articles: Array<{
+      id: number;
+      title: string;
+      category: string;
+      content: string | null;
+      excerpt: string;
+      status: string;
+      kbStatus: string;
+      inKnowledgeBase: boolean;
+      kbRejectionReason: string | null;
+      author: { displayName: string; avatarUrl: string | null; expert: boolean };
+      createdAt: string;
+      updatedAt: string;
+      version: number;
+      editable: boolean;
+    }> = [
+      {
+        id: 77,
+        title: 'Kiểm soát nhiệt độ C-41 chuẩn lab',
+        category: 'TUTORIAL',
+        content: null,
+        excerpt: 'Hướng dẫn kiểm soát nhiệt độ bể ổn nhiệt C-41...',
+        status: 'PUBLISHED',
+        kbStatus: 'APPROVED',
+        inKnowledgeBase: true,
+        kbRejectionReason: null,
+        author: { displayName: 'Chuyên gia Khôi', avatarUrl: null, expert: true },
+        createdAt: '2026-12-18T08:00:00Z',
+        updatedAt: '2026-12-18T08:00:00Z',
+        version: 1,
+        editable: true,
+      },
+      {
+        id: 78,
+        title: 'So sánh Kodak Portra 400 và Gold 200',
+        category: 'FILM_REVIEW',
+        content: null,
+        excerpt: 'Đánh giá sắc độ da và vùng highlights ở ISO 400...',
+        status: 'PUBLISHED',
+        kbStatus: 'REJECTED',
+        inKnowledgeBase: false,
+        kbRejectionReason: 'Cần thêm ảnh mẫu so sánh 2 stop.',
+        author: { displayName: 'Chuyên gia Khôi', avatarUrl: null, expert: true },
+        createdAt: '2026-12-18T08:00:00Z',
+        updatedAt: '2026-12-18T08:30:00Z',
+        version: 1,
+        editable: true,
+      },
+    ];
+
     await page.route('**/api/v1/orders*', async (route) => {
       await fulfillJson(route, buildPageResponse([]));
     });
+    await page.route('**/api/v1/me/expert-articles*', async (route) => {
+      await fulfillJson(route, buildPageResponse(articles));
+    });
+    await page.route('**/api/v1/public/expert-articles/77', async (route) => {
+      await fulfillJson(route, { ...articles[0], content: validMarkdown });
+    });
+    await page.route('**/api/v1/expert-articles', async (route) => {
+      if (route.request().method() !== 'POST') {
+        await route.continue();
+        return;
+      }
+      const body = route.request().postDataJSON() as {
+        title: string;
+        category: 'TUTORIAL' | 'FILM_REVIEW' | 'CAMERA_REVIEW' | 'LENS_REVIEW';
+        content: string;
+      };
+      const created = {
+        id: 90,
+        title: body.title,
+        category: body.category,
+        content: body.content,
+        excerpt: body.content.slice(0, 80),
+        status: 'PUBLISHED',
+        kbStatus: 'NOT_SUBMITTED',
+        inKnowledgeBase: false,
+        kbRejectionReason: null,
+        author: { displayName: 'Chuyên gia Khôi', avatarUrl: null, expert: true },
+        createdAt: '2026-12-18T10:00:00Z',
+        updatedAt: '2026-12-18T10:00:00Z',
+        version: 0,
+        editable: true,
+      };
+      articles = [created, ...articles];
+      await fulfillJson(route, created, 201);
+    });
+    await page.route('**/api/v1/expert-articles/78/knowledge-base-submission', async (route) => {
+      await fulfillProblem(
+        route,
+        409,
+        'ARTICLE_KB_SUBMISSION_INVALID',
+        'Bài viết chưa đủ điều kiện gửi duyệt Knowledge Base.',
+      );
+    });
+
     await page.goto('/');
     await expect(page.getByTestId('home.open-expert')).toBeVisible();
     await page.getByTestId('home.open-expert').click();
-    await expect(page.getByTestId('expert.articles.unavailable')).toBeVisible();
+    await expect(page.getByTestId('expert.articles.card.77')).toBeVisible();
+    await expect(page.getByTestId('expert.studio.tab.mentorship')).toHaveCount(0);
+    await expect(page.getByTestId('expert.studio.tab.workshops')).toHaveCount(0);
     await captureShot(page, testInfo, 'SCR-13-UNLOCKED-ARTICLES');
 
-    await page.getByTestId('expert.studio.tab.mentorship').click();
-    await expect(page.getByTestId('expert.mentorship.unavailable')).toBeVisible();
-    await captureShot(page, testInfo, 'SCR-13-UNLOCKED-MENTORSHIP');
+    await page.getByTestId('expert.articles.create').click();
+    await expect(page.getByTestId('expert.articles.editor')).toBeVisible();
+    await page.getByTestId('expert.articles.title').fill('Hướng dẫn tráng phim B&W D-76');
+    await page.getByTestId('expert.articles.content').fill(validMarkdown);
+    await captureShot(
+      page,
+      testInfo,
+      'SCR-13-CREATE-MODAL',
+      page.getByTestId('expert.articles.editor'),
+    );
+    await page.getByTestId('expert.articles.save').click();
+    await expect(page.getByTestId('expert.articles.card.90')).toBeVisible();
 
-    await page.getByTestId('expert.studio.tab.workshops').click();
-    await expect(page.getByTestId('expert.workshops.unavailable')).toBeVisible();
-    await captureShot(page, testInfo, 'SCR-13-UNLOCKED-WORKSHOPS');
+    await page.getByTestId('expert.articles.edit.77').click();
+    await expect(page.getByTestId('expert.articles.kb-warning')).toBeVisible();
+    await captureShot(
+      page,
+      testInfo,
+      'SCR-13-EDIT-KB-WARNING',
+      page.getByTestId('expert.articles.kb-warning'),
+    );
+    await page.getByTestId('expert.articles.cancel').click();
+
+    await page.getByTestId('expert.articles.submit-kb.78').click();
+    await expect(page.getByTestId('expert.articles.feedback')).toBeVisible();
+    await captureShot(
+      page,
+      testInfo,
+      'SCR-13-ERR-KB-CONFLICT',
+      page.getByTestId('expert.articles.feedback'),
+    );
   });
 
   test('SCR-15 & SCR-16: AI Workspace tab switch, RAG chat + simulation + errors', async ({

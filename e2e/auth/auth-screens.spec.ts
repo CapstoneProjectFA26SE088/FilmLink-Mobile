@@ -55,6 +55,28 @@ test.describe('Auth & Root Guard Screens (SCR-01..SCR-05)', () => {
     await page.route('**/api/v1/auth/login', async (route) => {
       await fulfillProblem(
         route,
+        403,
+        'ACCOUNT_SUSPENDED',
+        'Tài khoản bị tạm đình chỉ 7 ngày.',
+        {
+          reason: 'Vi phạm quy tắc cộng đồng',
+          suspendedUntil: '2026-12-25T10:00:00Z',
+        },
+      );
+    });
+    await page.getByTestId('auth.login.submit').click();
+    await expect(page.getByTestId('auth.login.error')).toBeVisible();
+    await captureShot(
+      page,
+      testInfo,
+      'SCR-01-ERR-SUSPENDED',
+      page.getByTestId('auth.login.error'),
+    );
+    await page.unroute('**/api/v1/auth/login');
+
+    await page.route('**/api/v1/auth/login', async (route) => {
+      await fulfillProblem(
+        route,
         429,
         'ACCOUNT_TEMPORARILY_LOCKED',
         'Tài khoản bị khóa tạm thời trong 900 giây.',

@@ -6,7 +6,12 @@ import {
   injectRoleSession,
   test,
 } from '../support/fixtures';
-import { buildPageResponse, MOCK_LAB_SUMMARIES, MOCK_NOTIFICATIONS } from '../support/mock-payloads';
+import {
+  buildPageResponse,
+  MOCK_LAB_SUMMARIES,
+  MOCK_NOTIFICATIONS,
+  TINY_PNG_DATA_URI,
+} from '../support/mock-payloads';
 
 test.describe('Home, Profile & Notifications (SCR-06, SCR-18, SCR-19)', () => {
   test('SCR-06: HomeScreen live staging render, empty labs, and API error states', async ({
@@ -95,6 +100,97 @@ test.describe('Home, Profile & Notifications (SCR-06, SCR-18, SCR-19)', () => {
       testInfo,
       'SCR-18-PASSWORD-ERR-MISMATCH',
       page.getByTestId('profile.password.error'),
+    );
+  });
+
+  test('SCR-18-AVATAR-NOTIF: ProfileScreen avatar preview/remove and notification toggles + rollback', async ({
+    page,
+  }, testInfo) => {
+    const accountPayload = {
+      id: 101,
+      email: 'photographer@filmlink.vn',
+      fullName: 'Minh Khôi Analog',
+      phoneNumber: '0908123456',
+      avatarBlobKey: 'avatar/101.png',
+      role: 'PHOTOGRAPHER',
+      status: 'ACTIVE',
+      emailVerifiedAt: '2026-11-01T00:00:00Z',
+      createdAt: '2026-10-01T00:00:00Z',
+      mustChangePassword: false,
+      avatarUrl: TINY_PNG_DATA_URI,
+      inAppNotificationEnabled: true,
+      emailNotificationEnabled: false,
+      pushNotificationEnabled: true,
+    };
+
+    await page.route('**/api/v1/accounts/me', async (route) => {
+      const method = route.request().method();
+      if (method === 'GET') {
+        await fulfillJson(route, accountPayload);
+        return;
+      }
+      if (method === 'PUT') {
+        const body = route.request().postDataJSON() as Record<string, unknown>;
+        if (body?.pushNotificationEnabled === false) {
+          await fulfillProblem(route, 500, 'INTERNAL_ERROR', 'Lưu tùy chọn thất bại tạm thời.');
+          return;
+        }
+        await fulfillJson(route, {
+          ...accountPayload,
+          inAppNotificationEnabled: body?.inAppNotificationEnabled ?? true,
+          emailNotificationEnabled: body?.emailNotificationEnabled ?? true,
+          pushNotificationEnabled: body?.pushNotificationEnabled ?? true,
+        });
+        return;
+      }
+      await route.continue();
+    });
+
+    await page.route('**/api/v1/accounts/me/avatar', async (route) => {
+      if (route.request().method() === 'DELETE') {
+        await route.fulfill({ status: 204, body: '' });
+        return;
+      }
+      await fulfillJson(route, accountPayload);
+    });
+
+    await page.goto('/profile');
+    await expect(page.getByTestId('profile.avatar.image')).toBeVisible();
+    await expect(page.getByTestId('profile.avatar.remove')).toBeVisible();
+    await captureShot(
+      page,
+      testInfo,
+      'SCR-18-AVATAR-AND-NOTIFS',
+      page.getByTestId('profile.avatar.image'),
+    );
+
+    await page.getByTestId('profile.notif.push').click();
+    await page.getByTestId('profile.notif.save').click();
+    await expect(page.getByTestId('profile.notif.error')).toBeVisible();
+    await captureShot(
+      page,
+      testInfo,
+      'SCR-18-NOTIF-ERR',
+      page.getByTestId('profile.notif.error'),
+    );
+
+    await page.getByTestId('profile.notif.email').click();
+    await page.getByTestId('profile.notif.save').click();
+    await expect(page.getByTestId('profile.notif.notice')).toBeVisible();
+    await captureShot(
+      page,
+      testInfo,
+      'SCR-18-NOTIF-SAVED',
+      page.getByTestId('profile.notif.notice'),
+    );
+
+    await page.getByTestId('profile.avatar.remove').click();
+    await expect(page.getByTestId('profile.avatar.fallback')).toBeVisible();
+    await captureShot(
+      page,
+      testInfo,
+      'SCR-18-AVATAR-REMOVED',
+      page.getByTestId('profile.avatar.fallback'),
     );
   });
 
