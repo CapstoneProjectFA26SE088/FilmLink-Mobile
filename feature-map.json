@@ -125,6 +125,14 @@
         "services.lab-detail.loading",
         "services.lab-detail.error",
         "services.lab-detail.retry",
+        "services.lab.reviews.section",
+        "services.lab.reviews.loading",
+        "services.lab.reviews.error",
+        "services.lab.reviews.retry",
+        "services.lab.reviews.summary",
+        "services.lab.reviews.empty",
+        "services.lab.reviews.prev-page",
+        "services.lab.reviews.next-page",
         "services.booking.draft-recovery",
         "services.booking.choose-lab",
         "services.booking.error",
@@ -196,11 +204,26 @@
         "orders.archive-detail.full-res-url",
         "orders.archive-detail.full-res-error",
         "orders.archive-detail.full-res-empty",
-        "orders.archive-detail.provenance"
+        "orders.archive-detail.provenance",
+        "orders.my-reviews.open",
+        "orders.review.composer",
+        "orders.review.cancel",
+        "orders.review.form-error",
+        "orders.review.content",
+        "orders.review.pick-photo",
+        "orders.review.submit",
+        "orders.review.card",
+        "orders.review.edit",
+        "orders.review.loading",
+        "orders.review.error",
+        "orders.review.retry",
+        "orders.review.not-eligible",
+        "orders.review.open-composer"
       ],
       "invariants": [
         "BR-07: Tracks 6 sequential lab processing stages, order cancellation, receipt confirmation (DELIVERED -> CLOSED), and paginated orders",
-        "Fetches paginated Digital Film Archive (/me/archive) & roll details (/me/archive/rolls/{id}), refreshes 403 signed URLs, and handles VNPay sandbox payments"
+        "Fetches paginated Digital Film Archive (/me/archive) & roll details (/me/archive/rolls/{id}), refreshes 403 signed URLs, and handles VNPay sandbox payments",
+        "UC37: Supports creating, viewing, and 7-day editing of CLOSED order Lab Reviews with up to 5 photos plus personal review history (/me/reviews)"
       ]
     },
     {
@@ -331,7 +354,12 @@
       "route": "/(tabs)/community",
       "routeFile": "src/app/(tabs)/community.tsx",
       "entry": "src/features/community/ui/CommunityScreen.tsx",
-      "testIDs": ["community.screen", "community.api-unavailable", "community.empty"],
+      "testIDs": [
+        "community.screen",
+        "community.my-reports.open",
+        "community.api-unavailable",
+        "community.empty"
+      ],
       "invariants": [
         "Renders segmented empty/API-unavailable states for Photo Feed, Q&A Forum, and Knowledge Base until backend endpoints are published"
       ]
@@ -530,7 +558,9 @@
         "profile.password.error",
         "profile.password.success",
         "profile.logout",
-        "profile.open-notifications"
+        "profile.open-notifications",
+        "profile.my-reviews.open",
+        "profile.my-reports.open"
       ],
       "invariants": [
         "Persists Light, Dark, and System color mode selection on-device across restarts and sign-out",

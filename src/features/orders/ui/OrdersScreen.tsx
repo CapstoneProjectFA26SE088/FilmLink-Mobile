@@ -19,7 +19,9 @@ import {
   Card,
   DraftRecoveryBanner,
   EmptyState,
+  HStack,
   Icon,
+  MyReviewsModal,
   SegmentedControl,
   Text,
   VirtualizedScreenList,
@@ -120,6 +122,7 @@ function OrdersListHeader({
   counts,
   filterTab,
   onChangeTab,
+  onOpenMyReviews,
   isArchiveTab,
   hasRecoverableDraft,
   pendingRetry,
@@ -134,6 +137,7 @@ function OrdersListHeader({
   readonly counts: { readonly active: number; readonly archive: number; readonly all: number };
   readonly filterTab: OrderFilterTab;
   readonly onChangeTab: (tab: OrderFilterTab) => void;
+  readonly onOpenMyReviews: () => void;
   readonly isArchiveTab: boolean;
   readonly hasRecoverableDraft: boolean;
   readonly pendingRetry: boolean;
@@ -147,12 +151,21 @@ function OrdersListHeader({
 }) {
   return (
     <VStack gap="md" className="pb-3">
-      <VStack gap="none" className="pt-2">
-        <Text variant="title">Đơn hàng & Lưu trữ số</Text>
-        <Text variant="caption" tone="muted">
-          Theo dõi tiến độ tráng scan 6 bước & Lưu trữ ảnh số
-        </Text>
-      </VStack>
+      <HStack justify="between" align="center" gap="sm" className="pt-2">
+        <VStack gap="none" className="min-w-0 flex-1">
+          <Text variant="title">Đơn hàng & Lưu trữ số</Text>
+          <Text variant="caption" tone="muted">
+            Theo dõi tiến độ tráng scan 6 bước & Lưu trữ ảnh số
+          </Text>
+        </VStack>
+        <Button
+          testID="orders.my-reviews.open"
+          label="Đánh giá của tôi"
+          size="sm"
+          variant="outline"
+          onPress={onOpenMyReviews}
+        />
+      </HStack>
 
       <SegmentedControl
         testIDPrefix="orders.filter"
@@ -264,6 +277,7 @@ export function OrdersScreen() {
   const isAuthenticated = useStore(authStore, (state) => state.isAuthenticated);
   const [filterTab, setFilterTab] = useState<OrderFilterTab>('active');
   const [cancellingOrderId, setCancellingOrderId] = useState<number | null>(null);
+  const [myReviewsOpen, setMyReviewsOpen] = useState(false);
 
   const {
     draft: actionDraft,
@@ -358,86 +372,90 @@ export function OrdersScreen() {
       : null;
 
   return (
-    <VirtualizedScreenList
-      testID="orders.screen"
-      edges="top"
-      data={listData}
-      extraData={{
-        filterTab,
-        activeCancelOrderId,
-        cancelReason: actionDraft.cancelReason,
-      }}
-      keyExtractor={(row) => row.key}
-      refreshing={isArchiveTab ? archiveQuery.isRefetching : ordersQuery.isRefetching}
-      onRefresh={handleRefresh}
-      ListHeaderComponent={
-        <OrdersListHeader
-          counts={counts}
-          filterTab={filterTab}
-          onChangeTab={setFilterTab}
-          isArchiveTab={isArchiveTab}
-          hasRecoverableDraft={hasRecoverableDraft}
-          pendingRetry={pendingRetry}
-          lastErrorDetail={lastErrorDetail}
-          lastSavedAt={lastSavedAt}
-          onRestoreDraft={handleRestoreActionDraft}
-          onDiscardDraft={() => void clearActionDraft()}
-          isLoading={activeLoading}
-          error={activeError}
-          onRetry={() => void (isArchiveTab ? archiveQuery.refetch() : ordersQuery.refetch())}
-        />
-      }
-      ListEmptyComponent={
-        <OrdersListEmpty
-          isArchiveTab={isArchiveTab}
-          isLoading={activeLoading}
-          hasError={Boolean(activeError)}
-        />
-      }
-      ListFooterComponent={
-        <OrdersLoadMoreFooter
-          isArchiveTab={isArchiveTab}
-          hasNextPage={Boolean(isArchiveTab ? archiveQuery.hasNextPage : ordersQuery.hasNextPage)}
-          isFetchingNextPage={
-            isArchiveTab ? archiveQuery.isFetchingNextPage : ordersQuery.isFetchingNextPage
-          }
-          onLoadMore={() =>
-            void (isArchiveTab ? archiveQuery.fetchNextPage() : ordersQuery.fetchNextPage())
-          }
-        />
-      }
-      renderItem={({ item: row, index }) => {
-        if (row.kind === 'archive') {
-          return <ArchiveRollSummaryCard roll={row.roll} />;
-        }
-        return (
-          <OrderCardSection
-            order={row.order}
-            defaultExpanded={index === 0}
-            isCancelOpen={activeCancelOrderId === row.order.id}
-            cancelReason={activeCancelOrderId === row.order.id ? actionDraft.cancelReason : ''}
-            onOpenCancel={(orderId) => {
-              setCancellingOrderId(orderId);
-              updateActionDraft((prev) => ({
-                activeOrderId: orderId,
-                cancelReason: prev.activeOrderId === orderId ? prev.cancelReason : '',
-              }));
-            }}
-            onCloseCancel={() => {
-              setCancellingOrderId(null);
-              void clearActionDraft();
-            }}
-            onChangeCancelReason={(cancelReason) => {
-              updateActionDraft({ activeOrderId: activeCancelOrderId, cancelReason });
-            }}
-            onCancelSuccess={() => {
-              setCancellingOrderId(null);
-              void clearActionDraft();
-            }}
+    <>
+      <VirtualizedScreenList
+        testID="orders.screen"
+        edges="top"
+        data={listData}
+        extraData={{
+          filterTab,
+          activeCancelOrderId,
+          cancelReason: actionDraft.cancelReason,
+        }}
+        keyExtractor={(row) => row.key}
+        refreshing={isArchiveTab ? archiveQuery.isRefetching : ordersQuery.isRefetching}
+        onRefresh={handleRefresh}
+        ListHeaderComponent={
+          <OrdersListHeader
+            counts={counts}
+            filterTab={filterTab}
+            onChangeTab={setFilterTab}
+            onOpenMyReviews={() => setMyReviewsOpen(true)}
+            isArchiveTab={isArchiveTab}
+            hasRecoverableDraft={hasRecoverableDraft}
+            pendingRetry={pendingRetry}
+            lastErrorDetail={lastErrorDetail}
+            lastSavedAt={lastSavedAt}
+            onRestoreDraft={handleRestoreActionDraft}
+            onDiscardDraft={() => void clearActionDraft()}
+            isLoading={activeLoading}
+            error={activeError}
+            onRetry={() => void (isArchiveTab ? archiveQuery.refetch() : ordersQuery.refetch())}
           />
-        );
-      }}
-    />
+        }
+        ListEmptyComponent={
+          <OrdersListEmpty
+            isArchiveTab={isArchiveTab}
+            isLoading={activeLoading}
+            hasError={Boolean(activeError)}
+          />
+        }
+        ListFooterComponent={
+          <OrdersLoadMoreFooter
+            isArchiveTab={isArchiveTab}
+            hasNextPage={Boolean(isArchiveTab ? archiveQuery.hasNextPage : ordersQuery.hasNextPage)}
+            isFetchingNextPage={
+              isArchiveTab ? archiveQuery.isFetchingNextPage : ordersQuery.isFetchingNextPage
+            }
+            onLoadMore={() =>
+              void (isArchiveTab ? archiveQuery.fetchNextPage() : ordersQuery.fetchNextPage())
+            }
+          />
+        }
+        renderItem={({ item: row, index }) => {
+          if (row.kind === 'archive') {
+            return <ArchiveRollSummaryCard roll={row.roll} />;
+          }
+          return (
+            <OrderCardSection
+              order={row.order}
+              defaultExpanded={index === 0}
+              isCancelOpen={activeCancelOrderId === row.order.id}
+              cancelReason={activeCancelOrderId === row.order.id ? actionDraft.cancelReason : ''}
+              onOpenCancel={(orderId) => {
+                setCancellingOrderId(orderId);
+                updateActionDraft((prev) => ({
+                  activeOrderId: orderId,
+                  cancelReason: prev.activeOrderId === orderId ? prev.cancelReason : '',
+                }));
+              }}
+              onCloseCancel={() => {
+                setCancellingOrderId(null);
+                void clearActionDraft();
+              }}
+              onChangeCancelReason={(cancelReason) => {
+                updateActionDraft({ activeOrderId: activeCancelOrderId, cancelReason });
+              }}
+              onCancelSuccess={() => {
+                setCancellingOrderId(null);
+                void clearActionDraft();
+              }}
+            />
+          );
+        }}
+      />
+      <MyReviewsModal visible={myReviewsOpen} onClose={() => setMyReviewsOpen(false)} />
+    </>
   );
 }
 
