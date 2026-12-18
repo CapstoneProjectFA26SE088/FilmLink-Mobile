@@ -5,6 +5,7 @@ import type {
   NotificationListParams,
   PaginationParams,
   PublicFilmLabSearchParams,
+  PublicLabReviewSearchParams,
   SearchFilmArchiveParams,
   SellerBookingListParams,
   SellerItemListParams,
@@ -113,5 +114,17 @@ export const filmLinkQueryKeys = {
     all: ['community'] as const,
     articles: (params?: Record<string, unknown>) =>
       ['community', 'articles', params ?? {}] as const,
+  },
+  reviews: {
+    all: ['reviews'] as const,
+    byOrder: (orderId: number) => ['reviews', 'order', orderId] as const,
+    mine: (params?: PaginationParams) => ['reviews', 'mine', params ?? {}] as const,
+    publicLabSummary: (labId: number) => ['reviews', 'public-lab', labId, 'summary'] as const,
+    publicLabList: (labId: number, params?: PublicLabReviewSearchParams) =>
+      ['reviews', 'public-lab', labId, 'list', params ?? {}] as const,
+  },
+  moderation: {
+    all: ['moderation'] as const,
+    myReports: (params?: PaginationParams) => ['moderation', 'my-reports', params ?? {}] as const,
   },
 } as const;

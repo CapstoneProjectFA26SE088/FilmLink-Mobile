@@ -371,11 +371,7 @@ export const SellerItemListParamsSchema = z.object({
 });
 export type SellerItemListParams = z.infer<typeof SellerItemListParamsSchema>;
 
-export const PaginationParamsSchema = z.object({
-  page: z.number().int().nonnegative().optional(),
-  size: z.number().int().min(1).max(100).optional(),
-});
-export type PaginationParams = z.infer<typeof PaginationParamsSchema>;
+export { type PaginationParams, PaginationParamsSchema } from './common';
 
 export const CounterPriceOfferRequestSchema = z.object({
   priceVnd: z.number().int().min(1).max(500_000_000),

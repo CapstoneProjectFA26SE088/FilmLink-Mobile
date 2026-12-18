@@ -351,6 +351,21 @@ export function pickSimulationImageFromLibrary(
   );
 }
 
+export function pickReviewPhotoFromLibrary(
+  platform: string = Platform.OS,
+): Promise<MediaPickOutcome> {
+  return pickOrCaptureImage(
+    'library',
+    {
+      subject: 'ảnh đánh giá',
+      deniedMessage: 'Cần cấp quyền thư viện ảnh để đính kèm ảnh đánh giá Phòng Lab.',
+      failedMessage: 'Không thể chọn ảnh đánh giá từ thư viện.',
+      maxBytes: NEGATIVE_MAX_FILE_BYTES,
+    },
+    platform,
+  );
+}
+
 async function saveNativePositiveToLibrary(
   downloadUrl: string,
   fileName: string,
