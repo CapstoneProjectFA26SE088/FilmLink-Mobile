@@ -10,6 +10,11 @@ export type PhoneCountryCode = CountryCode;
 
 export const DEFAULT_PHONE_COUNTRY: PhoneCountryCode = 'VN';
 export const MAX_E164_PHONE_LENGTH = 15;
+const VN_PHONE_SEPARATORS = /[\s.\-\u2010-\u2015()]+/g;
+
+export function normalizeVnPhone(value: string): string {
+  return value.replace(VN_PHONE_SEPARATORS, '').replace(/^\+840?/, '0');
+}
 
 export type PhoneCountryOption = {
   readonly code: PhoneCountryCode;

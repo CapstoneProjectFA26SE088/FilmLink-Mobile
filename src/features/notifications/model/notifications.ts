@@ -23,6 +23,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
   MARKETPLACE: 'Ký gửi',
   MODERATION: 'Kiểm duyệt',
   COMMUNITY: 'Cộng đồng',
+  APPLICATION_REVIEW: 'Hồ sơ chuyên gia',
   SYSTEM: 'Hệ thống',
 };
 

@@ -78,6 +78,12 @@ export type HttpClient = {
     schema: S,
     config?: RequestConfig,
   ) => Promise<z.infer<S>>;
+  readonly multipartPut: <S extends z.ZodType>(
+    path: string,
+    parts: MultipartParts,
+    schema: S,
+    config?: RequestConfig,
+  ) => Promise<z.infer<S>>;
 };
 
 export class ResponseShapeError extends Error {
@@ -284,5 +290,7 @@ export function createHttpClient({
     del: (path, schema, config) => request('DELETE', path, { kind: 'none' }, schema, config),
     multipartPost: (path, parts, schema, config) =>
       request('POST', path, { kind: 'multipart', parts }, schema, config),
+    multipartPut: (path, parts, schema, config) =>
+      request('PUT', path, { kind: 'multipart', parts }, schema, config),
   };
 }

@@ -6,6 +6,7 @@ import { DRAFT_DIRECTORY_NAME } from './draft-storage';
 import { isSafeExternalUrl, openSafeExternalUrl } from './url-safety';
 
 export const NEGATIVE_MAX_FILE_BYTES = 10 * 1024 * 1024;
+export const AVATAR_MAX_FILE_BYTES = 5 * 1024 * 1024;
 export const ALLOWED_NEGATIVE_MIME_TYPES = ['image/jpeg', 'image/png'] as const;
 export const DRAFT_MEDIA_SUBDIR = 'media';
 
@@ -93,22 +94,24 @@ export function normalizeNegativeMimeType(
   return null;
 }
 
-function formatSubjectMessages(subject: string) {
+function formatSubjectMessages(subject: string, maxBytes: number = NEGATIVE_MAX_FILE_BYTES) {
+  const maxMb = Math.round(maxBytes / (1024 * 1024));
   return {
     invalidType: `Chỉ hỗ trợ ${subject} định dạng JPEG hoặc PNG.`,
     invalidSize: `Kích thước tệp ${subject} không hợp lệ.`,
-    tooLarge: `Tệp ${subject} vượt quá giới hạn tối đa 10 MB.`,
+    tooLarge: `Tệp ${subject} vượt quá giới hạn tối đa ${maxMb} MB.`,
     copyFailed: `Không thể lưu bản sao ${subject} tạm thời.`,
   };
 }
 
-export function validateNegativeAsset(
+export function validateImageAsset(
   mimeType: string | null | undefined,
   fileName: string | null | undefined,
   fileSizeBytes: number | null | undefined,
   subject = 'ảnh âm bản',
+  maxBytes: number = NEGATIVE_MAX_FILE_BYTES,
 ): NegativeValidationResult {
-  const messages = formatSubjectMessages(subject);
+  const messages = formatSubjectMessages(subject, maxBytes);
   const normalized = normalizeNegativeMimeType(mimeType, fileName);
   if (normalized === null) {
     return { ok: false, message: messages.invalidType };
@@ -117,11 +120,34 @@ export function validateNegativeAsset(
     if (!Number.isFinite(fileSizeBytes) || fileSizeBytes <= 0) {
       return { ok: false, message: messages.invalidSize };
     }
-    if (fileSizeBytes > NEGATIVE_MAX_FILE_BYTES) {
+    if (fileSizeBytes > maxBytes) {
       return { ok: false, message: messages.tooLarge };
     }
   }
   return { ok: true, mimeType: normalized };
+}
+
+export function validateNegativeAsset(
+  mimeType: string | null | undefined,
+  fileName: string | null | undefined,
+  fileSizeBytes: number | null | undefined,
+  subject = 'ảnh âm bản',
+): NegativeValidationResult {
+  return validateImageAsset(mimeType, fileName, fileSizeBytes, subject, NEGATIVE_MAX_FILE_BYTES);
+}
+
+export function validateAvatarAsset(
+  mimeType: string | null | undefined,
+  fileName: string | null | undefined,
+  fileSizeBytes: number | null | undefined,
+): NegativeValidationResult {
+  return validateImageAsset(
+    mimeType,
+    fileName,
+    fileSizeBytes,
+    'ảnh đại diện',
+    AVATAR_MAX_FILE_BYTES,
+  );
 }
 
 export async function persistDraftMediaFile(
@@ -186,12 +212,13 @@ async function processPickedAsset(
   asset: ImagePicker.ImagePickerAsset,
   platform: string,
   subject = 'ảnh âm bản',
+  maxBytes: number = NEGATIVE_MAX_FILE_BYTES,
 ): Promise<MediaPickOutcome> {
   const fallbackFromUri = asset.uri.split(/[?#]/)[0]?.split(/[\\/]/).pop()?.trim() ?? '';
   const rawName = asset.fileName?.trim() || asset.file?.name?.trim() || fallbackFromUri;
   const rawMime = asset.mimeType ?? asset.file?.type ?? null;
   const rawSize = asset.fileSize ?? asset.file?.size ?? null;
-  const validation = validateNegativeAsset(rawMime, rawName, rawSize, subject);
+  const validation = validateImageAsset(rawMime, rawName, rawSize, subject, maxBytes);
   if (!validation.ok) {
     return { kind: 'invalid', message: validation.message };
   }
@@ -201,7 +228,7 @@ async function processPickedAsset(
   try {
     persistedUri = await persistDraftMediaFile(asset.uri, safeName, platform);
   } catch {
-    return { kind: 'invalid', message: formatSubjectMessages(subject).copyFailed };
+    return { kind: 'invalid', message: formatSubjectMessages(subject, maxBytes).copyFailed };
   }
   const pickedAsset: PickedNegativeAsset = {
     uri: persistedUri,
@@ -219,6 +246,7 @@ type ImagePickCopy = {
   readonly subject: string;
   readonly deniedMessage: string;
   readonly failedMessage: string;
+  readonly maxBytes?: number;
 };
 
 async function pickOrCaptureImage(
@@ -250,10 +278,23 @@ async function pickOrCaptureImage(
     if (result.canceled || !firstAsset) {
       return { kind: 'cancelled' };
     }
-    return await processPickedAsset(firstAsset, platform, copy.subject);
+    return await processPickedAsset(firstAsset, platform, copy.subject, copy.maxBytes);
   } catch {
     return { kind: 'invalid', message: copy.failedMessage };
   }
+}
+
+export function pickAvatarFromLibrary(platform: string = Platform.OS): Promise<MediaPickOutcome> {
+  return pickOrCaptureImage(
+    'library',
+    {
+      subject: 'ảnh đại diện',
+      deniedMessage: 'Cần cấp quyền thư viện ảnh để chọn ảnh đại diện.',
+      failedMessage: 'Không thể chọn ảnh đại diện từ thư viện.',
+      maxBytes: AVATAR_MAX_FILE_BYTES,
+    },
+    platform,
+  );
 }
 
 export function captureNegativeFromCamera(

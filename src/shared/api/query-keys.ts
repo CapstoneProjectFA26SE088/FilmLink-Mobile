@@ -104,4 +104,14 @@ export const filmLinkQueryKeys = {
     all: ['payouts'] as const,
     mine: (params?: PaginationParams) => ['payouts', 'mine', params ?? {}] as const,
   },
+  expert: {
+    all: ['expert'] as const,
+    myApplication: () => ['expert', 'my-application'] as const,
+    myArticles: (params?: PaginationParams) => ['expert', 'my-articles', params ?? {}] as const,
+  },
+  community: {
+    all: ['community'] as const,
+    articles: (params?: Record<string, unknown>) =>
+      ['community', 'articles', params ?? {}] as const,
+  },
 } as const;

@@ -5,6 +5,7 @@ import { filmLinkQueryKeys } from './query-keys';
 export const PRIVATE_QUERY_ROOTS = [
   filmLinkQueryKeys.accounts.all,
   filmLinkQueryKeys.ai.all,
+  filmLinkQueryKeys.expert.all,
   filmLinkQueryKeys.orders.all,
   filmLinkQueryKeys.archive.all,
   filmLinkQueryKeys.chatbot.all,
