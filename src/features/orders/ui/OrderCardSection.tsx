@@ -65,6 +65,7 @@ import {
   validateCancelReason,
   validateScheduleChangeInput,
 } from '../model/orders';
+import { OrderReviewSection } from './OrderReviewSection';
 
 function resolveStatusBadgeTone(status: ServiceOrderStatus): BadgeTone {
   if (status === ServiceOrderStatus.DELIVERED || status === ServiceOrderStatus.CLOSED) {
@@ -446,6 +447,11 @@ function OrderDetailContent({
         orderId={orderId}
         handovers={detail.handovers}
         onRefreshSignedUrls={onRefreshSignedUrls}
+      />
+      <OrderReviewSection
+        orderId={orderId}
+        orderStatus={detail.status}
+        labName={detail.lab?.labName ?? null}
       />
     </VStack>
   );

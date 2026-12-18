@@ -35,6 +35,8 @@ import {
   type IconTone,
   Input,
   MediaImage,
+  MyReportsModal,
+  MyReviewsModal,
   Screen,
   Text,
   VStack,
@@ -330,6 +332,8 @@ export function ProfileScreen() {
 
   const [personalInfoOpen, setPersonalInfoOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
+  const [myReviewsOpen, setMyReviewsOpen] = useState(false);
+  const [myReportsOpen, setMyReportsOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
@@ -536,6 +540,35 @@ export function ProfileScreen() {
           onSelectPreference={setPreference}
         />
 
+        {isAuthenticated ? (
+          <Card tone="muted">
+            <VStack gap="xs">
+              <Text variant="heading">Đánh giá & Báo cáo nội dung</Text>
+              <Text variant="caption" tone="muted">
+                Xem lại các đánh giá Phòng Lab đã viết và tiến độ xử lý báo cáo vi phạm.
+              </Text>
+              <HStack gap="xs" className="flex-wrap">
+                <Button
+                  testID="profile.my-reviews.open"
+                  label="Đánh giá của tôi"
+                  size="sm"
+                  variant="outline"
+                  icon={<Icon name="star-outline" size="xs" tone="brand" />}
+                  onPress={() => setMyReviewsOpen(true)}
+                />
+                <Button
+                  testID="profile.my-reports.open"
+                  label="Báo cáo đã gửi"
+                  size="sm"
+                  variant="outline"
+                  icon={<Icon name="flag-outline" size="xs" tone="brand" />}
+                  onPress={() => setMyReportsOpen(true)}
+                />
+              </HStack>
+            </VStack>
+          </Card>
+        ) : null}
+
         <NotificationPreferencesCard
           displayName={displayName}
           displayPhone={displayPhone}
@@ -593,6 +626,8 @@ export function ProfileScreen() {
           onPress={() => void handleLogout()}
         />
       </VStack>
+      <MyReviewsModal visible={myReviewsOpen} onClose={() => setMyReviewsOpen(false)} />
+      <MyReportsModal visible={myReportsOpen} onClose={() => setMyReportsOpen(false)} />
     </Screen>
   );
 }

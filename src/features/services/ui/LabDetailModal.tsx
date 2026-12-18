@@ -20,6 +20,7 @@ import {
   VStack,
 } from '@/shared/ui';
 import { formatOpeningHoursSummary, mapServiceApiError } from '../model/services';
+import { LabReviewsPanel } from './LabReviewsPanel';
 
 export type LabDetailModalProps = {
   readonly visible: boolean;
@@ -66,10 +67,12 @@ function LabPackageRow({
 }
 
 function LabDetailBody({
+  visible,
   labDetail,
   selectedPackageId,
   onSelectPackage,
 }: {
+  readonly visible: boolean;
   readonly labDetail: PublicFilmLabResponse;
   readonly selectedPackageId: number | null;
   readonly onSelectPackage: (lab: PublicFilmLabResponse, pkg: PublicServicePackage) => void;
@@ -135,6 +138,8 @@ function LabDetailBody({
           </VStack>
         </Card>
       ) : null}
+
+      <LabReviewsPanel labId={labDetail.id} visible={visible} />
     </VStack>
   );
 }
@@ -160,6 +165,7 @@ function resolveLabHeaderMeta(
 }
 
 function LabDetailModalContent({
+  visible,
   labDetail,
   isLoading,
   error,
@@ -168,6 +174,7 @@ function LabDetailModalContent({
   onRetry,
   onSelectPackage,
 }: {
+  readonly visible: boolean;
   readonly labDetail: PublicFilmLabResponse | null;
   readonly isLoading: boolean;
   readonly error: unknown;
@@ -217,6 +224,7 @@ function LabDetailModalContent({
   }
   return (
     <LabDetailBody
+      visible={visible}
       labDetail={labDetail}
       selectedPackageId={selectedPackageId}
       onSelectPackage={onSelectPackage}
@@ -280,6 +288,7 @@ export function LabDetailModal({
         >
           <VStack gap="md" className="w-full max-w-lg self-center">
             <LabDetailModalContent
+              visible={visible}
               labDetail={labDetail}
               isLoading={isLoading}
               error={error}
