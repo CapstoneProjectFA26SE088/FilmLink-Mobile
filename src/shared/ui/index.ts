@@ -63,6 +63,7 @@ export {
 } from './SegmentedControl';
 export { HStack, type StackProps, VStack } from './Stack';
 export { Text, type TextProps, type TextTone, type TextVariant } from './Text';
+export { ToggleSwitch, type ToggleSwitchProps } from './ToggleSwitch';
 export {
   VirtualizedScreenList,
   type VirtualizedScreenListProps,

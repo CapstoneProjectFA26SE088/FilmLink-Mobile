@@ -49,8 +49,11 @@ import {
   CreatePreviewPrintOrderRequestSchema,
   type CreateServiceOrderRequest,
   CreateServiceOrderRequestSchema,
-  type DeletePushTokenRequest,
-  DeletePushTokenRequestSchema,
+  type ExpertApplicationResponse,
+  ExpertApplicationResponseSchema,
+  ExpertArticlePageSchema,
+  type ExpertArticleResponse,
+  ExpertArticleResponseSchema,
   type FilmArchiveRollResponse,
   FilmArchiveRollResponseSchema,
   FilmArchiveRollSummaryPageSchema,
@@ -119,8 +122,6 @@ import {
   QuotePreviewPrintOrderRequestSchema,
   type RefreshTokenRequest,
   RefreshTokenRequestSchema,
-  type RegisterPushTokenRequest,
-  RegisterPushTokenRequestSchema,
   type RegisterRequest,
   RegisterRequestSchema,
   type RejectPriceOfferRequest,
@@ -131,6 +132,8 @@ import {
   ResetPasswordRequestSchema,
   type ResetTokenResponse,
   ResetTokenResponseSchema,
+  type SaveExpertArticleRequest,
+  SaveExpertArticleRequestSchema,
   type ScanPrintProfileRangesResponse,
   ScanPrintProfileRangesResponseSchema,
   type ScanPrintProfileResponse,
@@ -161,6 +164,8 @@ import {
   ServiceTypeResponseSchema,
   SimulationFilmStockListSchema,
   type SimulationFilmStockResponse,
+  type SubmitExpertApplicationRequest,
+  SubmitExpertApplicationRequestSchema,
   type SubmitServiceOrderRequest,
   SubmitServiceOrderRequestSchema,
   type SuggestScanPrintProfileRequest,
@@ -213,6 +218,8 @@ export type FilmLinkApi = {
   readonly resetPassword: (payload: ResetPasswordRequest) => Promise<undefined>;
   readonly getMyAccount: () => Promise<UserAccountResponse>;
   readonly updateMyAccount: (payload: UpdateAccountRequest) => Promise<UserAccountResponse>;
+  readonly uploadMyAvatar: (file: Omit<MultipartFile, 'field'>) => Promise<UserAccountResponse>;
+  readonly deleteMyAvatar: () => Promise<undefined>;
   readonly changeMyPassword: (payload: ChangePasswordRequest) => Promise<undefined>;
   readonly fetchFilmFormats: () => Promise<readonly FilmFormatResponse[]>;
   readonly fetchFilmProcesses: () => Promise<readonly FilmProcessResponse[]>;
@@ -270,8 +277,6 @@ export type FilmLinkApi = {
   readonly fetchUnreadNotificationCount: () => Promise<UnreadNotificationCountResponse>;
   readonly markNotificationRead: (notificationId: number) => Promise<NotificationItemResponse>;
   readonly markAllNotificationsRead: () => Promise<MarkAllNotificationsReadResponse>;
-  readonly registerPushToken: (payload: RegisterPushTokenRequest) => Promise<undefined>;
-  readonly deletePushToken: (payload: DeletePushTokenRequest) => Promise<undefined>;
   readonly createNegativePreviewSession: (
     data: CreateNegativePreviewSessionData,
     file?: MultipartFile,
@@ -361,6 +366,23 @@ export type FilmLinkApi = {
   ) => Promise<PageResponse<BuyerSaleResponse>>;
   readonly fetchBuyerConsignmentSaleDetail: (saleId: number) => Promise<BuyerSaleResponse>;
   readonly fetchMyPayouts: (params?: PaginationParams) => Promise<PageResponse<PayoutResponse>>;
+  readonly submitExpertApplication: (
+    payload: SubmitExpertApplicationRequest,
+  ) => Promise<ExpertApplicationResponse>;
+  readonly fetchMyExpertApplication: () => Promise<ExpertApplicationResponse>;
+  readonly fetchMyExpertArticles: (
+    params?: PaginationParams,
+  ) => Promise<PageResponse<ExpertArticleResponse>>;
+  readonly createExpertArticle: (
+    payload: SaveExpertArticleRequest,
+  ) => Promise<ExpertArticleResponse>;
+  readonly updateExpertArticle: (
+    articleId: number,
+    payload: SaveExpertArticleRequest,
+  ) => Promise<ExpertArticleResponse>;
+  readonly deleteExpertArticle: (articleId: number) => Promise<undefined>;
+  readonly submitExpertArticleToKb: (articleId: number) => Promise<ExpertArticleResponse>;
+  readonly fetchPublicExpertArticleDetail: (articleId: number) => Promise<ExpertArticleResponse>;
 };
 
 export function createFilmLinkApi(client: HttpClient): FilmLinkApi {
@@ -427,6 +449,13 @@ export function createFilmLinkApi(client: HttpClient): FilmLinkApi {
         UpdateAccountRequestSchema.parse(payload),
         UserAccountResponseSchema,
       ),
+    uploadMyAvatar: (file) =>
+      client.multipartPut(
+        '/accounts/me/avatar',
+        { files: [{ ...file, field: 'file' }] },
+        UserAccountResponseSchema,
+      ),
+    deleteMyAvatar: () => client.del('/accounts/me/avatar', NoContentSchema),
     changeMyPassword: (payload) =>
       client.put(
         '/accounts/me/password',
@@ -554,16 +583,6 @@ export function createFilmLinkApi(client: HttpClient): FilmLinkApi {
     },
     markAllNotificationsRead: () =>
       client.patch('/notifications/read-all', {}, MarkAllNotificationsReadResponseSchema),
-    registerPushToken: (payload) =>
-      client.post(
-        '/notifications/push-tokens',
-        RegisterPushTokenRequestSchema.parse(payload),
-        NoContentSchema,
-      ),
-    deletePushToken: (payload) => {
-      const { fcmToken } = DeletePushTokenRequestSchema.parse(payload);
-      return client.del('/notifications/push-tokens', NoContentSchema, { query: { fcmToken } });
-    },
     createNegativePreviewSession: (data, file) =>
       client.multipartPost(
         '/ai/negative-previews/sessions',
@@ -758,6 +777,50 @@ export function createFilmLinkApi(client: HttpClient): FilmLinkApi {
     fetchMyPayouts: (params) => {
       const query = PaginationParamsSchema.parse(params ?? {});
       return client.get('/me/payouts', PayoutPageSchema, { query });
+    },
+    submitExpertApplication: (payload) =>
+      client.post(
+        '/expert-applications',
+        SubmitExpertApplicationRequestSchema.parse(payload),
+        ExpertApplicationResponseSchema,
+      ),
+    fetchMyExpertApplication: () =>
+      client.get('/me/expert-application', ExpertApplicationResponseSchema),
+    fetchMyExpertArticles: (params) => {
+      const query = PaginationParamsSchema.parse(params ?? {});
+      return client.get('/me/expert-articles', ExpertArticlePageSchema, { query });
+    },
+    createExpertArticle: (payload) =>
+      client.post(
+        '/expert-articles',
+        SaveExpertArticleRequestSchema.parse(payload),
+        ExpertArticleResponseSchema,
+      ),
+    updateExpertArticle: (articleId, payload) => {
+      const id = PositiveIdSchema.parse(articleId);
+      return client.put(
+        `/expert-articles/${id}`,
+        SaveExpertArticleRequestSchema.parse(payload),
+        ExpertArticleResponseSchema,
+      );
+    },
+    deleteExpertArticle: (articleId) => {
+      const id = PositiveIdSchema.parse(articleId);
+      return client.del(`/expert-articles/${id}`, NoContentSchema);
+    },
+    submitExpertArticleToKb: (articleId) => {
+      const id = PositiveIdSchema.parse(articleId);
+      return client.post(
+        `/expert-articles/${id}/knowledge-base-submission`,
+        {},
+        ExpertArticleResponseSchema,
+      );
+    },
+    fetchPublicExpertArticleDetail: (articleId) => {
+      const id = PositiveIdSchema.parse(articleId);
+      return client.get(`/public/expert-articles/${id}`, ExpertArticleResponseSchema, {
+        auth: false,
+      });
     },
   };
 }

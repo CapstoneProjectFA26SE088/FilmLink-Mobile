@@ -14,10 +14,16 @@ export const UserAccountResponseSchema = z.object({
   email: z.email(),
   fullName: z.string().min(1),
   phoneNumber: z.string().nullable(),
+  avatarBlobKey: z.string().nullable().optional(),
   role: z.enum(Role),
   status: z.enum(AccountStatus),
   emailVerifiedAt: IsoTimestampSchema.nullable(),
   createdAt: IsoTimestampSchema,
+  mustChangePassword: z.boolean().optional(),
+  avatarUrl: z.string().nullable().optional(),
+  inAppNotificationEnabled: z.boolean().optional(),
+  emailNotificationEnabled: z.boolean().optional(),
+  pushNotificationEnabled: z.boolean().optional(),
 });
 export type UserAccountResponse = z.infer<typeof UserAccountResponseSchema>;
 

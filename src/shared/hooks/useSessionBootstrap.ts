@@ -41,6 +41,7 @@ export function accountResponseToUser(account: UserAccountResponse): UserAccount
     phoneNumber: account.phoneNumber ?? undefined,
     role: account.role,
     status: account.status,
+    ...(account.avatarUrl ? { avatarUrl: account.avatarUrl } : {}),
     joinedAt: account.createdAt,
   };
 }

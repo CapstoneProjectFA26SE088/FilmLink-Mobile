@@ -9,12 +9,10 @@ export const NOTIFICATION_TYPES = [
   'MARKETPLACE',
   'MODERATION',
   'COMMUNITY',
+  'APPLICATION_REVIEW',
   'SYSTEM',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
-
-export const PUSH_TOKEN_PLATFORMS = ['ANDROID', 'IOS', 'WEB'] as const;
-export type PushTokenPlatform = (typeof PUSH_TOKEN_PLATFORMS)[number];
 
 export const NotificationItemResponseSchema = z.object({
   id: PositiveIdSchema,
@@ -43,17 +41,6 @@ export const MarkAllNotificationsReadResponseSchema = z.object({
 export type MarkAllNotificationsReadResponse = z.infer<
   typeof MarkAllNotificationsReadResponseSchema
 >;
-
-export const RegisterPushTokenRequestSchema = z.object({
-  fcmToken: z.string().min(1).max(500),
-  platform: z.enum(PUSH_TOKEN_PLATFORMS),
-});
-export type RegisterPushTokenRequest = z.infer<typeof RegisterPushTokenRequestSchema>;
-
-export const DeletePushTokenRequestSchema = z.object({
-  fcmToken: z.string().min(1).max(500),
-});
-export type DeletePushTokenRequest = z.infer<typeof DeletePushTokenRequestSchema>;
 
 export const NotificationListParamsSchema = z.object({
   unreadOnly: z.boolean().optional(),

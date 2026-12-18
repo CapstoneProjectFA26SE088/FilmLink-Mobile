@@ -39,6 +39,11 @@ export type ProblemDetail = {
   readonly position?: number;
   readonly min?: number;
   readonly max?: number;
+  readonly suspendedUntil?: string;
+  readonly reason?: string;
+  readonly canReview?: boolean;
+  readonly reasonIfNot?: string;
+  readonly expressAvailableFrom?: string;
 };
 
 export type ApiProblemDetail = ProblemDetail;
@@ -92,6 +97,11 @@ function readOptionalString(record: Record<string, unknown>, key: string): strin
 function readOptionalNumber(record: Record<string, unknown>, key: string): number | undefined {
   const value = record[key];
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+function readOptionalBoolean(record: Record<string, unknown>, key: string): boolean | undefined {
+  const value = record[key];
+  return typeof value === 'boolean' ? value : undefined;
 }
 
 function readOptionalStringArray(
@@ -206,6 +216,11 @@ export function toProblemDetail(
     position: readOptionalNumber(record, 'position'),
     min: readOptionalNumber(record, 'min'),
     max: readOptionalNumber(record, 'max'),
+    suspendedUntil: readOptionalString(record, 'suspendedUntil'),
+    reason: readOptionalString(record, 'reason'),
+    canReview: readOptionalBoolean(record, 'canReview'),
+    reasonIfNot: readOptionalString(record, 'reasonIfNot'),
+    expressAvailableFrom: readOptionalString(record, 'expressAvailableFrom'),
   });
 }
 
@@ -250,6 +265,11 @@ function normalizeRecordError(
     messageCode: typeof record.messageCode === 'string' ? record.messageCode : undefined,
     lockReason: readOptionalString(record, 'lockReason'),
     retryAfterSeconds: readOptionalNumber(record, 'retryAfterSeconds'),
+    suspendedUntil: readOptionalString(record, 'suspendedUntil'),
+    reason: readOptionalString(record, 'reason'),
+    canReview: readOptionalBoolean(record, 'canReview'),
+    reasonIfNot: readOptionalString(record, 'reasonIfNot'),
+    expressAvailableFrom: readOptionalString(record, 'expressAvailableFrom'),
   });
 }
 

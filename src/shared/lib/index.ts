@@ -66,6 +66,7 @@ export {
 export {
   ALLOWED_NEGATIVE_MIME_TYPES,
   type AllowedNegativeMimeType,
+  AVATAR_MAX_FILE_BYTES,
   captureNegativeFromCamera,
   captureSimulationImageFromCamera,
   clearAllDraftMediaFiles,
@@ -77,10 +78,13 @@ export {
   normalizeNegativeMimeType,
   type PickedNegativeAsset,
   persistDraftMediaFile,
+  pickAvatarFromLibrary,
   pickNegativeFromLibrary,
   pickSimulationImageFromLibrary,
   removeDraftMediaFile,
   saveRemotePositiveToLibrary,
+  validateAvatarAsset,
+  validateImageAsset,
   validateNegativeAsset,
 } from './media-files';
 export {

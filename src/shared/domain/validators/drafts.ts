@@ -43,9 +43,10 @@ export const CommunityDraftSchema = z.object({
 export type CommunityDraft = z.infer<typeof CommunityDraftSchema>;
 
 export const ExpertUpgradeDraftSchema = z.object({
-  specialization: z.string(),
+  specialization: z.string().default(''),
   experience: z.string(),
-  portfolioUrl: z.string(),
+  portfolioUrls: z.array(z.string()).max(3).optional(),
+  portfolioUrl: z.string().optional(),
 });
 
 export type ExpertUpgradeDraft = z.infer<typeof ExpertUpgradeDraftSchema>;

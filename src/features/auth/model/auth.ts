@@ -7,7 +7,13 @@ import {
   type UserAccount,
   validatePasswordComplexity,
 } from '@/shared/domain';
-import { getErrorMessage, isNetworkError, normalizeProblemDetail } from '@/shared/lib';
+import {
+  formatDateTimeVn,
+  getErrorMessage,
+  isNetworkError,
+  normalizeProblemDetail,
+  type ProblemDetail,
+} from '@/shared/lib';
 
 export const OTP_EXPIRY_SECONDS = 300;
 export const LOCKOUT_DEFAULT_SECONDS = 900;
@@ -18,6 +24,7 @@ export type AuthErrorKind =
   | 'unverified'
   | 'locked_permanent'
   | 'locked_temporary'
+  | 'suspended'
   | 'duplicate_email'
   | 'registration_rejected'
   | 'otp_invalid'
@@ -127,6 +134,7 @@ export function userAccountFromResponse(res: UserAccountResponse): UserAccount {
     phoneNumber: res.phoneNumber ?? undefined,
     role: res.role,
     status: res.status,
+    ...(res.avatarUrl ? { avatarUrl: res.avatarUrl } : {}),
     joinedAt: res.createdAt,
   };
 }
@@ -152,20 +160,23 @@ export function validateResetPasswordInput(
   return validatePasswordComplexity(newPassword);
 }
 
-export function mapAuthError(error: unknown): AuthMappedError {
-  if (isNetworkError(error)) {
-    return {
-      kind: 'network',
-      message: 'Không thể kết nối tới máy chủ FilmLink. Vui lòng kiểm tra mạng.',
-    };
-  }
-  const problem = normalizeProblemDetail(error);
+function mapAccountRestrictionError(problem: ProblemDetail): AuthMappedError | null {
   if (problem.errorCode === ErrorCode.ACCOUNT_LOCKED) {
     return {
       kind: 'locked_permanent',
       message: problem.lockReason
         ? `Tài khoản của bạn đã bị khóa bởi Quản trị viên: ${problem.lockReason}`
         : 'Tài khoản của bạn đã bị khóa bởi Quản trị viên.',
+    };
+  }
+  if (problem.errorCode === ErrorCode.ACCOUNT_SUSPENDED) {
+    const untilText = problem.suspendedUntil
+      ? ` đến ${formatDateTimeVn(problem.suspendedUntil)}`
+      : '';
+    const reasonText = problem.reason ? ` Lý do: ${problem.reason}` : '';
+    return {
+      kind: 'suspended',
+      message: `Tài khoản của bạn đang bị tạm đình chỉ${untilText}.${reasonText}`,
     };
   }
   if (problem.errorCode === ErrorCode.ACCOUNT_TEMPORARILY_LOCKED) {
@@ -175,6 +186,21 @@ export function mapAuthError(error: unknown): AuthMappedError {
         'Tài khoản bị tạm khóa do nhập sai mật khẩu quá nhiều lần. Vui lòng thử lại sau khi hết thời gian chờ.',
       retryAfterSeconds: problem.retryAfterSeconds ?? LOCKOUT_DEFAULT_SECONDS,
     };
+  }
+  return null;
+}
+
+export function mapAuthError(error: unknown): AuthMappedError {
+  if (isNetworkError(error)) {
+    return {
+      kind: 'network',
+      message: 'Không thể kết nối tới máy chủ FilmLink. Vui lòng kiểm tra mạng.',
+    };
+  }
+  const problem = normalizeProblemDetail(error);
+  const restricted = mapAccountRestrictionError(problem);
+  if (restricted) {
+    return restricted;
   }
   const matched = problem.errorCode ? AUTH_ERROR_MAP[problem.errorCode] : undefined;
   if (matched) {
