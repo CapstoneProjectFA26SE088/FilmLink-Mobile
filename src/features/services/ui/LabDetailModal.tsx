@@ -20,6 +20,7 @@ import {
   VStack,
 } from '@/shared/ui';
 import { formatOpeningHoursSummary, mapServiceApiError } from '../model/services';
+import { LabPostsPanel } from './LabPostsPanel';
 import { LabReviewsPanel } from './LabReviewsPanel';
 
 export type LabDetailModalProps = {
@@ -138,6 +139,8 @@ function LabDetailBody({
           </VStack>
         </Card>
       ) : null}
+
+      <LabPostsPanel labId={labDetail.id} visible={visible} />
 
       <LabReviewsPanel labId={labDetail.id} visible={visible} />
     </VStack>
