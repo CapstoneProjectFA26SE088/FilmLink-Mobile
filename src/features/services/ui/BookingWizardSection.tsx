@@ -15,6 +15,8 @@ import {
   HandoverMethod,
   PAYMENT_METHOD_LABELS,
   PaymentMethod,
+  SERVICE_TIER_LABELS,
+  ServiceTier,
   validateServiceOrderRequestInput,
 } from '@/shared/domain';
 import { useDraftPersistence } from '@/shared/hooks';
@@ -24,6 +26,7 @@ import {
   Badge,
   Button,
   Card,
+  Checkbox,
   DraftRecoveryBanner,
   FilterChipGroup,
   HStack,
@@ -40,21 +43,26 @@ import {
   buildSubmitOrderPayload,
   createBookingRollDraft,
   duplicateBookingRoll,
+  formatExpressTierCaption,
+  isExpressFullError,
   type LiveBookingDraft,
   LiveBookingDraftSchema,
   type LiveBookingInput,
   type LiveBookingPrintLineDraft,
   type LiveBookingRollDraft,
   mapServiceApiError,
+  type QuoteRollWarningSummary,
   reconcilePrintLinesForLab,
   removeBookingPrintLine,
   removeBookingRoll,
   resolveRollPackage,
   resolveScanOptionId,
   sanitizePrintLinesForRollCount,
+  summarizeQuoteRollWarnings,
   updateBookingPrintLine,
   updateBookingRoll,
 } from '../model/services';
+import { AddressAutocompleteField } from './AddressAutocompleteField';
 import { BookingPrintLinesSection } from './BookingPrintLinesSection';
 import { BookingRollEditorCard } from './BookingRollCardSection';
 import { ScanPrintProfileModalSection } from './ScanPrintProfileModalSection';
@@ -67,6 +75,7 @@ export type BookingWizardSectionProps = {
 };
 
 const INITIAL_LIVE_BOOKING_DRAFT: LiveBookingDraft = {
+  serviceTier: ServiceTier.STANDARD,
   paymentMethod: PaymentMethod.PAY_AT_LAB,
   rolls: [createBookingRollDraft(null)],
   printLines: [],
@@ -80,6 +89,11 @@ const INITIAL_LIVE_BOOKING_DRAFT: LiveBookingDraft = {
   pickupWindowStartAt: '',
   pickupWindowEndAt: '',
 };
+
+const LIVE_SERVICE_TIER_OPTIONS = [
+  { value: ServiceTier.STANDARD, label: SERVICE_TIER_LABELS[ServiceTier.STANDARD] },
+  { value: ServiceTier.EXPRESS, label: SERVICE_TIER_LABELS[ServiceTier.EXPRESS] },
+] as const;
 
 const LIVE_HANDOVER_OPTIONS = [
   {
@@ -115,6 +129,7 @@ function isBookingDraftEmpty(draft: LiveBookingDraft): boolean {
     firstRoll.filmStockId === null &&
     !firstRoll.filmStockNameText.trim() &&
     !draft.specialRequest.trim() &&
+    draft.serviceTier === ServiceTier.STANDARD &&
     draft.paymentMethod === PaymentMethod.PAY_AT_LAB
   );
 }
@@ -136,6 +151,7 @@ function buildBookingInputFromDraft(
       exposureCount: roll.exposureCount,
       shootingIso: roll.shootingIso,
       pushPullStops: pkg.pushPullAvailable ? roll.pushPullStops : 0,
+      crossProcessConfirmed: roll.crossProcessConfirmed,
     };
   });
 
@@ -148,6 +164,7 @@ function buildBookingInputFromDraft(
 
   return {
     filmLabId: selectedLab.id,
+    serviceTier: selectedLab.expressAvailable ? draft.serviceTier : ServiceTier.STANDARD,
     paymentMethod: draft.paymentMethod,
     rolls,
     ...(printLines.length > 0 ? { printLines } : {}),
@@ -200,6 +217,18 @@ function PickupFieldsSection({
     <Card tone="muted">
       <VStack gap="sm">
         <Text variant="secondary">Thông tin lấy phim tận nơi</Text>
+        <AddressAutocompleteField
+          testIDPrefix="services.geocoding.pickup"
+          label="Tìm nhanh địa chỉ (tự điền quận/tỉnh)"
+          onSelectAddress={(applied) =>
+            onUpdateDraft((prev) => ({
+              ...prev,
+              customerAddressLine: applied.customerAddressLine,
+              customerDistrict: applied.customerDistrict || prev.customerDistrict,
+              customerProvince: applied.customerProvince || prev.customerProvince,
+            }))
+          }
+        />
         <Input
           testID="services.booking.pickup-address"
           label="Địa chỉ nhận phim"
@@ -281,7 +310,69 @@ function PickupFieldsSection({
   );
 }
 
-function QuoteSummaryCard({ quote }: { readonly quote: ServiceOrderQuoteResponse }) {
+function QuoteRollWarningsSection({
+  warningSummary,
+  rolls,
+  onToggleCrossProcess,
+}: {
+  readonly warningSummary: QuoteRollWarningSummary;
+  readonly rolls: readonly LiveBookingRollDraft[];
+  readonly onToggleCrossProcess: (index: number, checked: boolean) => void;
+}) {
+  const rollSeqs = Object.keys(warningSummary.warningsByRollSequence)
+    .map(Number)
+    .sort((a, b) => a - b);
+  if (rollSeqs.length === 0) {
+    return null;
+  }
+
+  return (
+    <VStack gap="xs" testID="services.booking.warnings">
+      {rollSeqs.map((seq) => {
+        const warnings = warningSummary.warningsByRollSequence[seq] ?? [];
+        const rollIdx = seq - 1;
+        const rollDraft = rolls[rollIdx];
+        const hasCrossProcess = warnings.some((w) => w.code === 'CROSS_PROCESS');
+        return (
+          <VStack key={seq} gap="xs">
+            {warnings.map((warning) => (
+              <Alert
+                key={`${seq}-${warning.code}`}
+                testID={`services.booking.roll.${rollIdx}.warning.${warning.code}`}
+                tone={warning.code === 'INCOMPATIBLE_PROCESS' ? 'danger' : 'warning'}
+                message={`Cuộn #${seq}: ${warning.message}`}
+              />
+            ))}
+            {hasCrossProcess && rollDraft ? (
+              <Checkbox
+                testID={`services.booking.roll.${rollIdx}.cross-process-confirm`}
+                checked={rollDraft.crossProcessConfirmed}
+                accessibilityLabel={`Tôi xác nhận tráng chéo quy trình cho Cuộn #${seq}`}
+                onToggle={() => onToggleCrossProcess(rollIdx, !rollDraft.crossProcessConfirmed)}
+              >
+                <Text variant="caption" tone="secondary">
+                  {`Tôi xác nhận tráng chéo quy trình cho Cuộn #${seq}`}
+                </Text>
+              </Checkbox>
+            ) : null}
+          </VStack>
+        );
+      })}
+    </VStack>
+  );
+}
+
+function QuoteSummaryCard({
+  quote,
+  warningSummary,
+  rolls,
+  onToggleCrossProcess,
+}: {
+  readonly quote: ServiceOrderQuoteResponse;
+  readonly warningSummary: QuoteRollWarningSummary;
+  readonly rolls: readonly LiveBookingRollDraft[];
+  readonly onToggleCrossProcess: (index: number, checked: boolean) => void;
+}) {
   return (
     <Card testID="services.booking.quote-summary" tone="muted">
       <VStack gap="xs">
@@ -291,6 +382,16 @@ function QuoteSummaryCard({ quote }: { readonly quote: ServiceOrderQuoteResponse
           </Text>
           <Text variant="caption">{formatVnd(quote.subtotalVnd)}</Text>
         </HStack>
+        {quote.expressSurchargeVnd > 0 ? (
+          <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+            <Text variant="caption" tone="brand" className="min-w-0 shrink">
+              Phụ phí Ưu tiên (Express)
+            </Text>
+            <Text variant="caption" tone="brand">
+              {formatVnd(quote.expressSurchargeVnd)}
+            </Text>
+          </HStack>
+        ) : null}
         {quote.printLines.map((line) => (
           <HStack
             key={`${line.printSizeId}-${line.rollSequence ?? 'all'}-${line.quantity}-${line.amountVnd}`}
@@ -336,6 +437,11 @@ function QuoteSummaryCard({ quote }: { readonly quote: ServiceOrderQuoteResponse
         <Text variant="caption" tone="muted">
           Dự kiến trả: {formatDateTimeVn(quote.expectedReturnAt)}
         </Text>
+        <QuoteRollWarningsSection
+          warningSummary={warningSummary}
+          rolls={rolls}
+          onToggleCrossProcess={onToggleCrossProcess}
+        />
       </VStack>
     </Card>
   );
@@ -352,6 +458,7 @@ export function BookingWizardSection({
   const [stockSearch, setStockSearch] = useState('');
   const [activeRollIndex, setActiveRollIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [expressFull, setExpressFull] = useState(false);
 
   const {
     draft,
@@ -426,14 +533,28 @@ export function BookingWizardSection({
       return;
     }
     setError(null);
+    setExpressFull(false);
     try {
       await quoteMutation.mutateAsync(buildLiveOrderPayload(input));
     } catch (err) {
+      setExpressFull(isExpressFullError(err));
       setError(mapServiceApiError(err));
     }
   };
 
+  const warningSummary = summarizeQuoteRollWarnings(quoteMutation.data ?? null, draft.rolls);
+
   const handleSubmit = async () => {
+    if (warningSummary.hasIncompatibleProcess) {
+      setError(
+        'Có cuộn phim không tương thích quy trình tráng. Vui lòng đổi gói dịch vụ trước khi đặt đơn.',
+      );
+      return;
+    }
+    if (warningSummary.unconfirmedCrossProcessSequences.length > 0) {
+      setError('Vui lòng tích xác nhận tráng chéo quy trình cho các cuộn phim có cảnh báo.');
+      return;
+    }
     const input = buildBookingInputFromDraft(selectedLab, selectedPackage, draft);
     const validationError = validateLiveBookingInput(input);
     if (validationError) {
@@ -448,12 +569,14 @@ export function BookingWizardSection({
       return;
     }
     setError(null);
+    setExpressFull(false);
     try {
       await submitMutation.mutateAsync(parsed.data);
       await queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.orders.all });
       await clearDraft();
       onOrderCreated();
     } catch (err) {
+      setExpressFull(isExpressFullError(err));
       setError(mapServiceApiError(err));
       void markSubmissionFailed(err);
     }
@@ -481,7 +604,24 @@ export function BookingWizardSection({
         onDiscard={() => void clearDraft()}
       />
 
-      {error ? <Alert testID="services.booking.error" tone="danger" message={error} /> : null}
+      {error ? (
+        <VStack gap="xs">
+          <Alert testID="services.booking.error" tone="danger" message={error} />
+          {expressFull ? (
+            <Button
+              testID="services.booking.express-fallback"
+              label="Chuyển về gói Tiêu chuẩn"
+              size="sm"
+              variant="secondary"
+              onPress={() => {
+                setExpressFull(false);
+                setError(null);
+                updateDraft((prev) => ({ ...prev, serviceTier: ServiceTier.STANDARD }));
+              }}
+            />
+          ) : null}
+        </VStack>
+      ) : null}
 
       <Card tone="brand">
         <VStack gap="xs">
@@ -591,6 +731,32 @@ export function BookingWizardSection({
 
       <Card>
         <VStack gap="md">
+          {selectedLab.expressAvailable ? (
+            <VStack gap="xs">
+              <FilterChipGroup
+                testIDPrefix="services.booking.tier"
+                label="Tốc độ xử lý đơn hàng"
+                options={LIVE_SERVICE_TIER_OPTIONS}
+                value={draft.serviceTier}
+                onChange={(serviceTier) => {
+                  setError(null);
+                  setExpressFull(false);
+                  updateDraft((prev) => ({ ...prev, serviceTier }));
+                }}
+              />
+              <Text variant="caption" tone="brand">
+                {formatExpressTierCaption(selectedLab)}
+              </Text>
+            </VStack>
+          ) : (
+            <VStack gap="none">
+              <Text variant="secondary">Tốc độ xử lý: Tiêu chuẩn (Standard)</Text>
+              <Text testID="services.booking.tier-unavailable" variant="caption" tone="muted">
+                {formatExpressTierCaption(selectedLab)}
+              </Text>
+            </VStack>
+          )}
+
           <FilterChipGroup
             testIDPrefix="services.booking.payment"
             label="Phương thức thanh toán"
@@ -624,8 +790,8 @@ export function BookingWizardSection({
           />
 
           <Text variant="caption" tone="muted">
-            Giai đoạn 1 áp dụng gói Tiêu chuẩn (STANDARD) với Thanh toán tại Lab hoặc VNPay. Các lựa
-            chọn PARCEL_SHIPPING, EXPRESS và COD chưa khả dụng.
+            Hỗ trợ Tự mang đến Lab hoặc Shipper lấy nội thành với Thanh toán tại Lab hoặc VNPay. Gửi
+            bưu kiện (PARCEL_SHIPPING) và COD hiện chưa khả dụng.
           </Text>
 
           {draft.handoverMethod === HandoverMethod.PICKUP ? (
@@ -641,7 +807,16 @@ export function BookingWizardSection({
             icon={<Icon name="document-text-outline" size="sm" tone="muted" />}
           />
 
-          {quoteMutation.data ? <QuoteSummaryCard quote={quoteMutation.data} /> : null}
+          {quoteMutation.data ? (
+            <QuoteSummaryCard
+              quote={quoteMutation.data}
+              warningSummary={warningSummary}
+              rolls={draft.rolls}
+              onToggleCrossProcess={(idx, checked) =>
+                handleUpdateRoll(idx, (roll) => ({ ...roll, crossProcessConfirmed: checked }))
+              }
+            />
+          ) : null}
 
           <Button
             testID="services.booking.quote"
@@ -657,6 +832,10 @@ export function BookingWizardSection({
             label={submitMutation.isPending ? 'Đang gửi đơn...' : 'Xác nhận đặt tráng & scan'}
             variant="primary"
             size="lg"
+            disabled={
+              warningSummary.hasIncompatibleProcess ||
+              warningSummary.unconfirmedCrossProcessSequences.length > 0
+            }
             loading={submitMutation.isPending}
             onPress={() => void handleSubmit()}
           />

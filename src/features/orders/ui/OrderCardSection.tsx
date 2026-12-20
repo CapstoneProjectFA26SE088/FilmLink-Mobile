@@ -200,6 +200,18 @@ function OrderRollRowItem({
           }
         />
       ) : null}
+      {roll.film && roll.film.warnings.length > 0 ? (
+        <VStack gap="xs">
+          {roll.film.warnings.map((warning) => (
+            <Alert
+              key={`${roll.id}-${warning.code}`}
+              testID={`orders.roll-warning.${roll.id}.${warning.code}`}
+              tone={warning.code === 'INCOMPATIBLE_PROCESS' ? 'danger' : 'warning'}
+              message={warning.message}
+            />
+          ))}
+        </VStack>
+      ) : null}
       {roll.damageNote || roll.damagePhotos.length > 0 ? (
         <VStack gap="xs">
           <Alert
@@ -488,6 +500,13 @@ async function resolveOrderPaymentCheckoutUrl(
   orderDetail: ServiceOrderDetailResponse | undefined,
 ): Promise<ResolvedOrderPaymentUrl> {
   if (orderDetail?.status !== ServiceOrderStatus.AWAITING_TOP_UP) {
+    const paymentId = orderDetail?.payment?.paymentId;
+    if (paymentId && orderDetail?.payment?.status === 'PENDING') {
+      const latest = await filmLinkApi.fetchPaymentById(paymentId).catch(() => null);
+      if (latest?.status === 'PENDING' && latest.paymentUrl) {
+        return { url: latest.paymentUrl, isSandboxSpike: false };
+      }
+    }
     const embeddedUrl = extractEmbeddedOrderPaymentUrl(orderDetail?.payment);
     if (embeddedUrl) {
       return { url: embeddedUrl, isSandboxSpike: false };

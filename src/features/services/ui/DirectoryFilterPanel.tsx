@@ -16,6 +16,7 @@ import {
   DEFAULT_DIRECTORY_FILTERS,
   type DirectoryFilterValues,
 } from '../model/directory-filters';
+import { AddressAutocompleteField } from './AddressAutocompleteField';
 import { buildCatalogFilterOptions, CatalogFilterBar } from './CatalogFilterBar';
 
 export type DirectoryFilterPanelProps = {
@@ -39,6 +40,13 @@ const QUICK_SORT_OPTIONS: readonly {
   { value: 'default', label: 'Mặc định' },
   { value: 'price', label: 'Giá thấp nhất' },
 ];
+
+const DISTANCE_RADIUS_OPTIONS = [
+  { value: '5', label: '5 km' },
+  { value: '10', label: '10 km' },
+  { value: '20', label: '20 km' },
+  { value: '50', label: '50 km' },
+] as const;
 
 function buildFilterToggleLabel(expanded: boolean, activeCount: number): string {
   if (expanded) {
@@ -84,13 +92,44 @@ function StagedFilterCard({
           onChangeFormatId={(formatId) => setStagedFilters((prev) => ({ ...prev, formatId }))}
         />
 
+        <AddressAutocompleteField
+          testIDPrefix="services.geocoding.directory"
+          label="Tìm gần địa chỉ của bạn"
+          onSelectAddress={(applied) =>
+            setStagedFilters((prev) => ({
+              ...prev,
+              lat: applied.latitude,
+              lng: applied.longitude,
+              radiusKm: prev.radiusKm ?? 10,
+              sort: 'distance',
+            }))
+          }
+        />
+
+        {typeof stagedFilters.lat === 'number' && typeof stagedFilters.lng === 'number' ? (
+          <FilterChipGroup
+            testIDPrefix="services.radius"
+            label="Bán kính tìm kiếm"
+            options={DISTANCE_RADIUS_OPTIONS}
+            value={String(stagedFilters.radiusKm ?? 10)}
+            onChange={(value) => setStagedFilters((prev) => ({ ...prev, radiusKm: Number(value) }))}
+          />
+        ) : null}
+
         <FilterChipGroup
           testIDPrefix="services.sort"
           label="Sắp xếp kết quả"
-          options={QUICK_SORT_OPTIONS}
+          options={
+            typeof stagedFilters.lat === 'number' && typeof stagedFilters.lng === 'number'
+              ? [...QUICK_SORT_OPTIONS, { value: 'distance' as const, label: 'Gần nhất' }]
+              : QUICK_SORT_OPTIONS
+          }
           value={stagedFilters.sort}
           onChange={(value) =>
-            setStagedFilters((prev) => ({ ...prev, sort: value === 'price' ? 'price' : 'default' }))
+            setStagedFilters((prev) => ({
+              ...prev,
+              sort: value === 'price' ? 'price' : value === 'distance' ? 'distance' : 'default',
+            }))
           }
         />
 
