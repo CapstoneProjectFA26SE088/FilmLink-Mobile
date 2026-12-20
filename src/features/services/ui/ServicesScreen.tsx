@@ -43,6 +43,7 @@ import { BookingWizardSection } from './BookingWizardSection';
 import { DirectoryFilterPanel } from './DirectoryFilterPanel';
 import { LabCompareModal } from './LabCompareModal';
 import { LabDetailModal } from './LabDetailModal';
+import { LabRecommendationsModal } from './LabRecommendationsModal';
 
 function parsePositiveId(raw: string | undefined): number | null {
   if (!raw) {
@@ -380,6 +381,15 @@ function resolveMatchingLabDetail(
   return labDetail?.id === activeLabId ? labDetail : null;
 }
 
+function extractFilterCoords(
+  filters: DirectoryFilterValues,
+): { readonly lat: number; readonly lng: number } | null {
+  if (typeof filters.lat === 'number' && typeof filters.lng === 'number') {
+    return { lat: filters.lat, lng: filters.lng };
+  }
+  return null;
+}
+
 export function ServicesScreen() {
   const params = useLocalSearchParams<{ tab?: RawRouteParam; labId?: RawRouteParam }>();
   const paramLabId = parsePositiveId(firstRouteParam(params.labId));
@@ -394,6 +404,7 @@ export function ServicesScreen() {
   const [appliedFilters, setAppliedFilters] =
     useState<DirectoryFilterValues>(DEFAULT_DIRECTORY_FILTERS);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [recommendationsOpen, setRecommendationsOpen] = useState(false);
 
   const {
     comparedLabs,
@@ -649,12 +660,23 @@ export function ServicesScreen() {
           processId: appliedFilters.processId,
           formatId: appliedFilters.formatId,
         }}
+        coords={extractFilterCoords(appliedFilters)}
         serviceTypes={serviceTypes}
         processes={processes}
         formats={formats}
         onRemoveLab={handleRemoveCompareLab}
         onSelectPackage={handleSelectPackageFromCompare}
         onClose={closeCompareModal}
+      />
+      <LabRecommendationsModal
+        visible={recommendationsOpen}
+        filmFormatId={appliedFilters.formatId}
+        filmProcessId={appliedFilters.processId}
+        lat={appliedFilters.lat}
+        lng={appliedFilters.lng}
+        radiusKm={appliedFilters.radiusKm}
+        onInspectLab={handleInspectLab}
+        onClose={() => setRecommendationsOpen(false)}
       />
     </>
   );
@@ -722,6 +744,14 @@ export function ServicesScreen() {
           onApply={handleApplyFilters}
           onQuickChangeSort={handleQuickChangeSort}
           onQuickChangeProcessId={handleQuickChangeProcessId}
+        />
+        <Button
+          testID="services.recommendations.open"
+          label="AI Gợi ý Lab phù hợp"
+          size="sm"
+          variant="secondary"
+          icon={<Icon name="sparkles-outline" size="xs" tone="brand" />}
+          onPress={() => setRecommendationsOpen(true)}
         />
       </VStack>
     ),

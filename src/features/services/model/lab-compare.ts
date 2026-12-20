@@ -1,4 +1,6 @@
 import type {
+  FilmLabComparisonItemResponse,
+  FilmLabOfferResponse,
   FilmLabOpeningHour,
   PublicFilmLabResponse,
   PublicFilmLabSummaryResponse,
@@ -265,4 +267,62 @@ export function buildLabComparisonResult(
   }));
 
   return { columns, specsAligned };
+}
+
+export function formatCompareOnTimeRate(rate: number | null): string {
+  if (typeof rate !== 'number' || !Number.isFinite(rate)) {
+    return 'Chưa đủ dữ liệu (< 3 đơn)';
+  }
+  return `${Math.min(100, Math.max(0, Math.round(rate * 100)))}%`;
+}
+
+export function formatCompareRating(averageRating: number | null, reviewCount: number): string {
+  if (typeof averageRating !== 'number' || !Number.isFinite(averageRating) || reviewCount <= 0) {
+    return 'Chưa có đánh giá';
+  }
+  return `${averageRating.toFixed(1)}/5 (${reviewCount})`;
+}
+
+export function formatStandardTurnaroundRange(
+  minDays: number | null,
+  maxDays: number | null,
+): string {
+  if (typeof minDays !== 'number' || typeof maxDays !== 'number') {
+    return '—';
+  }
+  return minDays === maxDays ? `${minDays} ngày` : `${minDays}–${maxDays} ngày`;
+}
+
+export function formatCompareExpressLabel(
+  item: Pick<
+    FilmLabComparisonItemResponse,
+    'expressAvailable' | 'expressCommitmentWorkingDays' | 'expressSurchargePercent'
+  >,
+): string {
+  if (!item.expressAvailable) {
+    return 'Không hỗ trợ Express';
+  }
+  const surcharge = item.expressSurchargePercent ?? 0;
+  const days = item.expressCommitmentWorkingDays;
+  const parts = ['Có Express'];
+  if (typeof days === 'number' && days > 0) {
+    parts.push(`${days} ngày làm việc`);
+  }
+  if (surcharge > 0) {
+    parts.push(`+${surcharge}%`);
+  }
+  return parts.join(' · ');
+}
+
+export function formatCompareOffersSummary(offers: readonly FilmLabOfferResponse[]): string {
+  if (offers.length === 0) {
+    return 'Chưa có gói đang bán';
+  }
+  return offers
+    .slice(0, 4)
+    .map(
+      (offer) =>
+        `${offer.filmFormat.displayName} ${offer.filmProcess.displayName}: ${formatVnd(offer.minPriceVnd)} (${offer.minTurnaroundDays}d)`,
+    )
+    .join('\n');
 }

@@ -3,12 +3,14 @@ import type {
   ConfirmedProfileRequest,
   CreateServiceOrderRequest,
   FilmLabOpeningHour,
+  FilmRollWarningResponse,
   OrderPrintLineRequest,
   PublicFilmLabResponse,
   PublicPrintPriceTier,
   PublicServicePackage,
   ScanPrintProfile,
   ScanPrintProfileRangesResponse,
+  ServiceOrderQuoteResponse,
   SubmitServiceOrderRequest,
 } from '@/shared/api';
 import {
@@ -29,7 +31,13 @@ import {
   ProfileSource,
   ServiceTier,
 } from '@/shared/domain';
-import { getErrorMessage, hasErrorCode, isNetworkError } from '@/shared/lib';
+import {
+  formatDateVn,
+  getErrorMessage,
+  hasErrorCode,
+  isNetworkError,
+  normalizeProblemDetail,
+} from '@/shared/lib';
 
 export type LiveBookingRollInput = {
   readonly servicePackageId: number;
@@ -40,10 +48,12 @@ export type LiveBookingRollInput = {
   readonly exposureCount: number;
   readonly shootingIso: number;
   readonly pushPullStops: number;
+  readonly crossProcessConfirmed?: boolean;
 };
 
 export type LiveBookingInput = {
   readonly filmLabId: number;
+  readonly serviceTier?: ServiceTier;
   readonly paymentMethod?: typeof PaymentMethod.PAY_AT_LAB | typeof PaymentMethod.ONLINE;
   readonly rolls: readonly LiveBookingRollInput[];
   readonly printLines?: readonly OrderPrintLineRequest[];
@@ -96,11 +106,16 @@ export const LiveBookingRollDraftSchema = z.object({
   exposureCount: z.number().int().min(MIN_EXPOSURE_COUNT).max(MAX_EXPOSURE_COUNT),
   shootingIso: z.number().int().min(MIN_SHOOTING_ISO).max(MAX_SHOOTING_ISO),
   pushPullStops: z.number().int().min(MIN_PUSH_PULL_STOPS).max(MAX_PUSH_PULL_STOPS),
+  crossProcessConfirmed: z.boolean().optional().default(false),
 });
 
 export type LiveBookingRollDraft = z.infer<typeof LiveBookingRollDraftSchema>;
 
 export const LiveBookingDraftSchema = z.object({
+  serviceTier: z
+    .enum([ServiceTier.STANDARD, ServiceTier.EXPRESS])
+    .optional()
+    .default(ServiceTier.STANDARD),
   paymentMethod: z
     .enum([PaymentMethod.PAY_AT_LAB, PaymentMethod.ONLINE])
     .default(PaymentMethod.PAY_AT_LAB),
@@ -138,6 +153,7 @@ export function createBookingRollDraft(
     exposureCount: 36,
     shootingIso: 400,
     pushPullStops: 0,
+    crossProcessConfirmed: false,
   };
 }
 
@@ -231,6 +247,18 @@ const SERVICE_ERROR_MESSAGES: ReadonlyArray<readonly [ErrorCode, string]> = [
   [
     ErrorCode.ORDER_PRINT_SIZE_NOT_OFFERED,
     'Khổ ảnh in đã chọn không được Phòng Lab hỗ trợ hoặc tạm ngừng.',
+  ],
+  [
+    ErrorCode.ORDER_EXPRESS_NOT_OFFERED,
+    'Phòng Lab này hiện không hỗ trợ gói Ưu tiên (Express). Vui lòng chọn gói Tiêu chuẩn.',
+  ],
+  [
+    ErrorCode.ORDER_CROSS_PROCESS_UNCONFIRMED,
+    'Vui lòng tích xác nhận tráng chéo quy trình (Cross-Process) trước khi đặt đơn.',
+  ],
+  [
+    ErrorCode.ORDER_FILM_PROCESS_INCOMPATIBLE,
+    'Quy trình tráng không tương thích với loại phim đã chọn. Vui lòng đổi gói dịch vụ.',
   ],
   [
     ErrorCode.AI_PROFILE_NOT_RELEVANT,
@@ -375,6 +403,7 @@ function toOrderRollPayload(roll: LiveBookingRollInput) {
     servicePackageId: roll.servicePackageId,
     servicePackageScanOptionId: scanOptionId,
     pushPullStops: clampPushPullStops(roll.pushPullStops, 0),
+    ...(roll.crossProcessConfirmed ? { crossProcessConfirmed: true } : {}),
   };
 }
 
@@ -395,7 +424,7 @@ export function buildLiveOrderPayload(input: LiveBookingInput): CreateServiceOrd
 
   return {
     filmLabId: input.filmLabId,
-    serviceTier: ServiceTier.STANDARD,
+    serviceTier: input.serviceTier ?? ServiceTier.STANDARD,
     filmHandoverMethod: input.filmHandoverMethod,
     paymentMethod: input.paymentMethod ?? PaymentMethod.PAY_AT_LAB,
     ...(specialRequest ? { specialRequest } : {}),
@@ -562,9 +591,90 @@ export function buildSubmitOrderPayload(
   };
 }
 
+export function extractExpressFullAvailableFrom(error: unknown): string | null {
+  if (!hasErrorCode(error, ErrorCode.ORDER_EXPRESS_FULL)) {
+    return null;
+  }
+  const value = normalizeProblemDetail(error).expressAvailableFrom;
+  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
+}
+
+export function isExpressFullError(error: unknown): boolean {
+  return hasErrorCode(error, ErrorCode.ORDER_EXPRESS_FULL);
+}
+
+export type QuoteRollWarningSummary = {
+  readonly warningsByRollSequence: Readonly<Record<number, readonly FilmRollWarningResponse[]>>;
+  readonly hasIncompatibleProcess: boolean;
+  readonly crossProcessSequences: readonly number[];
+  readonly unconfirmedCrossProcessSequences: readonly number[];
+};
+
+export function summarizeQuoteRollWarnings(
+  quote: ServiceOrderQuoteResponse | null,
+  rolls: readonly Pick<LiveBookingRollDraft, 'crossProcessConfirmed'>[],
+): QuoteRollWarningSummary {
+  if (!quote) {
+    return {
+      warningsByRollSequence: {},
+      hasIncompatibleProcess: false,
+      crossProcessSequences: [],
+      unconfirmedCrossProcessSequences: [],
+    };
+  }
+  const warningsByRollSequence: Record<number, readonly FilmRollWarningResponse[]> = {};
+  const crossProcessSequences: number[] = [];
+  const unconfirmedCrossProcessSequences: number[] = [];
+  let hasIncompatibleProcess = false;
+
+  for (const roll of quote.rolls) {
+    const warnings = roll.film?.warnings ?? [];
+    if (warnings.length > 0) {
+      warningsByRollSequence[roll.rollSequence] = warnings;
+    }
+    if (warnings.some((item) => item.code === 'INCOMPATIBLE_PROCESS')) {
+      hasIncompatibleProcess = true;
+    }
+    if (warnings.some((item) => item.code === 'CROSS_PROCESS')) {
+      crossProcessSequences.push(roll.rollSequence);
+      const draftRoll = rolls[roll.rollSequence - 1];
+      if (!draftRoll?.crossProcessConfirmed) {
+        unconfirmedCrossProcessSequences.push(roll.rollSequence);
+      }
+    }
+  }
+
+  return {
+    warningsByRollSequence,
+    hasIncompatibleProcess,
+    crossProcessSequences,
+    unconfirmedCrossProcessSequences,
+  };
+}
+
+export function formatExpressTierCaption(lab: PublicFilmLabResponse): string {
+  if (!lab.expressAvailable) {
+    return 'Phòng Lab này hiện chưa hỗ trợ gói Ưu tiên (Express).';
+  }
+  const surcharge = lab.expressSurchargePercent ?? 0;
+  const days = lab.expressCommitmentWorkingDays;
+  const parts = [surcharge > 0 ? `+${surcharge}% phụ phí` : 'Không phụ phí'];
+  if (typeof days === 'number' && days > 0) {
+    parts.push(`cam kết ${days} ngày làm việc`);
+  }
+  return parts.join(' · ');
+}
+
 export function mapServiceApiError(error: unknown): string {
   if (isNetworkError(error)) {
     return 'Không thể kết nối tới máy chủ FilmLink. Vui lòng kiểm tra kết nối mạng.';
+  }
+  if (hasErrorCode(error, ErrorCode.ORDER_EXPRESS_FULL)) {
+    const availableFrom = extractExpressFullAvailableFrom(error);
+    if (availableFrom) {
+      return `Lịch Express đã kín suất. Dự kiến mở lại từ ${formatDateVn(availableFrom)}. Bạn có thể chuyển về gói Tiêu chuẩn.`;
+    }
+    return 'Lịch Express hiện đã kín suất. Bạn có thể chuyển về gói Tiêu chuẩn để đặt ngay.';
   }
   for (const [code, message] of SERVICE_ERROR_MESSAGES) {
     if (hasErrorCode(error, code)) {
