@@ -41,6 +41,8 @@ import {
   CreateConsignmentBookingRequestSchema,
   type CreateConsignmentPurchaseRequest,
   CreateConsignmentPurchaseRequestSchema,
+  type CreateFeedCommentRequest,
+  CreateFeedCommentRequestSchema,
   type CreateFilmSimulationRequest,
   CreateFilmSimulationRequestSchema,
   type CreateLabReviewRequest,
@@ -58,6 +60,14 @@ import {
   ExpertArticlePageSchema,
   type ExpertArticleResponse,
   ExpertArticleResponseSchema,
+  FeedCommentPageSchema,
+  type FeedCommentResponse,
+  FeedCommentResponseSchema,
+  type FeedLikeResponse,
+  FeedLikeResponseSchema,
+  FeedPostPageSchema,
+  type FeedPostResponse,
+  FeedPostResponseSchema,
   type FilmArchiveRollResponse,
   FilmArchiveRollResponseSchema,
   FilmArchiveRollSummaryPageSchema,
@@ -125,6 +135,10 @@ import {
   PriceOfferResponseSchema,
   type PrintSizeResponse,
   PrintSizeResponseSchema,
+  type PublicExpertArticleSearchParams,
+  PublicExpertArticleSearchParamsSchema,
+  type PublicFeedPostSearchParams,
+  PublicFeedPostSearchParamsSchema,
   type PublicFilmLabResponse,
   PublicFilmLabResponseSchema,
   type PublicFilmLabSearchParams,
@@ -149,6 +163,8 @@ import {
   ResetTokenResponseSchema,
   type SaveExpertArticleRequest,
   SaveExpertArticleRequestSchema,
+  type SaveFeedPostRequest,
+  SaveFeedPostRequestSchema,
   type ScanPrintProfileRangesResponse,
   ScanPrintProfileRangesResponseSchema,
   type ScanPrintProfileResponse,
@@ -402,6 +418,38 @@ export type FilmLinkApi = {
   readonly deleteExpertArticle: (articleId: number) => Promise<undefined>;
   readonly submitExpertArticleToKb: (articleId: number) => Promise<ExpertArticleResponse>;
   readonly fetchPublicExpertArticleDetail: (articleId: number) => Promise<ExpertArticleResponse>;
+  readonly fetchPublicExpertArticles: (
+    params?: PublicExpertArticleSearchParams,
+  ) => Promise<PageResponse<ExpertArticleResponse>>;
+  readonly fetchPublicFeedPosts: (
+    params?: PublicFeedPostSearchParams,
+  ) => Promise<PageResponse<FeedPostResponse>>;
+  readonly fetchPublicFeedPostDetail: (postId: number) => Promise<FeedPostResponse>;
+  readonly fetchPublicLabPosts: (
+    labId: number,
+    params?: PaginationParams,
+  ) => Promise<PageResponse<FeedPostResponse>>;
+  readonly fetchPublicFeedComments: (
+    postId: number,
+    params?: PaginationParams,
+  ) => Promise<PageResponse<FeedCommentResponse>>;
+  readonly fetchMyFeedPosts: (params?: PaginationParams) => Promise<PageResponse<FeedPostResponse>>;
+  readonly createFeedPost: (
+    payload: SaveFeedPostRequest,
+    images: readonly Omit<MultipartFile, 'field'>[],
+  ) => Promise<FeedPostResponse>;
+  readonly updateFeedPost: (
+    postId: number,
+    payload: SaveFeedPostRequest,
+  ) => Promise<FeedPostResponse>;
+  readonly deleteFeedPost: (postId: number) => Promise<undefined>;
+  readonly likeFeedPost: (postId: number) => Promise<FeedLikeResponse>;
+  readonly unlikeFeedPost: (postId: number) => Promise<FeedLikeResponse>;
+  readonly createFeedComment: (
+    postId: number,
+    payload: CreateFeedCommentRequest,
+  ) => Promise<FeedCommentResponse>;
+  readonly deleteFeedComment: (commentId: number) => Promise<undefined>;
   readonly createOrderReview: (
     orderId: number,
     payload: CreateLabReviewRequest,
@@ -863,6 +911,82 @@ export function createFilmLinkApi(client: HttpClient): FilmLinkApi {
       return client.get(`/public/expert-articles/${id}`, ExpertArticleResponseSchema, {
         auth: false,
       });
+    },
+    fetchPublicExpertArticles: (params) => {
+      const query = PublicExpertArticleSearchParamsSchema.parse(params ?? {});
+      const cleaned = {
+        ...query,
+        q: query.q && query.q.length > 0 ? query.q : undefined,
+      };
+      return client.get('/public/expert-articles', ExpertArticlePageSchema, { query: cleaned });
+    },
+    fetchPublicFeedPosts: (params) => {
+      const query = PublicFeedPostSearchParamsSchema.parse(params ?? {});
+      return client.get('/public/feed/posts', FeedPostPageSchema, { query });
+    },
+    fetchPublicFeedPostDetail: (postId) => {
+      const id = PositiveIdSchema.parse(postId);
+      return client.get(`/public/feed/posts/${id}`, FeedPostResponseSchema);
+    },
+    fetchPublicLabPosts: (labId, params) => {
+      const id = PositiveIdSchema.parse(labId);
+      const query = PaginationParamsSchema.parse(params ?? {});
+      return client.get(`/public/film-labs/${id}/posts`, FeedPostPageSchema, { query });
+    },
+    fetchPublicFeedComments: (postId, params) => {
+      const id = PositiveIdSchema.parse(postId);
+      const query = PaginationParamsSchema.parse(params ?? {});
+      return client.get(`/public/feed/posts/${id}/comments`, FeedCommentPageSchema, { query });
+    },
+    fetchMyFeedPosts: (params) => {
+      const query = PaginationParamsSchema.parse(params ?? {});
+      return client.get('/me/feed/posts', FeedPostPageSchema, { query });
+    },
+    createFeedPost: (payload, images) => {
+      const parsedPayload = SaveFeedPostRequestSchema.parse(payload);
+      const validatedImages = z.array(z.unknown()).min(1).max(10).parse(images);
+      return client.multipartPost(
+        '/feed/posts',
+        {
+          data: parsedPayload,
+          files: images
+            .slice(0, validatedImages.length)
+            .map((image) => ({ ...image, field: 'images' })),
+        },
+        FeedPostResponseSchema,
+      );
+    },
+    updateFeedPost: (postId, payload) => {
+      const id = PositiveIdSchema.parse(postId);
+      return client.put(
+        `/feed/posts/${id}`,
+        SaveFeedPostRequestSchema.parse(payload),
+        FeedPostResponseSchema,
+      );
+    },
+    deleteFeedPost: (postId) => {
+      const id = PositiveIdSchema.parse(postId);
+      return client.del(`/feed/posts/${id}`, NoContentSchema);
+    },
+    likeFeedPost: (postId) => {
+      const id = PositiveIdSchema.parse(postId);
+      return client.put(`/feed/posts/${id}/like`, {}, FeedLikeResponseSchema);
+    },
+    unlikeFeedPost: (postId) => {
+      const id = PositiveIdSchema.parse(postId);
+      return client.del(`/feed/posts/${id}/like`, FeedLikeResponseSchema);
+    },
+    createFeedComment: (postId, payload) => {
+      const id = PositiveIdSchema.parse(postId);
+      return client.post(
+        `/feed/posts/${id}/comments`,
+        CreateFeedCommentRequestSchema.parse(payload),
+        FeedCommentResponseSchema,
+      );
+    },
+    deleteFeedComment: (commentId) => {
+      const id = PositiveIdSchema.parse(commentId);
+      return client.del(`/feed/comments/${id}`, NoContentSchema);
     },
     createOrderReview: (orderId, payload, photos = []) => {
       const id = PositiveIdSchema.parse(orderId);

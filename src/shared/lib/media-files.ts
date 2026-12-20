@@ -366,6 +366,21 @@ export function pickReviewPhotoFromLibrary(
   );
 }
 
+export function pickFeedPhotoFromLibrary(
+  platform: string = Platform.OS,
+): Promise<MediaPickOutcome> {
+  return pickOrCaptureImage(
+    'library',
+    {
+      subject: 'ảnh bài đăng',
+      deniedMessage: 'Cần cấp quyền thư viện ảnh để chọn ảnh đăng bảng tin.',
+      failedMessage: 'Không thể chọn ảnh đăng từ thư viện.',
+      maxBytes: NEGATIVE_MAX_FILE_BYTES,
+    },
+    platform,
+  );
+}
+
 async function saveNativePositiveToLibrary(
   downloadUrl: string,
   fileName: string,

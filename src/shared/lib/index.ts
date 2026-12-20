@@ -79,6 +79,7 @@ export {
   type PickedNegativeAsset,
   persistDraftMediaFile,
   pickAvatarFromLibrary,
+  pickFeedPhotoFromLibrary,
   pickNegativeFromLibrary,
   pickReviewPhotoFromLibrary,
   pickSimulationImageFromLibrary,
