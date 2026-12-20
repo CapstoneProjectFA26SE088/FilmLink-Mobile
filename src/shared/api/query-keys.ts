@@ -4,6 +4,8 @@ import type {
   NegativePreviewSessionListParams,
   NotificationListParams,
   PaginationParams,
+  PublicExpertArticleSearchParams,
+  PublicFeedPostSearchParams,
   PublicFilmLabSearchParams,
   PublicLabReviewSearchParams,
   SearchFilmArchiveParams,
@@ -112,8 +114,19 @@ export const filmLinkQueryKeys = {
   },
   community: {
     all: ['community'] as const,
+    feedList: (params?: PublicFeedPostSearchParams) =>
+      ['community', 'feed', 'list', params ?? {}] as const,
+    myFeed: (params?: PaginationParams) => ['community', 'my-feed', params ?? {}] as const,
+    labFeed: (labId: number, params?: PaginationParams) =>
+      ['community', 'feed', 'lab', labId, params ?? {}] as const,
+    feedDetail: (postId: number) => ['community', 'feed', 'detail', postId] as const,
+    comments: (postId: number, params?: PaginationParams) =>
+      ['community', 'feed', 'comments', postId, params ?? {}] as const,
     articles: (params?: Record<string, unknown>) =>
       ['community', 'articles', params ?? {}] as const,
+    articlesList: (params?: PublicExpertArticleSearchParams) =>
+      ['community', 'articles', 'list', params ?? {}] as const,
+    articleDetail: (articleId: number) => ['community', 'articles', 'detail', articleId] as const,
   },
   reviews: {
     all: ['reviews'] as const,
