@@ -5,6 +5,7 @@ export * from './contracts/catalog';
 export * from './contracts/chatbot';
 export * from './contracts/common';
 export * from './contracts/community';
+export * from './contracts/delivery';
 export * from './contracts/expert';
 export * from './contracts/labs';
 export * from './contracts/marketplace';

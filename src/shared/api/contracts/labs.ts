@@ -87,8 +87,70 @@ export const PublicFilmLabResponseSchema = z.object({
   images: z.array(FilmLabImageResponseSchema),
   packages: z.array(PublicServicePackageSchema),
   printPrices: z.array(PublicPrintSizePriceSchema).optional().default([]),
+  expressAvailable: z.boolean().optional().default(false),
+  expressSurchargePercent: z.number().int().nonnegative().nullable().optional().default(null),
+  expressCommitmentWorkingDays: z.number().int().positive().nullable().optional().default(null),
 });
 export type PublicFilmLabResponse = z.infer<typeof PublicFilmLabResponseSchema>;
+
+export const FilmLabOfferResponseSchema = z.object({
+  filmFormat: PublicCatalogRefSchema,
+  filmProcess: PublicCatalogRefSchema,
+  minPriceVnd: z.number().int().nonnegative(),
+  minTurnaroundDays: z.number().int().positive(),
+});
+export type FilmLabOfferResponse = z.infer<typeof FilmLabOfferResponseSchema>;
+
+export const FilmLabComparisonItemResponseSchema = z.object({
+  id: PositiveIdSchema,
+  labName: z.string().min(1),
+  addressLine: z.string(),
+  district: z.string(),
+  province: z.string(),
+  distanceKm: z.number().nonnegative().nullable(),
+  filmFormats: z.array(PublicCatalogRefSchema),
+  filmProcesses: z.array(PublicCatalogRefSchema),
+  offers: z.array(FilmLabOfferResponseSchema),
+  printAvailable: z.boolean(),
+  standardTurnaroundDaysMin: z.number().int().positive().nullable(),
+  standardTurnaroundDaysMax: z.number().int().positive().nullable(),
+  expressCommitmentWorkingDays: z.number().int().positive().nullable(),
+  expressAvailable: z.boolean(),
+  expressSurchargePercent: z.number().int().nonnegative().nullable(),
+  averageRating: z.number().min(0).max(5).nullable(),
+  reviewCount: z.number().int().nonnegative(),
+  onTimeRate: z.number().min(0).max(1).nullable(),
+  acceptingOrders: z.boolean(),
+});
+export type FilmLabComparisonItemResponse = z.infer<typeof FilmLabComparisonItemResponseSchema>;
+
+export const FilmLabComparisonResponseSchema = z.object({
+  labs: z.array(FilmLabComparisonItemResponseSchema),
+});
+export type FilmLabComparisonResponse = z.infer<typeof FilmLabComparisonResponseSchema>;
+
+export const CompareFilmLabsParamsSchema = z
+  .object({
+    ids: z
+      .array(PositiveIdSchema)
+      .min(2)
+      .max(3)
+      .refine((ids) => new Set(ids).size === ids.length, 'ids must be unique.'),
+    lat: z.number().min(-90).max(90).optional(),
+    lng: z.number().min(-180).max(180).optional(),
+  })
+  .superRefine((params, ctx) => {
+    const hasLat = params.lat !== undefined;
+    const hasLng = params.lng !== undefined;
+    if (hasLat !== hasLng) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [hasLat ? 'lng' : 'lat'],
+        message: 'lat and lng must both be provided together.',
+      });
+    }
+  });
+export type CompareFilmLabsParams = z.infer<typeof CompareFilmLabsParamsSchema>;
 
 export const PublicFilmLabSearchParamsSchema = z
   .object({

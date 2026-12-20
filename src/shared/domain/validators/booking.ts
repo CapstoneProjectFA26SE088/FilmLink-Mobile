@@ -69,8 +69,8 @@ function validateOrderMetadata(order: ServiceOrderValidationInput): string | nul
   if (order.filmLabId <= 0) {
     return 'Vui lòng chọn Phòng Lab tiếp nhận.';
   }
-  if (order.serviceTier !== ServiceTier.STANDARD) {
-    return 'Chỉ hỗ trợ gói STANDARD trong giai đoạn này.';
+  if (order.serviceTier !== ServiceTier.STANDARD && order.serviceTier !== ServiceTier.EXPRESS) {
+    return 'Tốc độ xử lý đơn hàng không hợp lệ.';
   }
   if (
     order.filmHandoverMethod !== HandoverMethod.SELF_DROP_OFF &&

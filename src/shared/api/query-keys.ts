@@ -1,6 +1,8 @@
 import type {
+  AutocompleteAddressParams,
   ChatbotMessagesParams,
   ConsignmentListingListParams,
+  LabRecommendationParams,
   NegativePreviewSessionListParams,
   NotificationListParams,
   PaginationParams,
@@ -42,6 +44,18 @@ export const filmLinkQueryKeys = {
     all: ['ai'] as const,
     scanPrintProfileRanges: () => ['ai', 'scan-print-profiles', 'ranges'] as const,
     simulationFilmStocks: () => ['ai', 'simulations', 'film-stocks'] as const,
+    labRecommendations: (params?: LabRecommendationParams) =>
+      ['ai', 'lab-recommendations', params ?? {}] as const,
+    labRecommendationCriteria: () => ['ai', 'lab-recommendations', 'criteria'] as const,
+  },
+  delivery: {
+    all: ['delivery'] as const,
+    autocomplete: (params: AutocompleteAddressParams) =>
+      ['delivery', 'geocoding', 'autocomplete', params] as const,
+    placeDetail: (placeId: string, sessionToken?: string) =>
+      ['delivery', 'geocoding', 'place', placeId, sessionToken ?? ''] as const,
+    forward: (address: string) => ['delivery', 'geocoding', 'forward', address.trim()] as const,
+    reverse: (lat: number, lng: number) => ['delivery', 'geocoding', 'reverse', lat, lng] as const,
   },
   chatbot: {
     all: ['chatbot'] as const,
@@ -51,6 +65,8 @@ export const filmLinkQueryKeys = {
   labs: {
     all: ['labs'] as const,
     list: (params?: PublicFilmLabSearchParams) => ['labs', 'list', params ?? {}] as const,
+    compare: (ids: readonly number[], coords?: { readonly lat: number; readonly lng: number }) =>
+      ['labs', 'compare', [...ids], coords ?? null] as const,
     detail: (labId: number) => ['labs', 'detail', labId] as const,
     printPrices: (labId: number) => ['labs', 'print-prices', labId] as const,
   },
@@ -96,6 +112,7 @@ export const filmLinkQueryKeys = {
   },
   payments: {
     all: ['payments'] as const,
+    byId: (paymentId: number) => ['payments', 'by-id', paymentId] as const,
     byOrder: (serviceOrderId: number) => ['payments', 'by-order', serviceOrderId] as const,
     byCode: (transactionCode: string) => ['payments', 'by-code', transactionCode] as const,
   },

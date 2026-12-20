@@ -2,8 +2,12 @@ import { z } from 'zod';
 import { ErrorCode } from '@/shared/domain';
 import { ApiError } from '@/shared/lib';
 import {
+  AddressSuggestionListSchema,
+  type AddressSuggestionResponse,
   type AskChatbotQuestionRequest,
   AskChatbotQuestionRequestSchema,
+  type AutocompleteAddressParams,
+  AutocompleteAddressParamsSchema,
   BuyerSalePageSchema,
   type BuyerSaleResponse,
   BuyerSaleResponseSchema,
@@ -19,6 +23,8 @@ import {
   type ChatbotMessageResponse,
   type ChatbotMessagesParams,
   ChatbotMessagesParamsSchema,
+  type CompareFilmLabsParams,
+  CompareFilmLabsParamsSchema,
   type ConsignmentBookingResponse,
   ConsignmentBookingResponseSchema,
   type ConsignmentItemDetailResponse,
@@ -74,6 +80,8 @@ import {
   type FilmArchiveRollSummaryResponse,
   type FilmFormatResponse,
   FilmFormatResponseSchema,
+  type FilmLabComparisonResponse,
+  FilmLabComparisonResponseSchema,
   type FilmProcessResponse,
   FilmProcessResponseSchema,
   type FilmSimulationResponse,
@@ -84,8 +92,18 @@ import {
   ForgotPasswordRequestSchema,
   type GenerateNegativePreviewRequest,
   GenerateNegativePreviewRequestSchema,
+  type GeocodeRequest,
+  GeocodeRequestSchema,
+  type GeocodeResponse,
+  GeocodeResponseSchema,
   type LabPrintPriceTierResponse,
   LabPrintPriceTierResponseSchema,
+  type LabRecommendationCriteriaResponse,
+  LabRecommendationCriteriaResponseSchema,
+  type LabRecommendationParams,
+  LabRecommendationParamsSchema,
+  type LabRecommendationResponse,
+  LabRecommendationResponseSchema,
   LabReviewPageSchema,
   type LabReviewResponse,
   LabReviewResponseSchema,
@@ -128,6 +146,8 @@ import {
   PayoutAccountResponseSchema,
   PayoutPageSchema,
   type PayoutResponse,
+  type PlaceDetailParams,
+  PlaceDetailParamsSchema,
   PositiveIdSchema,
   type PreviewPrintOrderQuoteResponse,
   PreviewPrintOrderQuoteResponseSchema,
@@ -161,6 +181,8 @@ import {
   ResetPasswordRequestSchema,
   type ResetTokenResponse,
   ResetTokenResponseSchema,
+  type ReverseGeocodeParams,
+  ReverseGeocodeParamsSchema,
   type SaveExpertArticleRequest,
   SaveExpertArticleRequestSchema,
   type SaveFeedPostRequest,
@@ -264,6 +286,20 @@ export type FilmLinkApi = {
     params?: PublicFilmLabSearchParams,
   ) => Promise<PageResponse<PublicFilmLabSummaryResponse>>;
   readonly fetchPublicFilmLabDetail: (labId: number) => Promise<PublicFilmLabResponse>;
+  readonly comparePublicFilmLabs: (
+    params: CompareFilmLabsParams,
+  ) => Promise<FilmLabComparisonResponse>;
+  readonly autocompleteAddress: (
+    params: AutocompleteAddressParams,
+  ) => Promise<readonly AddressSuggestionResponse[]>;
+  readonly fetchPlaceDetail: (params: PlaceDetailParams) => Promise<GeocodeResponse>;
+  readonly forwardGeocodeGet: (address: string) => Promise<GeocodeResponse>;
+  readonly forwardGeocodePost: (payload: GeocodeRequest) => Promise<GeocodeResponse>;
+  readonly reverseGeocode: (params: ReverseGeocodeParams) => Promise<GeocodeResponse>;
+  readonly fetchLabRecommendations: (
+    params?: LabRecommendationParams,
+  ) => Promise<LabRecommendationResponse>;
+  readonly fetchLabRecommendationCriteria: () => Promise<LabRecommendationCriteriaResponse>;
   readonly fetchServiceOrders: (
     params?: ServiceOrderListParams,
   ) => Promise<PageResponse<ServiceOrderSummaryResponse>>;
@@ -304,6 +340,7 @@ export type FilmLinkApi = {
     payload?: CreateOrderPaymentUrlRequest,
   ) => Promise<PaymentLink>;
   readonly verifyVnpayReturn: (params: VnpayReturnQueryParams) => Promise<PaymentReturnResponse>;
+  readonly fetchPaymentById: (paymentId: number) => Promise<PaymentResponse>;
   readonly fetchPaymentsByOrder: (serviceOrderId: number) => Promise<readonly PaymentResponse[]>;
   readonly fetchPaymentByCode: (transactionCode: string) => Promise<PaymentResponse>;
   readonly fetchNotifications: (
@@ -573,6 +610,51 @@ export function createFilmLinkApi(client: HttpClient): FilmLinkApi {
       const id = PositiveIdSchema.parse(labId);
       return client.get(`/public/film-labs/${id}`, PublicFilmLabResponseSchema, { auth: false });
     },
+    comparePublicFilmLabs: (params) => {
+      const parsed = CompareFilmLabsParamsSchema.parse(params);
+      return client.get('/public/film-labs/compare', FilmLabComparisonResponseSchema, {
+        auth: false,
+        query: {
+          ids: parsed.ids.join(','),
+          ...(parsed.lat !== undefined ? { lat: parsed.lat } : {}),
+          ...(parsed.lng !== undefined ? { lng: parsed.lng } : {}),
+        },
+      });
+    },
+    autocompleteAddress: (params) => {
+      const query = AutocompleteAddressParamsSchema.parse(params);
+      return client.get('/delivery/geocoding/autocomplete', AddressSuggestionListSchema, { query });
+    },
+    fetchPlaceDetail: (params) => {
+      const parsed = PlaceDetailParamsSchema.parse(params);
+      return client.get(
+        `/delivery/geocoding/places/${encodeURIComponent(parsed.placeId)}`,
+        GeocodeResponseSchema,
+        {
+          query: parsed.sessionToken ? { sessionToken: parsed.sessionToken } : undefined,
+        },
+      );
+    },
+    forwardGeocodeGet: (address) => {
+      const query = GeocodeRequestSchema.parse({ address });
+      return client.get('/delivery/geocoding/forward', GeocodeResponseSchema, { query });
+    },
+    forwardGeocodePost: (payload) =>
+      client.post(
+        '/delivery/geocoding/forward',
+        GeocodeRequestSchema.parse(payload),
+        GeocodeResponseSchema,
+      ),
+    reverseGeocode: (params) => {
+      const query = ReverseGeocodeParamsSchema.parse(params);
+      return client.get('/delivery/geocoding/reverse', GeocodeResponseSchema, { query });
+    },
+    fetchLabRecommendations: (params) => {
+      const query = LabRecommendationParamsSchema.parse(params ?? {});
+      return client.get('/ai/lab-recommendations', LabRecommendationResponseSchema, { query });
+    },
+    fetchLabRecommendationCriteria: () =>
+      client.get('/ai/lab-recommendations/criteria', LabRecommendationCriteriaResponseSchema),
     fetchServiceOrders: (params) => {
       const query = ServiceOrderListParamsSchema.parse(params ?? {});
       return client.get('/orders', ServiceOrderSummaryPageSchema, { query });
@@ -653,6 +735,10 @@ export function createFilmLinkApi(client: HttpClient): FilmLinkApi {
         auth: false,
         query: VnpayReturnQueryParamsSchema.parse(params),
       }),
+    fetchPaymentById: (paymentId) => {
+      const id = PositiveIdSchema.parse(paymentId);
+      return client.get(`/payments/${id}`, PaymentResponseSchema);
+    },
     fetchPaymentsByOrder: (serviceOrderId) => {
       const id = PositiveIdSchema.parse(serviceOrderId);
       return client.get(`/payments/by-order/${id}`, PaymentResponseListSchema);

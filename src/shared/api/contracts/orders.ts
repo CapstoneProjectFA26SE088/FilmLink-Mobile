@@ -29,6 +29,66 @@ import {
 } from './common';
 import { OrderPaymentSummaryResponseSchema, PaymentLinkSchema } from './payments';
 
+export const FILM_TYPES = [
+  'COLOR_NEGATIVE',
+  'COLOR_REVERSAL',
+  'BW_NEGATIVE',
+  'BW_REVERSAL',
+  'MOTION_PICTURE_NEGATIVE',
+  'OTHER',
+] as const;
+export type FilmType = (typeof FILM_TYPES)[number];
+
+export const FILM_TYPE_SOURCES = ['STOCK', 'PROCESS'] as const;
+export type FilmTypeSource = (typeof FILM_TYPE_SOURCES)[number];
+
+export const FILM_ROLL_WARNING_CODES = [
+  'CROSS_PROCESS',
+  'INCOMPATIBLE_PROCESS',
+  'UNDEREXPOSED_NOT_PUSHED',
+  'FREE_TEXT_STOCK',
+] as const;
+export type FilmRollWarningCode = (typeof FILM_ROLL_WARNING_CODES)[number];
+
+export const FilmRollWarningResponseSchema = z.object({
+  code: z.enum(FILM_ROLL_WARNING_CODES),
+  message: z.string().min(1),
+});
+export type FilmRollWarningResponse = z.infer<typeof FilmRollWarningResponseSchema>;
+
+export const FilmRollCatalogItemResponseSchema = z.object({
+  id: PositiveIdSchema,
+  code: z.string().min(1),
+  displayName: z.string().min(1),
+});
+export type FilmRollCatalogItemResponse = z.infer<typeof FilmRollCatalogItemResponseSchema>;
+
+export const FilmRollStockResponseSchema = z.object({
+  id: PositiveIdSchema,
+  manufacturer: z.string().min(1),
+  name: z.string().min(1),
+  nominalIso: z.number().int().positive().nullable(),
+});
+export type FilmRollStockResponse = z.infer<typeof FilmRollStockResponseSchema>;
+
+export const FilmRollContextResponseSchema = z.object({
+  displayName: z.string().min(1),
+  filmStock: FilmRollStockResponseSchema.nullable().optional().default(null),
+  filmStockNameText: z.string().nullable().optional().default(null),
+  format: FilmRollCatalogItemResponseSchema,
+  process: FilmRollCatalogItemResponseSchema,
+  filmType: z.enum(FILM_TYPES),
+  filmTypeLabel: z.string().min(1),
+  filmTypeSource: z.enum(FILM_TYPE_SOURCES),
+  shootingIso: z.number().int().positive().nullable().optional().default(null),
+  pushPullStops: z.number().int().nullable().optional().default(null),
+  pushPullLabel: z.string().nullable().optional().default(null),
+  isoOffsetStops: z.number().nullable().optional().default(null),
+  crossProcess: z.boolean().optional().default(false),
+  warnings: z.array(FilmRollWarningResponseSchema).optional().default([]),
+});
+export type FilmRollContextResponse = z.infer<typeof FilmRollContextResponseSchema>;
+
 export const FilmRollRequestSchema = z
   .object({
     filmStockId: PositiveIdSchema.nullable().optional(),
@@ -45,6 +105,7 @@ export const FilmRollRequestSchema = z
       .max(MAX_PUSH_PULL_STOPS)
       .nullable()
       .optional(),
+    crossProcessConfirmed: z.boolean().nullable().optional(),
   })
   .superRefine((roll, ctx) => {
     const hasId = typeof roll.filmStockId === 'number';
@@ -146,6 +207,8 @@ export const OrderQuoteRollResponseSchema = z.object({
   scanOptionPriceVnd: z.number().int().nonnegative(),
   pushPullSurchargeVnd: z.number().int().nonnegative(),
   rollPriceVnd: z.number().int().nonnegative(),
+  expressSurchargeVnd: z.number().int().nonnegative().optional().default(0),
+  film: FilmRollContextResponseSchema.nullable().optional().default(null),
 });
 export type OrderQuoteRollResponse = z.infer<typeof OrderQuoteRollResponseSchema>;
 
@@ -161,6 +224,7 @@ export const PrintLineQuoteResponseSchema = z.object({
 export type PrintLineQuoteResponse = z.infer<typeof PrintLineQuoteResponseSchema>;
 
 export const ServiceOrderQuoteResponseSchema = z.object({
+  serviceTier: z.enum(ServiceTier).optional().default(ServiceTier.STANDARD),
   rolls: z.array(OrderQuoteRollResponseSchema),
   subtotalVnd: z.number().int().nonnegative(),
   expressSurchargeVnd: z.number().int().nonnegative(),
@@ -203,6 +267,7 @@ export const FilmRollResponseSchema = z.object({
   fullResolutionLink: z.string().nullable().optional().default(null),
   scanProfile: ScanProfileSchema.nullable().optional().default(null),
   scanProfileSource: z.enum(ProfileSource).nullable().optional().default(null),
+  film: FilmRollContextResponseSchema.nullable().optional().default(null),
 });
 export type FilmRollResponse = z.infer<typeof FilmRollResponseSchema>;
 
