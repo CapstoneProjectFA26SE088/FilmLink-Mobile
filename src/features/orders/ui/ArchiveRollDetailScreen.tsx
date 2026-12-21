@@ -7,6 +7,7 @@ import {
   filmLinkQueryKeys,
   SIGNED_URL_STALE_TIME_MS,
 } from '@/shared/api';
+import { isFeatureEnabled } from '@/shared/config';
 import { useDeferredMount, useRefreshOnFocus } from '@/shared/hooks';
 import {
   firstRouteParam,
@@ -157,6 +158,7 @@ function ArchivePreviewFramesSection({
   readonly onImageError: (url: string) => void;
 }) {
   const isUnperforated = (filmFormatName ?? '').includes('120');
+  const showNegativePreviewEntry = isFeatureEnabled('negativePreviewEntry');
 
   if (!isFramesReady) {
     return (
@@ -208,18 +210,20 @@ function ArchivePreviewFramesSection({
               <Text variant="caption" tone="filmMuted" mono>
                 {checksumLabel}
               </Text>
-              <Button
-                testID={`orders.archive-detail.preview-ai.${frame.id}`}
-                label="Xem thử dương bản AI"
-                size="sm"
-                variant="secondary"
-                onPress={() =>
-                  router.push({
-                    pathname: '/(modals)/negative-preview' as string,
-                    params: { scanFileId: String(frame.id) },
-                  } as Href)
-                }
-              />
+              {showNegativePreviewEntry ? (
+                <Button
+                  testID={`orders.archive-detail.preview-ai.${frame.id}`}
+                  label="Xem thử dương bản AI"
+                  size="sm"
+                  variant="secondary"
+                  onPress={() =>
+                    router.push({
+                      pathname: '/(modals)/negative-preview' as string,
+                      params: { scanFileId: String(frame.id) },
+                    } as Href)
+                  }
+                />
+              ) : null}
             </HStack>
           </ContactSheetFrame>
         );

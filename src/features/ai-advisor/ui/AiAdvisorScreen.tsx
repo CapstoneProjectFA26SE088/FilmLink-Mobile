@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { type ComponentRef, type ReactNode, useRef, useState } from 'react';
 import { type ScrollView, View } from 'react-native';
+import { isFeatureEnabled } from '@/shared/config';
 import { type AiAdvisorDraft, AiAdvisorDraftSchema, authStore, ErrorCode } from '@/shared/domain';
 import { useChatSessionHistory, useDraftPersistence } from '@/shared/hooks';
 import { hasErrorCode, useStore } from '@/shared/lib';
@@ -72,7 +73,9 @@ export function AiAdvisorScreen({ mode = 'tab', tabSwitcher }: AiAdvisorScreenPr
     accountId: user?.id ?? null,
   });
 
+  const isFilmSimulationEnabled = isFeatureEnabled('filmSimulation');
   const [studioMode, setStudioMode] = useState<AiAdvisorStudioMode>('chat');
+  const effectiveStudioMode: AiAdvisorStudioMode = isFilmSimulationEnabled ? studioMode : 'chat';
   const [liveTurns, setLiveTurns] = useState<readonly LiveChatbotTurn[]>([]);
   const [latestFallback, setLatestFallback] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -185,7 +188,7 @@ export function AiAdvisorScreen({ mode = 'tab', tabSwitcher }: AiAdvisorScreenPr
         <VStack gap="sm" className="w-full max-w-lg self-center">
           <AiAdvisorHeader
             mode={mode}
-            isChatMode={studioMode === 'chat'}
+            isChatMode={effectiveStudioMode === 'chat'}
             historyCount={sessions.length}
             historyOpen={historyOpen}
             canStartNew={activeSessionId !== null || messagesQuery.isError}
@@ -193,13 +196,15 @@ export function AiAdvisorScreen({ mode = 'tab', tabSwitcher }: AiAdvisorScreenPr
             onNewSession={handleResetSession}
           />
           {tabSwitcher}
-          <SegmentedControl<AiAdvisorStudioMode>
-            testIDPrefix="ai.studio"
-            options={AI_STUDIO_MODE_OPTIONS}
-            value={studioMode}
-            onChange={setStudioMode}
-          />
-          {studioMode === 'chat' && historyOpen ? (
+          {isFilmSimulationEnabled ? (
+            <SegmentedControl<AiAdvisorStudioMode>
+              testIDPrefix="ai.studio"
+              options={AI_STUDIO_MODE_OPTIONS}
+              value={effectiveStudioMode}
+              onChange={setStudioMode}
+            />
+          ) : null}
+          {effectiveStudioMode === 'chat' && historyOpen ? (
             <ChatHistoryPanel
               sessions={sessions}
               activeSessionId={activeSessionId}
@@ -210,7 +215,7 @@ export function AiAdvisorScreen({ mode = 'tab', tabSwitcher }: AiAdvisorScreenPr
         </VStack>
       </View>
 
-      {studioMode === 'simulation' ? (
+      {effectiveStudioMode === 'simulation' ? (
         <FilmSimulationSection
           key={user?.id ?? 'guest'}
           isAuthenticated={isAuthenticated}

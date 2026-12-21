@@ -32,3 +32,8 @@ export {
   type RuntimeApiUrlOptions,
   resolveRuntimeApiUrl,
 } from './env';
+export {
+  FEATURE_FLAGS,
+  type FeatureFlagKey,
+  isFeatureEnabled,
+} from './feature-flags';

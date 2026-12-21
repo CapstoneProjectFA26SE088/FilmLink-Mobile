@@ -1,5 +1,6 @@
 ﻿import { AiAdvisorScreen } from '@/features/ai-advisor';
 import { NegativePreviewScreen } from '@/features/negative-preview';
+import { isFeatureEnabled } from '@/shared/config';
 import { type AiWorkspaceTab, aiWorkspaceStore, setAiWorkspaceTab } from '@/shared/domain';
 import { useStore } from '@/shared/lib';
 import { SegmentedControl } from '@/shared/ui';
@@ -11,6 +12,9 @@ const AI_WORKSPACE_OPTIONS = [
 
 export default function AiWorkspaceTabScreen() {
   const activeTab = useStore(aiWorkspaceStore, (state) => state.activeTab);
+  if (!isFeatureEnabled('negativePreviewEntry')) {
+    return <AiAdvisorScreen mode="tab" />;
+  }
 
   const tabSwitcher = (
     <SegmentedControl<AiWorkspaceTab>
