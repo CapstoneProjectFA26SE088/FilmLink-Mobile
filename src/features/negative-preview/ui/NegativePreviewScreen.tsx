@@ -1,29 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useState } from 'react';
-import { Platform } from 'react-native';
-import {
-  CATALOG_STALE_TIME_MS,
-  type CreateNegativePreviewSessionData,
-  filmLinkApi,
-  filmLinkQueryKeys,
-  type GenerateNegativePreviewRequest,
-  getNegativePreviewRefetchInterval,
-  type MultipartFile,
-  type NegativePreviewSessionResponse,
-  ORDER_STALE_TIME_MS,
-  type PaymentReturnResponse,
-  SIGNED_URL_STALE_TIME_MS,
-  type SuggestedIntentChip,
-  type UnlockNegativePreviewDownloadRequest,
-} from '@/shared/api';
+import { filmLinkApi, type PaymentReturnResponse, type SuggestedIntentChip } from '@/shared/api';
 import { authStore, type NegativePreviewDraft, NegativePreviewDraftSchema } from '@/shared/domain';
 import { useDraftPersistence } from '@/shared/hooks';
 import {
   captureNegativeFromCamera,
-  describeVnpayResponseCode,
-  firstRouteParam,
-  formatVnd,
   type MediaPickOutcome,
   pickNegativeFromLibrary,
   type RawRouteParam,
@@ -31,16 +12,7 @@ import {
   saveRemotePositiveToLibrary,
   useStore,
 } from '@/shared/lib';
-import {
-  Alert,
-  Button,
-  Card,
-  DraftRecoveryBanner,
-  HStack,
-  Screen,
-  Text,
-  VStack,
-} from '@/shared/ui';
+import { DraftRecoveryBanner, Screen, VStack } from '@/shared/ui';
 import { VnpayCheckoutModal } from '@/shared/widgets';
 import {
   INITIAL_NEGATIVE_PREVIEW_DRAFT,
@@ -50,296 +22,27 @@ import {
   resolveInitialStep,
   validateIntentPrompt,
 } from '../model/negative-preview';
-import { IntentPromptStep } from './IntentPromptStep';
-import { NegativeSourceStep } from './NegativeSourceStep';
-import { PreviewResultStep } from './PreviewResultStep';
-import { PrintOrderSheetSection } from './PrintOrderSheetSection';
+import { useNegativePreviewQueries } from '../queries/useNegativePreviewQueries';
+import {
+  buildSourceDraftPatch,
+  buildUploadRequestArgs,
+  NegativePreviewAuthGate,
+  NegativePreviewHeader,
+  type NegativePreviewMode,
+  NegativePreviewStatusBanners,
+  NegativePreviewStepBody,
+  parsePositiveParam,
+  resolveVnpayOutcomeFeedback,
+} from './NegativePreviewParts';
 
-function parsePositiveParam(raw: RawRouteParam): number | null {
-  const value = firstRouteParam(raw);
-  if (!value) {
-    return null;
-  }
-  const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
-}
-
-function buildUploadRequestArgs(
-  draft: NegativePreviewDraft,
-  activeScanFileId: number | null,
-  pickedBlob: Blob | undefined,
-): {
-  readonly error?: string;
-  readonly payload?: {
-    readonly data: CreateNegativePreviewSessionData;
-    readonly file?: MultipartFile;
-  };
-} {
-  if (activeScanFileId !== null) {
-    return {
-      payload: {
-        data: { sourceType: 'ARCHIVE_SCAN_FILE', scanFileId: activeScanFileId },
-      },
-    };
-  }
-  if (!draft.localFileUri || !draft.localFileMimeType) {
-    return { error: 'Vui lòng chọn hoặc chụp ảnh âm bản trước khi phân tích.' };
-  }
-  if (Platform.OS === 'web' && !pickedBlob) {
-    return {
-      error:
-        'Trình duyệt không còn giữ dữ liệu ảnh tạm sau khi tải lại trang. Vui lòng chọn lại ảnh âm bản.',
-    };
-  }
-  return {
-    payload: {
-      data: { sourceType: 'UPLOADED_NEGATIVE' },
-      file: {
-        field: 'file',
-        uri: draft.localFileUri,
-        name: draft.localFileName ?? 'negative.jpg',
-        type: draft.localFileMimeType,
-        ...(pickedBlob ? { blob: pickedBlob } : {}),
-      },
-    },
-  };
-}
-
-function NegativePreviewAuthGate() {
-  return (
-    <VStack gap="sm">
-      <Alert
-        testID="neg-preview.auth-required"
-        tone="info"
-        message="Đăng nhập tài khoản FilmLink để chụp âm bản, xem thử dương bản AI và đặt in tại Phòng Lab."
-      />
-      <Button
-        testID="neg-preview.login"
-        label="Đăng nhập để tiếp tục"
-        variant="primary"
-        onPress={() => router.push('/(auth)/login')}
-      />
-    </VStack>
-  );
-}
-
-export type NegativePreviewMode = 'modal' | 'tab';
+export type { NegativePreviewMode };
 
 export type NegativePreviewScreenProps = {
   readonly mode?: NegativePreviewMode;
   readonly tabSwitcher?: ReactNode;
 };
 
-function NegativePreviewHeader({ mode }: { readonly mode: NegativePreviewMode }) {
-  return (
-    <HStack justify="between" align="center" gap="xs" className="pt-2">
-      <VStack gap="none" className="flex-1 min-w-0">
-        <Text variant="title">Xem thử Dương bản AI</Text>
-        <Text variant="caption" tone="muted">
-          Chuyển âm bản theo mô tả tự nhiên & đặt in Lab
-        </Text>
-      </VStack>
-      {mode === 'modal' ? (
-        <Button
-          testID="neg-preview.close"
-          label="Đóng"
-          variant="ghost"
-          size="sm"
-          onPress={() => router.back()}
-        />
-      ) : null}
-    </HStack>
-  );
-}
-
-function NegativePreviewStatusBanners({
-  displayedError,
-  noticeMessage,
-  isLoadingSession,
-  activeSessionId,
-}: {
-  readonly displayedError: string | null;
-  readonly noticeMessage: string | null;
-  readonly isLoadingSession: boolean;
-  readonly activeSessionId: number | null;
-}) {
-  return (
-    <>
-      {displayedError ? (
-        <Alert testID="neg-preview.error" tone="danger" message={displayedError} />
-      ) : null}
-      {noticeMessage ? (
-        <Alert testID="neg-preview.notice" tone="info" message={noticeMessage} />
-      ) : null}
-      {activeSessionId !== null && isLoadingSession ? (
-        <Card tone="muted">
-          <Text variant="secondary" tone="muted">
-            Đang tải phiên xem thử dương bản #{activeSessionId}...
-          </Text>
-        </Card>
-      ) : null}
-    </>
-  );
-}
-
-function NegativePreviewStepBody({
-  currentStep,
-  currentSession,
-  draft,
-  activeScanFileId,
-  pickedBlobPresent,
-  compareMode,
-  isCreatingSession,
-  isGenerating,
-  isRefreshing,
-  isUnlocking,
-  isDownloading,
-  sessions,
-  sessionsLoading,
-  sessionsError,
-  archiveRolls,
-  archiveLoading,
-  archiveError,
-  selectedArchiveRollId,
-  archiveRollDetail,
-  archiveDetailLoading,
-  onPickCamera,
-  onPickLibrary,
-  onSelectScanFile,
-  onClearSource,
-  onAnalyze,
-  onSelectHistorySession,
-  onToggleHistory,
-  onSelectArchiveRoll,
-  onToggleArchive,
-  onChangePrompt,
-  onSelectChip,
-  onGenerate,
-  onNewSession,
-  onChangeCompareMode,
-  onRefreshSession,
-  onUnlockDownload,
-  onCheckUnlock,
-  onDownloadHighRes,
-  onOpenPrint,
-  onClosePrint,
-}: {
-  readonly currentStep: ReturnType<typeof resolveInitialStep>;
-  readonly currentSession: NegativePreviewSessionResponse | undefined;
-  readonly draft: NegativePreviewDraft;
-  readonly activeScanFileId: number | null;
-  readonly pickedBlobPresent: boolean;
-  readonly compareMode: NegativeCompareMode;
-  readonly isCreatingSession: boolean;
-  readonly isGenerating: boolean;
-  readonly isRefreshing: boolean;
-  readonly isUnlocking: boolean;
-  readonly isDownloading: boolean;
-  readonly sessions: Parameters<typeof NegativeSourceStep>[0]['sessions'];
-  readonly sessionsLoading: boolean;
-  readonly sessionsError: string | null;
-  readonly archiveRolls: Parameters<typeof NegativeSourceStep>[0]['archiveRolls'];
-  readonly archiveLoading: boolean;
-  readonly archiveError: string | null;
-  readonly selectedArchiveRollId: number | null;
-  readonly archiveRollDetail: Parameters<typeof NegativeSourceStep>[0]['archiveRollDetail'];
-  readonly archiveDetailLoading: boolean;
-  readonly onPickCamera: () => void;
-  readonly onPickLibrary: () => void;
-  readonly onSelectScanFile: (scanFileId: number) => void;
-  readonly onClearSource: () => void;
-  readonly onAnalyze: () => void;
-  readonly onSelectHistorySession: (sessionId: number) => void;
-  readonly onToggleHistory: (open: boolean) => void;
-  readonly onSelectArchiveRoll: (rollId: number) => void;
-  readonly onToggleArchive: (open: boolean) => void;
-  readonly onChangePrompt: (prompt: string) => void;
-  readonly onSelectChip: (chip: SuggestedIntentChip) => void;
-  readonly onGenerate: () => void;
-  readonly onNewSession: () => void;
-  readonly onChangeCompareMode: (mode: NegativeCompareMode) => void;
-  readonly onRefreshSession: () => void;
-  readonly onUnlockDownload: () => void;
-  readonly onCheckUnlock: () => void;
-  readonly onDownloadHighRes: () => void;
-  readonly onOpenPrint: () => void;
-  readonly onClosePrint: () => void;
-}) {
-  if (currentStep === 'source') {
-    return (
-      <NegativeSourceStep
-        draft={draft}
-        activeScanFileId={activeScanFileId}
-        pickedBlobPresent={pickedBlobPresent}
-        isSubmitting={isCreatingSession}
-        onPickCamera={onPickCamera}
-        onPickLibrary={onPickLibrary}
-        onSelectScanFile={onSelectScanFile}
-        onClearSource={onClearSource}
-        onAnalyze={onAnalyze}
-        onSelectHistorySession={onSelectHistorySession}
-        sessions={sessions}
-        sessionsLoading={sessionsLoading}
-        sessionsError={sessionsError}
-        onToggleHistory={onToggleHistory}
-        archiveRolls={archiveRolls}
-        archiveLoading={archiveLoading}
-        archiveError={archiveError}
-        selectedArchiveRollId={selectedArchiveRollId}
-        onSelectArchiveRoll={onSelectArchiveRoll}
-        archiveRollDetail={archiveRollDetail}
-        archiveDetailLoading={archiveDetailLoading}
-        onToggleArchive={onToggleArchive}
-      />
-    );
-  }
-  if (!currentSession) {
-    return null;
-  }
-  if (currentStep === 'intent') {
-    return (
-      <IntentPromptStep
-        session={currentSession}
-        localFileUri={draft.localFileUri}
-        intentPrompt={draft.intentPrompt}
-        selectedStyleCode={draft.selectedStyleCode}
-        isGenerating={isGenerating}
-        onChangePrompt={onChangePrompt}
-        onSelectChip={onSelectChip}
-        onGenerate={onGenerate}
-        onNewSession={onNewSession}
-      />
-    );
-  }
-  if (currentStep === 'preview') {
-    return (
-      <PreviewResultStep
-        session={currentSession}
-        localFileUri={draft.localFileUri}
-        compareMode={compareMode}
-        onChangeCompareMode={onChangeCompareMode}
-        followUpPrompt={draft.intentPrompt}
-        onChangeFollowUpPrompt={onChangePrompt}
-        onSelectFollowUpChip={onSelectChip}
-        onRegenerate={onGenerate}
-        isRegenerating={isGenerating}
-        onRefreshSession={onRefreshSession}
-        isRefreshing={isRefreshing}
-        onNewSession={onNewSession}
-        onUnlockDownload={onUnlockDownload}
-        isUnlocking={isUnlocking}
-        onCheckUnlock={onCheckUnlock}
-        onDownloadHighRes={onDownloadHighRes}
-        isDownloading={isDownloading}
-        onOpenPrint={onOpenPrint}
-      />
-    );
-  }
-  return <PrintOrderSheetSection sessionId={currentSession.id} onClose={onClosePrint} />;
-}
-
 function NegativePreviewAuthenticatedBody() {
-  const queryClient = useQueryClient();
   const params = useLocalSearchParams<{
     scanFileId?: RawRouteParam;
     sessionId?: RawRouteParam;
@@ -362,93 +65,44 @@ function NegativePreviewAuthenticatedBody() {
   const [noticeMessage, setNoticeMessage] = useState<string | null>(null);
   const [vnpayCheckoutUrl, setVnpayCheckoutUrl] = useState<string | null>(null);
 
-  const {
-    draft,
-    hasRecoverableDraft,
-    pendingRetry,
-    lastErrorDetail,
-    lastSavedAt,
-    updateDraft,
-    restoreDraft,
-    markSubmissionFailed,
-    clearDraft,
-  } = useDraftPersistence<NegativePreviewDraft>({
+  const draftState = useDraftPersistence<NegativePreviewDraft>({
     flowKey: 'negative_preview',
     accountId: user?.id ?? null,
     schema: NegativePreviewDraftSchema,
     initialDraft: INITIAL_NEGATIVE_PREVIEW_DRAFT,
     isEmpty: isNegativePreviewDraftEmpty,
   });
+  const { draft, updateDraft, restoreDraft, markSubmissionFailed, clearDraft } = draftState;
 
   const activeSessionId = draft.sessionId ?? routeSessionId;
   const activeScanFileId = draft.scanFileId ?? routeScanFileId;
 
-  const sessionQuery = useQuery({
-    queryKey: filmLinkQueryKeys.negativePreview.session(activeSessionId ?? 0),
-    queryFn: () => filmLinkApi.fetchNegativePreviewSession(activeSessionId ?? 0),
-    enabled: activeSessionId !== null,
-    staleTime: SIGNED_URL_STALE_TIME_MS,
-    refetchInterval: (query) => getNegativePreviewRefetchInterval(query.state.data?.status),
-    refetchIntervalInBackground: false,
+  const {
+    sessionQuery,
+    sessionsListQuery,
+    archiveListQuery,
+    archiveDetailQuery,
+    createSessionMutation,
+    generateMutation,
+    unlockMutation,
+    downloadMutation,
+  } = useNegativePreviewQueries({
+    activeSessionId,
+    historyOpen,
+    archiveOpen,
+    selectedArchiveRollId,
   });
 
-  const sessionsListQuery = useQuery({
-    queryKey: filmLinkQueryKeys.negativePreview.sessions({ page: 0, size: 10 }),
-    queryFn: () => filmLinkApi.fetchNegativePreviewSessions({ page: 0, size: 10 }),
-    enabled: historyOpen,
-    staleTime: ORDER_STALE_TIME_MS,
-  });
-
-  const archiveListQuery = useQuery({
-    queryKey: filmLinkQueryKeys.archive.list({ page: 0, size: 10 }),
-    queryFn: () => filmLinkApi.fetchFilmArchive({ page: 0, size: 10 }),
-    enabled: archiveOpen,
-    staleTime: CATALOG_STALE_TIME_MS,
-  });
-
-  const archiveDetailQuery = useQuery({
-    queryKey: filmLinkQueryKeys.archive.roll(selectedArchiveRollId ?? 0),
-    queryFn: () => filmLinkApi.fetchArchiveRollDetail(selectedArchiveRollId ?? 0),
-    enabled: archiveOpen && selectedArchiveRollId !== null,
-    staleTime: SIGNED_URL_STALE_TIME_MS,
-  });
-
-  const createSessionMutation = useMutation({
-    mutationFn: ({
-      data,
-      file,
-    }: {
-      readonly data: CreateNegativePreviewSessionData;
-      readonly file?: MultipartFile;
-    }) => filmLinkApi.createNegativePreviewSession(data, file),
-  });
-
-  const generateMutation = useMutation({
-    mutationFn: ({
-      sessionId,
-      payload,
-    }: {
-      readonly sessionId: number;
-      readonly payload: GenerateNegativePreviewRequest;
-    }) => filmLinkApi.generateNegativePreview(sessionId, payload),
-  });
-
-  const unlockMutation = useMutation({
-    mutationFn: ({
-      sessionId,
-      payload,
-    }: {
-      readonly sessionId: number;
-      readonly payload: UnlockNegativePreviewDownloadRequest;
-    }) => filmLinkApi.unlockNegativePreviewDownload(sessionId, payload),
-  });
-
-  const downloadMutation = useMutation({
-    mutationFn: (sessionId: number) => filmLinkApi.fetchNegativePreviewDownload(sessionId),
-  });
-
-  const currentSession: NegativePreviewSessionResponse | undefined = sessionQuery.data;
+  const currentSession = sessionQuery.data;
   const currentStep = resolveInitialStep(currentSession, printOpen);
+
+  const resetSourceSelection = () => {
+    setActionError(null);
+    setNoticeMessage(null);
+    setRouteScanFileId(null);
+    setRouteSessionId(null);
+    removeDraftMediaFile(draft.localFileUri);
+  };
 
   const applyPickOutcome = (outcome: MediaPickOutcome) => {
     if (outcome.kind === 'cancelled') {
@@ -458,60 +112,24 @@ function NegativePreviewAuthenticatedBody() {
       setActionError(outcome.message);
       return;
     }
-    setActionError(null);
-    setNoticeMessage(null);
-    setRouteScanFileId(null);
-    setRouteSessionId(null);
+    resetSourceSelection();
     setPickedBlob(outcome.asset.blob);
-    removeDraftMediaFile(draft.localFileUri);
     updateDraft((prev) => ({
       ...prev,
-      sessionId: null,
-      sourceType: 'UPLOADED_NEGATIVE',
-      scanFileId: null,
-      localFileUri: outcome.asset.uri,
-      localFileName: outcome.asset.name,
-      localFileMimeType: outcome.asset.mimeType,
-      localFileSizeBytes: outcome.asset.sizeBytes,
+      ...buildSourceDraftPatch('uploaded', outcome.asset),
     }));
   };
 
   const handleSelectScanFile = (scanFileId: number) => {
-    setActionError(null);
-    setNoticeMessage(null);
-    setRouteScanFileId(null);
-    setRouteSessionId(null);
+    resetSourceSelection();
     setPickedBlob(undefined);
-    removeDraftMediaFile(draft.localFileUri);
-    updateDraft((prev) => ({
-      ...prev,
-      sessionId: null,
-      sourceType: 'ARCHIVE_SCAN_FILE',
-      scanFileId,
-      localFileUri: null,
-      localFileName: null,
-      localFileMimeType: null,
-      localFileSizeBytes: null,
-    }));
+    updateDraft((prev) => ({ ...prev, ...buildSourceDraftPatch('archive', { scanFileId }) }));
   };
 
   const handleClearSource = () => {
-    setActionError(null);
-    setNoticeMessage(null);
-    setRouteScanFileId(null);
-    setRouteSessionId(null);
+    resetSourceSelection();
     setPickedBlob(undefined);
-    removeDraftMediaFile(draft.localFileUri);
-    updateDraft((prev) => ({
-      ...prev,
-      sessionId: null,
-      sourceType: 'UPLOADED_NEGATIVE',
-      scanFileId: null,
-      localFileUri: null,
-      localFileName: null,
-      localFileMimeType: null,
-      localFileSizeBytes: null,
-    }));
+    updateDraft((prev) => ({ ...prev, ...buildSourceDraftPatch('clear') }));
   };
 
   const handleAnalyzeSource = async () => {
@@ -524,7 +142,6 @@ function NegativePreviewAuthenticatedBody() {
     }
     try {
       const created = await createSessionMutation.mutateAsync(requestArgs.payload);
-      queryClient.setQueryData(filmLinkQueryKeys.negativePreview.session(created.id), created);
       updateDraft((prev) => ({ ...prev, sessionId: created.id }));
     } catch (err) {
       setActionError(mapNegativePreviewApiError(err));
@@ -553,14 +170,13 @@ function NegativePreviewAuthenticatedBody() {
     setActionError(null);
     setNoticeMessage(null);
     try {
-      const updated = await generateMutation.mutateAsync({
+      await generateMutation.mutateAsync({
         sessionId: currentSession.id,
         payload: {
           intentPrompt: draft.intentPrompt.trim(),
           ...(draft.selectedStyleCode ? { styleCode: draft.selectedStyleCode } : {}),
         },
       });
-      queryClient.setQueryData(filmLinkQueryKeys.negativePreview.session(updated.id), updated);
       setCompareMode('positive');
       updateDraft((prev) => ({ ...prev, intentPrompt: '', selectedStyleCode: null }));
     } catch (err) {
@@ -595,23 +211,9 @@ function NegativePreviewAuthenticatedBody() {
   };
 
   const handleVnpayCompleted = (paymentResult: PaymentReturnResponse) => {
-    const isSuccess = paymentResult.success || paymentResult.responseCode === '00';
-    const txnSuffix = paymentResult.transactionCode
-      ? ` · Mã GD: ${paymentResult.transactionCode}`
-      : '';
-    const amountSuffix =
-      paymentResult.amountVnd !== null ? ` · ${formatVnd(paymentResult.amountVnd)}` : '';
-    if (isSuccess) {
-      setActionError(null);
-      setNoticeMessage(
-        `Thanh toán VNPay thành công${txnSuffix}${amountSuffix}. Đang đồng bộ quyền tải ảnh gốc.`,
-      );
-      return;
-    }
-    setNoticeMessage(null);
-    setActionError(
-      paymentResult.message?.trim() || describeVnpayResponseCode(paymentResult.responseCode),
-    );
+    const outcome = resolveVnpayOutcomeFeedback(paymentResult);
+    setActionError(outcome.error);
+    setNoticeMessage(outcome.notice);
   };
 
   const handleDownloadHighRes = async () => {
@@ -639,13 +241,9 @@ function NegativePreviewAuthenticatedBody() {
   };
 
   const handleNewSession = () => {
-    setActionError(null);
-    setNoticeMessage(null);
+    resetSourceSelection();
     setPrintOpen(false);
-    setRouteScanFileId(null);
-    setRouteSessionId(null);
     setPickedBlob(undefined);
-    removeDraftMediaFile(draft.localFileUri);
     createSessionMutation.reset();
     generateMutation.reset();
     void clearDraft();
@@ -658,10 +256,10 @@ function NegativePreviewAuthenticatedBody() {
     <VStack gap="md">
       <DraftRecoveryBanner
         testID="neg-preview.draft-recovery"
-        visible={hasRecoverableDraft}
-        pendingRetry={pendingRetry}
-        lastErrorDetail={lastErrorDetail}
-        lastSavedAt={lastSavedAt}
+        visible={draftState.hasRecoverableDraft}
+        pendingRetry={draftState.pendingRetry}
+        lastErrorDetail={draftState.lastErrorDetail}
+        lastSavedAt={draftState.lastSavedAt}
         onRestore={() => {
           setActionError(null);
           setRouteScanFileId(null);
@@ -670,14 +268,12 @@ function NegativePreviewAuthenticatedBody() {
         }}
         onDiscard={handleNewSession}
       />
-
       <NegativePreviewStatusBanners
         displayedError={displayedError}
         noticeMessage={noticeMessage}
         isLoadingSession={sessionQuery.isLoading}
         activeSessionId={activeSessionId}
       />
-
       <NegativePreviewStepBody
         currentStep={currentStep}
         currentSession={currentSession}
@@ -735,7 +331,6 @@ function NegativePreviewAuthenticatedBody() {
         }}
         onClosePrint={() => setPrintOpen(false)}
       />
-
       <VnpayCheckoutModal
         visible={vnpayCheckoutUrl !== null}
         paymentUrl={vnpayCheckoutUrl}
