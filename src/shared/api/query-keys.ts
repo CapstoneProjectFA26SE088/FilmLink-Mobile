@@ -90,6 +90,8 @@ export const filmLinkQueryKeys = {
     buyerSales: (params?: PaginationParams) =>
       ['consignment-private', 'buyer-sales', params ?? {}] as const,
     buyerSaleDetail: (saleId: number) => ['consignment-private', 'buyer-sale', saleId] as const,
+    pendingOffers: () => ['consignment-private', 'pending-offers'] as const,
+    group: (lifecycleGroup: string) => ['consignment-private', 'group', lifecycleGroup] as const,
   },
   negativePreview: {
     all: ['negative-preview'] as const,
@@ -131,6 +133,7 @@ export const filmLinkQueryKeys = {
   },
   community: {
     all: ['community'] as const,
+    myFeedRoot: ['community', 'my-feed'] as const,
     feedList: (params?: PublicFeedPostSearchParams) =>
       ['community', 'feed', 'list', params ?? {}] as const,
     myFeed: (params?: PaginationParams) => ['community', 'my-feed', params ?? {}] as const,
@@ -147,6 +150,8 @@ export const filmLinkQueryKeys = {
   },
   reviews: {
     all: ['reviews'] as const,
+    byOrderRoot: ['reviews', 'order'] as const,
+    mineRoot: ['reviews', 'mine'] as const,
     byOrder: (orderId: number) => ['reviews', 'order', orderId] as const,
     mine: (params?: PaginationParams) => ['reviews', 'mine', params ?? {}] as const,
     publicLabSummary: (labId: number) => ['reviews', 'public-lab', labId, 'summary'] as const,

@@ -1,0 +1,118 @@
+import {
+  type CancellationQuoteResponse,
+  CancellationQuoteResponseSchema,
+  type CancelServiceOrderRequest,
+  CancelServiceOrderRequestSchema,
+  type CreateServiceOrderRequest,
+  CreateServiceOrderRequestSchema,
+  type FilmArchiveRollResponse,
+  FilmArchiveRollResponseSchema,
+  FilmArchiveRollSummaryPageSchema,
+  type FilmArchiveRollSummaryResponse,
+  NoContentSchema,
+  type PageResponse,
+  PositiveIdSchema,
+  type ScheduleChangeAnswerRequest,
+  ScheduleChangeAnswerRequestSchema,
+  type SearchFilmArchiveParams,
+  SearchFilmArchiveParamsSchema,
+  type ServiceOrderDetailResponse,
+  ServiceOrderDetailResponseSchema,
+  type ServiceOrderListParams,
+  ServiceOrderListParamsSchema,
+  type ServiceOrderQuoteResponse,
+  ServiceOrderQuoteResponseSchema,
+  type ServiceOrderResponse,
+  ServiceOrderResponseSchema,
+  ServiceOrderSummaryPageSchema,
+  type ServiceOrderSummaryResponse,
+  type SubmitServiceOrderRequest,
+  SubmitServiceOrderRequestSchema,
+} from '../contracts';
+import type { HttpClient } from '../http';
+
+export type OrdersArchiveApi = {
+  readonly fetchServiceOrders: (
+    params?: ServiceOrderListParams,
+  ) => Promise<PageResponse<ServiceOrderSummaryResponse>>;
+  readonly fetchServiceOrderDetail: (orderId: number) => Promise<ServiceOrderDetailResponse>;
+  readonly quoteServiceOrder: (
+    payload: CreateServiceOrderRequest,
+  ) => Promise<ServiceOrderQuoteResponse>;
+  readonly createServiceOrderRequest: (
+    payload: SubmitServiceOrderRequest,
+  ) => Promise<ServiceOrderResponse>;
+  readonly answerScheduleChange: (
+    orderId: number,
+    changeId: number,
+    payload: ScheduleChangeAnswerRequest,
+  ) => Promise<undefined>;
+  readonly confirmServiceOrderReceipt: (orderId: number) => Promise<ServiceOrderDetailResponse>;
+  readonly fetchOrderCancellationQuote: (orderId: number) => Promise<CancellationQuoteResponse>;
+  readonly cancelServiceOrder: (
+    orderId: number,
+    payload: CancelServiceOrderRequest,
+  ) => Promise<ServiceOrderDetailResponse>;
+  readonly fetchFilmArchive: (
+    params?: SearchFilmArchiveParams,
+  ) => Promise<PageResponse<FilmArchiveRollSummaryResponse>>;
+  readonly fetchArchiveRollDetail: (archiveRollId: number) => Promise<FilmArchiveRollResponse>;
+};
+
+export function createOrdersArchiveApi(client: HttpClient): OrdersArchiveApi {
+  return {
+    fetchServiceOrders: (params) => {
+      const query = ServiceOrderListParamsSchema.parse(params ?? {});
+      return client.get('/orders', ServiceOrderSummaryPageSchema, { query });
+    },
+    fetchServiceOrderDetail: (orderId) => {
+      const id = PositiveIdSchema.parse(orderId);
+      return client.get(`/orders/${id}`, ServiceOrderDetailResponseSchema);
+    },
+    quoteServiceOrder: (payload) =>
+      client.post(
+        '/orders/quote',
+        CreateServiceOrderRequestSchema.parse(payload),
+        ServiceOrderQuoteResponseSchema,
+      ),
+    createServiceOrderRequest: (payload) =>
+      client.post(
+        '/orders',
+        SubmitServiceOrderRequestSchema.parse(payload),
+        ServiceOrderResponseSchema,
+      ),
+    answerScheduleChange: (orderId, changeId, payload) => {
+      const safeOrderId = PositiveIdSchema.parse(orderId);
+      const safeChangeId = PositiveIdSchema.parse(changeId);
+      return client.post(
+        `/orders/${safeOrderId}/schedule-changes/${safeChangeId}/answer`,
+        ScheduleChangeAnswerRequestSchema.parse(payload),
+        NoContentSchema,
+      );
+    },
+    confirmServiceOrderReceipt: (orderId) => {
+      const id = PositiveIdSchema.parse(orderId);
+      return client.post(`/orders/${id}/confirm-receipt`, {}, ServiceOrderDetailResponseSchema);
+    },
+    fetchOrderCancellationQuote: (orderId) => {
+      const id = PositiveIdSchema.parse(orderId);
+      return client.get(`/orders/${id}/cancellation-quote`, CancellationQuoteResponseSchema);
+    },
+    cancelServiceOrder: (orderId, payload) => {
+      const id = PositiveIdSchema.parse(orderId);
+      return client.post(
+        `/orders/${id}/cancel`,
+        CancelServiceOrderRequestSchema.parse(payload),
+        ServiceOrderDetailResponseSchema,
+      );
+    },
+    fetchFilmArchive: (params) => {
+      const query = SearchFilmArchiveParamsSchema.parse(params ?? {});
+      return client.get('/me/archive', FilmArchiveRollSummaryPageSchema, { query });
+    },
+    fetchArchiveRollDetail: (archiveRollId) => {
+      const id = PositiveIdSchema.parse(archiveRollId);
+      return client.get(`/me/archive/rolls/${id}`, FilmArchiveRollResponseSchema);
+    },
+  };
+}

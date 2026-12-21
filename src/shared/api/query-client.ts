@@ -16,9 +16,9 @@ export const PRIVATE_QUERY_ROOTS = [
   filmLinkQueryKeys.payments.all,
   filmLinkQueryKeys.payoutAccount.all,
   filmLinkQueryKeys.payouts.all,
-  ['community', 'my-feed'] as const,
-  ['reviews', 'order'] as const,
-  ['reviews', 'mine'] as const,
+  filmLinkQueryKeys.community.myFeedRoot,
+  filmLinkQueryKeys.reviews.byOrderRoot,
+  filmLinkQueryKeys.reviews.mineRoot,
 ] as const;
 
 export function purgePrivateQueryCache(queryClient: QueryClient | undefined): void {
