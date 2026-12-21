@@ -68,6 +68,13 @@
           }
         }
       ],
+      [
+        "./plugins/with-gradle-wrapper.js",
+        {
+          "version": "9.9.4",
+          "sha256": "b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b"
+        }
+      ],
       "./plugins/with-android-security.js",
       "expo-image",
       "expo-status-bar"
@@ -84,6 +91,12 @@
       "eas": {
         "projectId": "e48333ea-6408-4b87-85d5-4eb8d55d8d28"
       }
+    },
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/e48333ea-6408-4b87-85d5-4eb8d55d8d28"
     }
   }
 }

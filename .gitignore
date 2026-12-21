@@ -73,3 +73,6 @@ download/
 *.aab
 *.ipa
 *.zip
+*service-account*.json
+google-service-account*.json
+*-credentials.json
