@@ -1,4 +1,6 @@
 export {
+  buildOrderHeadline,
+  buildOrderJourney,
   buildOrderStageTimeline,
   type CancellationQuoteSummary,
   canCancelOrder,
@@ -8,10 +10,15 @@ export {
   filterOrdersByTab,
   flattenPages,
   formatCancellationQuoteSummary,
+  isOrderHalted,
   isPostReceiptCancelStatus,
   isSignedUrlExpiredError,
   mapOrderApiError,
   type OrderFilterTab,
+  type OrderHeadlineInput,
+  type OrderHeadlineOptions,
+  type OrderHeadlineResult,
+  type OrderJourneyInput,
   type OrderStageTimelineItem,
   validateCancelReason,
 } from './model/orders';

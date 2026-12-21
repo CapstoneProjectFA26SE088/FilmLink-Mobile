@@ -41,15 +41,19 @@ import {
   type BadgeTone,
   Button,
   Card,
+  FilmStrip,
   HStack,
   Icon,
   Input,
   MediaImage,
+  MiniFilmStrip,
   Text,
   VnpayCheckoutModal,
   VStack,
 } from '@/shared/ui';
 import {
+  buildOrderHeadline,
+  buildOrderJourney,
   buildOrderStageTimeline,
   canAnswerScheduleChangeOrder,
   canCancelOrder,
@@ -57,6 +61,7 @@ import {
   canPayOrder,
   computeOrderProgressPct,
   formatCancellationQuoteSummary,
+  isOrderHalted,
   isSignedUrlExpiredError,
   mapOrderApiError,
   type OrderStageTimelineItem,
@@ -419,15 +424,55 @@ function OrderDetailContent({
 }) {
   const timeline = buildOrderStageTimeline(detail.stages);
   const progressPct = computeOrderProgressPct(detail.status, detail.stages);
+  const journey = buildOrderJourney({
+    status: detail.status,
+    paymentMethod: detail.paymentMethod,
+    stages: detail.stages,
+    createdAt: detail.createdAt,
+    acceptedAt: detail.acceptedAt,
+    deliveredAt: detail.deliveredAt,
+  });
+  const headline = buildOrderHeadline({
+    status: detail.status,
+    expectedReturnAt: detail.expectedReturnAt,
+    promisedReturnAt: detail.promisedReturnAt,
+    filmHandoverMethod: detail.filmHandoverMethod,
+    outstandingVnd: detail.outstandingVnd,
+    keepNegativesAtLab: detail.keepNegativesAtLab,
+    filmReturnPending: detail.filmReturnPending,
+    stages: detail.stages,
+  });
+  const halted = isOrderHalted(detail.status);
 
   return (
     <VStack gap="sm">
+      <Card
+        testID={`orders.headline-card.${orderId}`}
+        tone={headline.isOverdue ? 'warning' : headline.isActionRequired ? 'marigold' : 'muted'}
+        className="p-3"
+      >
+        <VStack gap="xs">
+          <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+            <Text variant="secondary" className="flex-1 min-w-0">
+              {headline.title}
+            </Text>
+            {headline.isOverdue ? <Badge label="Quá hạn" tone="danger" /> : null}
+          </HStack>
+          <Text variant="caption" tone="secondary">
+            {headline.detail}
+          </Text>
+        </VStack>
+      </Card>
       <HStack justify="between" align="center" gap="xs" className="flex-wrap">
         <Text variant="secondary" className="min-w-0 shrink">
           Tiến độ xử lý
         </Text>
-        <Badge label={`${progressPct}%`} tone={progressPct === 100 ? 'success' : 'info'} />
+        <Badge
+          label={`${progressPct}%`}
+          tone={halted ? 'danger' : progressPct === 100 ? 'success' : 'info'}
+        />
       </HStack>
+      <FilmStrip testID={`orders.film-strip.${orderId}`} steps={journey} halted={halted} />
       {detail.keepNegativesAtLab ? (
         <Alert
           testID={`orders.keep-negatives.${orderId}`}
@@ -1153,13 +1198,31 @@ export const OrderCardSection = memo(function OrderCardSection({
   const outstandingVnd = detailQuery.data?.outstandingVnd ?? null;
   const payableAmount = resolvePayableAmountVnd(displayAmount, liveStatus, detailQuery.data);
   const returnAt = order.promisedReturnAt ?? order.expectedReturnAt;
+  const summaryJourney = buildOrderJourney({
+    status: liveStatus,
+    paymentMethod: detailQuery.data?.paymentMethod,
+    stages: detailQuery.data?.stages,
+    createdAt: order.createdAt,
+  });
+  const summaryHeadline = buildOrderHeadline({
+    status: liveStatus,
+    expectedReturnAt: order.expectedReturnAt,
+    promisedReturnAt: order.promisedReturnAt,
+    filmHandoverMethod: detailQuery.data?.filmHandoverMethod,
+    outstandingVnd,
+    keepNegativesAtLab: detailQuery.data?.keepNegativesAtLab,
+    filmReturnPending: detailQuery.data?.filmReturnPending,
+    stages: detailQuery.data?.stages,
+  });
 
   return (
     <Card>
       <VStack gap="sm">
         <HStack justify="between" align="center" gap="sm">
           <VStack gap="none" className="flex-1 min-w-0">
-            <Text variant="heading">{order.orderCode}</Text>
+            <Text variant="heading" mono>
+              {order.orderCode}
+            </Text>
             <Text variant="caption" tone="muted">
               {order.labName ?? 'Phòng Lab đối tác'} · {formatOrderItemsSummary(order)}
             </Text>
@@ -1171,10 +1234,25 @@ export const OrderCardSection = memo(function OrderCardSection({
         </HStack>
 
         <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+          <Text variant="secondary" className="flex-1 min-w-0" numberOfLines={1}>
+            {summaryHeadline.title}
+          </Text>
+          {summaryHeadline.isOverdue ? (
+            <Badge testID={`orders.overdue.${order.id}`} label="Quá hạn" tone="danger" />
+          ) : null}
+        </HStack>
+
+        <MiniFilmStrip
+          testID={`orders.mini-strip.${order.id}`}
+          steps={summaryJourney}
+          halted={isOrderHalted(liveStatus)}
+        />
+
+        <HStack justify="between" align="center" gap="xs" className="flex-wrap">
           <Text variant="caption" tone="secondary" className="min-w-0 shrink">
             {returnAt ? `Hẹn trả ${formatDateVn(returnAt)}` : 'Chờ lịch hẹn trả'}
           </Text>
-          <Text variant="secondary" tone="brand">
+          <Text variant="secondary" tone="brand" tabularNums>
             {formatVnd(displayAmount)}
           </Text>
         </HStack>

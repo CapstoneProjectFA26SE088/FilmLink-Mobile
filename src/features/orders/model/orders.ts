@@ -22,6 +22,18 @@ import {
   shortSha256,
 } from '@/shared/lib';
 
+export {
+  buildOrderHeadline,
+  buildOrderJourney,
+  isOrderHalted,
+  type OrderHeadlineInput,
+  type OrderHeadlineOptions,
+  type OrderHeadlineResult,
+  type OrderJourneyInput,
+  type OrderJourneyStep,
+  type OrderJourneyStepState,
+} from '@/shared/domain';
+
 export type OrderFilterTab = 'active' | 'archive' | 'all';
 
 export type OrderStageTimelineItem = {

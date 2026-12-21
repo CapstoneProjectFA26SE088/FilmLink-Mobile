@@ -20,6 +20,8 @@ import {
   Badge,
   Button,
   Card,
+  ContactSheetFrame,
+  ContactSheetGrid,
   HStack,
   IconButton,
   ImageLightboxModal,
@@ -48,7 +50,7 @@ function ArchiveMetadataCard({ detail }: { readonly detail: FilmArchiveRollRespo
   const formatTitle = detail.filmFormatName ?? 'Không xác định';
 
   return (
-    <Card tone="brand">
+    <Card tone="hero">
       <VStack gap="xs">
         <HStack justify="between" align="center" gap="xs" className="flex-wrap">
           <Badge label={`${detail.orderCode} · Cuộn #${detail.rollSequence}`} tone="brand" />
@@ -58,7 +60,7 @@ function ArchiveMetadataCard({ detail }: { readonly detail: FilmArchiveRollRespo
         <Text variant="secondary" tone="secondary">
           {detail.labName} · Khổ {formatTitle}
         </Text>
-        <Text variant="caption" tone="muted">
+        <Text variant="caption" tone="muted" mono>
           Giao file lúc {formatDateTimeVn(detail.deliveredAt)}
         </Text>
         {detail.camera || detail.lens ? (
@@ -112,6 +114,7 @@ function ArchiveFullResolutionCard({ detail }: { readonly detail: FilmArchiveRol
               testID="orders.archive-detail.full-res-url"
               variant="caption"
               tone="link"
+              mono
               selectable
             >
               {link}
@@ -142,15 +145,19 @@ function ArchiveFullResolutionCard({ detail }: { readonly detail: FilmArchiveRol
 
 function ArchivePreviewFramesSection({
   sortedPreviews,
+  filmFormatName,
   isFramesReady,
   onSelectFrame,
   onImageError,
 }: {
   readonly sortedPreviews: FilmArchiveRollResponse['previews'];
+  readonly filmFormatName: string | null;
   readonly isFramesReady: boolean;
   readonly onSelectFrame: (index: number) => void;
   readonly onImageError: (url: string) => void;
 }) {
+  const isUnperforated = (filmFormatName ?? '').includes('120');
+
   if (!isFramesReady) {
     return (
       <Card tone="muted">
@@ -170,19 +177,26 @@ function ArchivePreviewFramesSection({
     );
   }
   return (
-    <>
-      {sortedPreviews.map((frame, index) => (
-        <Card key={frame.id} tone="muted">
-          <VStack gap="xs">
+    <ContactSheetGrid
+      testID="orders.archive-detail.contact-sheet"
+      accessibilityLabel={
+        isUnperforated ? 'Bảng contact sheet phim 120' : 'Bảng contact sheet phim 35mm'
+      }
+    >
+      {sortedPreviews.map((frame, index) => {
+        const frameNo = String(frame.frameNumber).padStart(2, '0');
+        const dimensionsLabel = `${frame.widthPx}×${frame.heightPx} · ${formatFileSizeLabel(frame.sizeBytes)}`;
+        const checksumLabel = `SHA-256: ${formatSha256Short(frame.checksumSha256)}`;
+        return (
+          <ContactSheetFrame key={frame.id} unperforated={isUnperforated}>
             <HStack justify="between" align="center" gap="xs" className="flex-wrap">
-              <Badge label={`Khung #${frame.frameNumber}`} tone="neutral" />
-              <Text variant="caption" tone="muted">
-                {frame.widthPx} × {frame.heightPx} px · {formatFileSizeLabel(frame.sizeBytes)}
+              <Text variant="caption" tone="filmAccent" mono>
+                {frameNo}
+              </Text>
+              <Text variant="caption" tone="filmMuted" mono>
+                {dimensionsLabel}
               </Text>
             </HStack>
-            <Text variant="caption" tone="muted">
-              SHA-256: {formatSha256Short(frame.checksumSha256)}
-            </Text>
             <MediaImage
               testID={`orders.archive-detail.preview.${frame.id}`}
               uri={frame.url}
@@ -190,22 +204,27 @@ function ArchivePreviewFramesSection({
               onPress={() => onSelectFrame(index)}
               onError={() => onImageError(frame.url)}
             />
-            <Button
-              testID={`orders.archive-detail.preview-ai.${frame.id}`}
-              label="Xem thử dương bản AI"
-              size="sm"
-              variant="secondary"
-              onPress={() =>
-                router.push({
-                  pathname: '/(modals)/negative-preview' as string,
-                  params: { scanFileId: String(frame.id) },
-                } as Href)
-              }
-            />
-          </VStack>
-        </Card>
-      ))}
-    </>
+            <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+              <Text variant="caption" tone="filmMuted" mono>
+                {checksumLabel}
+              </Text>
+              <Button
+                testID={`orders.archive-detail.preview-ai.${frame.id}`}
+                label="Xem thử dương bản AI"
+                size="sm"
+                variant="secondary"
+                onPress={() =>
+                  router.push({
+                    pathname: '/(modals)/negative-preview' as string,
+                    params: { scanFileId: String(frame.id) },
+                  } as Href)
+                }
+              />
+            </HStack>
+          </ContactSheetFrame>
+        );
+      })}
+    </ContactSheetGrid>
   );
 }
 
@@ -269,7 +288,7 @@ export function ArchiveRollDetailScreen() {
             <VStack gap="none" className="flex-1 min-w-0">
               <Text variant="title">Lưu trữ số cuộn phim</Text>
               <Text variant="caption" tone="muted">
-                Ảnh xem trước JPEG & thông tin cuộn phim
+                Contact sheet & thông tin cuộn phim
               </Text>
             </VStack>
           </HStack>
@@ -333,6 +352,7 @@ export function ArchiveRollDetailScreen() {
             ) : null}
             <ArchivePreviewFramesSection
               sortedPreviews={sortedPreviews}
+              filmFormatName={detailQuery.data.filmFormatName}
               isFramesReady={isFramesReady}
               onSelectFrame={setLightboxIndex}
               onImageError={handlePreviewImageError}

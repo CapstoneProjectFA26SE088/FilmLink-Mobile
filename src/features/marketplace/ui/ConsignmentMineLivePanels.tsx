@@ -421,11 +421,18 @@ function SellerOfferBox({
           />
         ) : null}
         {isSellerOffer ? (
-          <Text variant="caption" tone="muted">
-            Bạn đã gửi phản đề xuất — đang chờ Film Lab phản hồi.
-          </Text>
+          <Alert
+            testID="marketplace.mine.item-awaiting-lab"
+            tone="info"
+            message="Bạn đã gửi đề xuất giá này. Đang chờ Phòng Lab phản hồi trước khi hết hạn."
+          />
         ) : (
           <VStack gap="xs">
+            <Alert
+              testID="marketplace.mine.item-awaiting-seller"
+              tone="warning"
+              message="Đề xuất đang chờ bạn phản hồi. Chấp nhận, phản đề xuất hoặc từ chối trước hạn."
+            />
             <HStack gap="xs" align="center" className="flex-wrap">
               <Button
                 testID="marketplace.mine.item-accept-offer"
