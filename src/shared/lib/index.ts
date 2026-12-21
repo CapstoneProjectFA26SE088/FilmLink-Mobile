@@ -1,4 +1,10 @@
-export { purgeAccountLocalData } from './account-cleanup';
+export {
+  ACCOUNT_LOCAL_STORES,
+  type AccountCleanupFailure,
+  type AccountCleanupResult,
+  type AccountLocalStoreEntry,
+  purgeAccountLocalData,
+} from './account-cleanup';
 export {
   CHAT_HISTORY_DIRECTORY_NAME,
   CHAT_HISTORY_MAX_SESSIONS,
@@ -55,6 +61,7 @@ export {
   toDraftAccountKey,
   type WebDraftStorageLike,
 } from './draft-storage';
+export { type FormatInitialsOptions, formatInitials } from './format-initials';
 export {
   formatDateTimeVn,
   formatDateVn,

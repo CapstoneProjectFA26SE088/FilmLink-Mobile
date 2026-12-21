@@ -77,6 +77,7 @@ export {
   type SessionListener,
   type SessionManager,
 } from './session-manager';
+export { isSignedUrlExpiredError } from './signed-url';
 export { createSingleFlight, type SingleFlight } from './single-flight';
 
 export const sessionManager = createSessionManager({

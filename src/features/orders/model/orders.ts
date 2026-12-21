@@ -1,9 +1,13 @@
-import type {
-  CancellationQuoteResponse,
-  OrderStageRecord,
-  PageResponse,
-  ServiceOrderDetailResponse,
+import {
+  type CancellationQuoteResponse,
+  isSignedUrlExpiredError,
+  type OrderStageRecord,
+  type PageResponse,
+  type ServiceOrderDetailResponse,
 } from '@/shared/api';
+
+export { isSignedUrlExpiredError };
+
 import {
   ErrorCode,
   PROCESSING_STAGE_LABELS,
@@ -231,11 +235,6 @@ export function computeOrderProgressPct(
     return 0;
   }
   return Math.round(((highestIndex + 1) / PROCESSING_STAGE_ORDER.length) * 100);
-}
-
-export function isSignedUrlExpiredError(error: unknown): boolean {
-  const problem = normalizeProblemDetail(error);
-  return problem.status === 403 && problem.errorCode === ErrorCode.STORAGE_LINK_INVALID;
 }
 
 const ORDER_ERROR_MAP: Readonly<Record<string, string>> = {

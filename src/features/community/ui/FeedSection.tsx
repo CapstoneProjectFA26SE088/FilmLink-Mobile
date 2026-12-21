@@ -12,10 +12,10 @@ import {
   FilterChipGroup,
   HStack,
   Icon,
-  ReportContentModal,
   Text,
   VStack,
 } from '@/shared/ui';
+import { ReportContentModal } from '@/shared/widgets';
 import {
   FEED_FILTER_OPTIONS,
   type FeedFilterValue,

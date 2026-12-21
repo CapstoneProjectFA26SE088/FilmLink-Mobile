@@ -1,317 +1,61 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { type ReactNode, useState } from 'react';
-import { View } from 'react-native';
-import {
-  filmLinkApi,
-  filmLinkQueryKeys,
-  ORDER_STALE_TIME_MS,
-  sessionManager,
-  type UserAccountResponse,
-} from '@/shared/api';
-import {
-  authStore,
-  checkRoleCapabilities,
-  draftStore,
-  normalizeVnPhone,
-  Role,
-  setAuthUser,
-  updateProfile,
-  validatePhoneNumber,
-  validateProfileFullName,
-} from '@/shared/domain';
+import { useState } from 'react';
+import { filmLinkApi, sessionManager } from '@/shared/api';
+import { authStore, checkRoleCapabilities, draftStore, Role, setAuthUser } from '@/shared/domain';
 import { raceTimeout, useRefreshOnFocus, useUnreadNotificationsCount } from '@/shared/hooks';
 import { pickAvatarFromLibrary, purgeAccountLocalData, useStore } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
-import {
-  Alert,
-  Badge,
-  Button,
-  Card,
-  HStack,
-  Icon,
-  IconButton,
-  type IconName,
-  type IconTone,
-  Input,
-  MediaImage,
-  MyReportsModal,
-  MyReviewsModal,
-  Screen,
-  Text,
-  VStack,
-} from '@/shared/ui';
-import {
-  extractProfileInitials,
-  mapAvatarUploadErrorMessage,
-  mapUpdateAccountErrorMessage,
-} from '../model/profile';
+import { Badge, Button, Card, HStack, Icon, IconButton, Screen, Text, VStack } from '@/shared/ui';
+import { MyReportsModal, MyReviewsModal } from '@/shared/widgets';
+import { extractProfileInitials } from '../model/profile';
+import { type ProfileUpdateValues, useProfileQueries } from '../queries/useProfileQueries';
 import { ChangePasswordCard } from './ChangePasswordCard';
 import { NotificationPreferencesCard } from './NotificationPreferencesCard';
+import { PersonalInfoFormCard, ProfileAccordionSection, ProfileHeroCard } from './ProfileSections';
 import { ProfileThemeSelector } from './ProfileThemeSelector';
 
-function ProfileHeroCard({
-  displayName,
-  displayEmail,
-  displayPhone,
-  displayInitials,
-  avatarUrl,
-  showAvatarImage,
-  isExpert,
-  isAuthenticated,
-  avatarBusy,
-  avatarError,
-  onAvatarError,
-  onUploadAvatar,
-  onRemoveAvatar,
-}: {
-  readonly displayName: string;
-  readonly displayEmail: string;
-  readonly displayPhone: string;
-  readonly displayInitials: string;
-  readonly avatarUrl: string | null;
-  readonly showAvatarImage: boolean;
-  readonly isExpert: boolean;
-  readonly isAuthenticated: boolean;
-  readonly avatarBusy: boolean;
-  readonly avatarError: string | null;
-  readonly onAvatarError: (uri: string) => void;
-  readonly onUploadAvatar: () => void;
-  readonly onRemoveAvatar: () => void;
-}) {
-  const { palette } = useTheme();
-  const hasPhone = displayPhone.trim().length > 0;
-  return (
-    <Card tone="elevated">
-      <VStack gap="sm">
-        <HStack gap="md" align="center">
-          {showAvatarImage && avatarUrl ? (
-            <MediaImage
-              testID="profile.avatar.image"
-              uri={avatarUrl}
-              accessibilityLabel={`Ảnh đại diện của ${displayName}`}
-              className="h-14 w-14 rounded-full"
-              onError={() => onAvatarError(avatarUrl)}
-            />
-          ) : (
-            <View
-              testID="profile.avatar.fallback"
-              className="h-14 w-14 items-center justify-center rounded-full border"
-              style={{ backgroundColor: palette.brandSoft, borderColor: palette.brand }}
-            >
-              <Text variant="heading" tone="brand">
-                {displayInitials}
-              </Text>
-            </View>
-          )}
-          <VStack gap="xs" className="flex-1 min-w-0">
-            <Text variant="heading" numberOfLines={1}>
-              {displayName}
-            </Text>
-            <Text variant="caption" tone="muted" numberOfLines={1}>
-              {displayEmail}
-            </Text>
-            <HStack gap="xs" align="center" className="flex-wrap">
-              <Badge
-                label={isExpert ? 'Expert' : 'Photographer'}
-                tone={isExpert ? 'brand' : 'neutral'}
-              />
-              {hasPhone ? <Badge label={displayPhone} tone="surface" /> : null}
-            </HStack>
-          </VStack>
-        </HStack>
-        <HStack gap="xs" align="center" className="flex-wrap">
-          <Button
-            testID="profile.avatar.upload"
-            label={avatarBusy ? 'Đang xử lý...' : 'Tải ảnh đại diện'}
-            size="sm"
-            variant="secondary"
-            disabled={!isAuthenticated || avatarBusy}
-            onPress={onUploadAvatar}
-          />
-          {avatarUrl ? (
-            <Button
-              testID="profile.avatar.remove"
-              label="Xóa ảnh đại diện"
-              size="sm"
-              variant="ghost"
-              disabled={!isAuthenticated || avatarBusy}
-              onPress={onRemoveAvatar}
-            />
-          ) : null}
-        </HStack>
-        {avatarError ? (
-          <Alert testID="profile.avatar.error" tone="danger" message={avatarError} />
-        ) : null}
-      </VStack>
-    </Card>
-  );
-}
-
-function ProfileAccordionSection({
-  testID,
-  title,
-  subtitle,
-  iconName,
-  iconTone,
-  expanded,
-  onToggle,
-  children,
-}: {
-  readonly testID: string;
-  readonly title: string;
-  readonly subtitle: string;
-  readonly iconName: IconName;
-  readonly iconTone: IconTone;
-  readonly expanded: boolean;
-  readonly onToggle: () => void;
-  readonly children: ReactNode;
-}) {
-  return (
-    <VStack gap="xs">
-      <Card
-        testID={testID}
-        tone={expanded ? 'elevated' : 'default'}
-        accessibilityLabel={title}
-        accessibilityState={{ expanded }}
-        onPress={onToggle}
-      >
-        <HStack justify="between" align="center" gap="sm">
-          <HStack gap="sm" align="center" className="flex-1 min-w-0">
-            <Icon name={iconName} size="md" tone={iconTone} />
-            <VStack gap="none" className="flex-1 min-w-0">
-              <Text variant="heading">{title}</Text>
-              <Text variant="caption" tone="muted" numberOfLines={1}>
-                {subtitle}
-              </Text>
-            </VStack>
-          </HStack>
-          <Icon name={expanded ? 'chevron-up' : 'chevron-down'} size="sm" tone="secondary" />
-        </HStack>
-      </Card>
-      {expanded ? children : null}
-    </VStack>
-  );
-}
-
-function PersonalInfoFormCard({
-  initialFullName,
-  initialPhoneNumber,
-  initialBio,
-  isSaving,
-  saveError,
-  savedNotice,
-  onClearFeedback,
-  onSaveProfile,
-}: {
-  readonly initialFullName: string;
-  readonly initialPhoneNumber: string;
-  readonly initialBio: string;
-  readonly isSaving: boolean;
-  readonly saveError: string | null;
-  readonly savedNotice: boolean;
-  readonly onClearFeedback: () => void;
-  readonly onSaveProfile: (values: {
-    readonly fullName: string;
-    readonly phoneNumber: string;
-    readonly bio: string;
-  }) => void;
-}) {
-  const [fullName, setFullName] = useState(initialFullName);
-  const [phoneNumber, setPhoneNumber] = useState(initialPhoneNumber);
-  const [bio, setBio] = useState(initialBio);
-  const [nameError, setNameError] = useState<string | null>(null);
-  const [phoneError, setPhoneError] = useState<string | null>(null);
-
-  const handleSave = () => {
-    const trimmedName = fullName.trim();
-    const normalizedPhone = normalizeVnPhone(phoneNumber.trim());
-    const nextNameError = validateProfileFullName(trimmedName);
-    const nextPhoneError = validatePhoneNumber(normalizedPhone, false);
-    if (nextNameError || nextPhoneError) {
-      setNameError(nextNameError);
-      setPhoneError(nextPhoneError);
-      onClearFeedback();
-      return;
-    }
-    setNameError(null);
-    setPhoneError(null);
-    onSaveProfile({
-      fullName: trimmedName,
-      phoneNumber: normalizedPhone,
-      bio: bio.trim(),
-    });
-  };
-
-  return (
-    <Card tone="muted">
-      <VStack gap="md">
-        <Input
-          testID="profile.name"
-          label="Họ và tên"
-          value={fullName}
-          onChangeText={(text) => {
-            onClearFeedback();
-            if (nameError) {
-              setNameError(null);
-            }
-            setFullName(text);
-          }}
-          error={nameError}
-        />
-        <Input
-          testID="profile.phone"
-          label="Số điện thoại"
-          value={phoneNumber}
-          onChangeText={(text) => {
-            onClearFeedback();
-            if (phoneError) {
-              setPhoneError(null);
-            }
-            setPhoneNumber(text);
-          }}
-          keyboardType="phone-pad"
-          error={phoneError}
-        />
-        <Input
-          testID="profile.bio"
-          label="Giới thiệu (Bio)"
-          value={bio}
-          onChangeText={(text) => {
-            onClearFeedback();
-            setBio(text);
-          }}
-          multiline
-        />
-        {saveError ? <Alert testID="profile.save.error" tone="danger" message={saveError} /> : null}
-        {savedNotice ? (
-          <Alert testID="profile.save.notice" tone="success" message="Đã lưu thay đổi hồ sơ." />
-        ) : null}
-        <Button
-          testID="profile.save"
-          label={isSaving ? 'Đang lưu...' : 'Lưu thay đổi'}
-          variant="primary"
-          disabled={isSaving}
-          onPress={handleSave}
-        />
-      </VStack>
-    </Card>
-  );
-}
-
 export function ProfileScreen() {
-  const queryClient = useQueryClient();
   const { preference, resolvedTheme, setPreference } = useTheme();
   const user = useStore(authStore, (state) => state.user);
   const isAuthenticated = useStore(authStore, (state) => state.isAuthenticated);
-  const accountQuery = useQuery({
-    queryKey: filmLinkQueryKeys.accounts.me(),
-    queryFn: filmLinkApi.getMyAccount,
-    staleTime: ORDER_STALE_TIME_MS,
-    enabled: isAuthenticated,
-  });
-  const accountProfile = accountQuery.data;
   const { unreadCount } = useUnreadNotificationsCount();
+
+  const [personalInfoOpen, setPersonalInfoOpen] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [myReviewsOpen, setMyReviewsOpen] = useState(false);
+  const [myReportsOpen, setMyReportsOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState(false);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [failedAvatarUri, setFailedAvatarUri] = useState<string | null>(null);
+  const [refetchedAvatarUri, setRefetchedAvatarUri] = useState<string | null>(null);
+
+  const { accountQuery, updateAccountMutation, uploadAvatarMutation, removeAvatarMutation } =
+    useProfileQueries({
+      isAuthenticated,
+      onAccountSaved: () => {
+        setSaveError(null);
+        setSavedNotice(true);
+      },
+      onAccountError: (message) => {
+        setSavedNotice(false);
+        setSaveError(message);
+      },
+      onAvatarSuccess: () => {
+        setAvatarError(null);
+        setFailedAvatarUri(null);
+        setRefetchedAvatarUri(null);
+      },
+      onAvatarRemoved: () => {
+        setAvatarError(null);
+        setFailedAvatarUri(null);
+        setRefetchedAvatarUri(null);
+      },
+      onAvatarError: setAvatarError,
+    });
+
+  const accountProfile = accountQuery.data;
 
   const handleRefresh = () => {
     if (isAuthenticated) {
@@ -330,87 +74,8 @@ export function ProfileScreen() {
     ? `${displayName} · ${displayPhone}`
     : displayName;
 
-  const [personalInfoOpen, setPersonalInfoOpen] = useState(false);
-  const [passwordOpen, setPasswordOpen] = useState(false);
-  const [myReviewsOpen, setMyReviewsOpen] = useState(false);
-  const [myReportsOpen, setMyReportsOpen] = useState(false);
-  const [loggingOut, setLoggingOut] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [savedNotice, setSavedNotice] = useState(false);
-  const [avatarError, setAvatarError] = useState<string | null>(null);
-  const [failedAvatarUri, setFailedAvatarUri] = useState<string | null>(null);
-  const [refetchedAvatarUri, setRefetchedAvatarUri] = useState<string | null>(null);
-
   const rawAvatarUrl = accountProfile?.avatarUrl ?? user?.avatarUrl ?? null;
   const showAvatarImage = Boolean(rawAvatarUrl && rawAvatarUrl !== failedAvatarUri);
-
-  const updateAccountMutation = useMutation({
-    mutationFn: (values: {
-      readonly fullName: string;
-      readonly phoneNumber: string;
-      readonly bio: string;
-    }) =>
-      filmLinkApi.updateMyAccount({
-        fullName: values.fullName,
-        phoneNumber: values.phoneNumber,
-      }),
-    onSuccess: (updated, values) => {
-      setSaveError(null);
-      setSavedNotice(true);
-      updateProfile({
-        fullName: updated.fullName,
-        phoneNumber: updated.phoneNumber ?? '',
-        bio: values.bio,
-      });
-      queryClient.setQueryData<UserAccountResponse | undefined>(
-        filmLinkQueryKeys.accounts.me(),
-        updated,
-      );
-    },
-    onError: (err) => {
-      setSavedNotice(false);
-      setSaveError(mapUpdateAccountErrorMessage(err));
-    },
-  });
-
-  const uploadAvatarMutation = useMutation({
-    mutationFn: (file: {
-      readonly uri: string;
-      readonly name: string;
-      readonly type: string;
-      readonly blob?: Blob;
-    }) => filmLinkApi.uploadMyAvatar(file),
-    onSuccess: (updated) => {
-      setAvatarError(null);
-      setFailedAvatarUri(null);
-      setRefetchedAvatarUri(null);
-      updateProfile({ avatarUrl: updated.avatarUrl ?? undefined });
-      queryClient.setQueryData<UserAccountResponse | undefined>(
-        filmLinkQueryKeys.accounts.me(),
-        updated,
-      );
-    },
-    onError: (err) => {
-      setAvatarError(mapAvatarUploadErrorMessage(err));
-    },
-  });
-
-  const removeAvatarMutation = useMutation({
-    mutationFn: () => filmLinkApi.deleteMyAvatar(),
-    onSuccess: () => {
-      setAvatarError(null);
-      setFailedAvatarUri(null);
-      setRefetchedAvatarUri(null);
-      updateProfile({ avatarUrl: undefined });
-      queryClient.setQueryData<UserAccountResponse | undefined>(
-        filmLinkQueryKeys.accounts.me(),
-        (prev) => (prev ? { ...prev, avatarUrl: null, avatarBlobKey: null } : prev),
-      );
-    },
-    onError: (err) => {
-      setAvatarError(mapAvatarUploadErrorMessage(err));
-    },
-  });
 
   const handleUploadAvatar = async () => {
     setAvatarError(null);
@@ -438,11 +103,7 @@ export function ProfileScreen() {
     }
   };
 
-  const handleSaveProfile = (values: {
-    readonly fullName: string;
-    readonly phoneNumber: string;
-    readonly bio: string;
-  }) => {
+  const handleSaveProfile = (values: ProfileUpdateValues) => {
     setSaveError(null);
     setSavedNotice(false);
     updateAccountMutation.mutate(values);
