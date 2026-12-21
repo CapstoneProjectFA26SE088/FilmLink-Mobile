@@ -1,7 +1,6 @@
 import type { Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
-import { useTheme } from '@/shared/theme';
-import { AiTabButton } from './AiTabButton';
+import { FONT_FAMILIES, useTheme } from '@/shared/theme';
 import { Icon, type IconName } from './Icon';
 
 type ScreenOptions = Extract<
@@ -23,13 +22,6 @@ export function tabScreenOptions(title: string, icon: IconName, href?: null): Sc
   };
 }
 
-export function aiTabScreenOptions(): ScreenOptions {
-  return {
-    title: 'AI',
-    tabBarButton: () => <AiTabButton />,
-  };
-}
-
 export function useTabScreenTheme(): TabsOptions {
   const { palette } = useTheme();
   return {
@@ -37,13 +29,21 @@ export function useTabScreenTheme(): TabsOptions {
     lazy: true,
     freezeOnBlur: true,
     animation: 'none',
-    tabBarShowLabel: false,
+    tabBarShowLabel: true,
     tabBarActiveTintColor: palette.brand,
-    tabBarInactiveTintColor: palette.textSecondary,
+    tabBarInactiveTintColor: palette.textMuted,
+    tabBarLabelStyle: {
+      fontFamily: FONT_FAMILIES.sansSemiBold,
+      fontSize: 10,
+      lineHeight: 12,
+    },
     tabBarStyle: {
       backgroundColor: palette.surface,
       borderTopColor: palette.border,
-      overflow: 'visible',
+      borderTopWidth: 1,
+      height: 60,
+      paddingTop: 4,
+      paddingBottom: 6,
     },
   };
 }

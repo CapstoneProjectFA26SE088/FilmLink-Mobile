@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Text as NativeText, type ViewStyle } from 'react-native';
-import { cn } from '@/shared/lib';
-import { type ThemePalette, useTheme } from '@/shared/theme';
+import { cn, triggerLightHaptic } from '@/shared/lib';
+import { FONT_FAMILIES, type ThemePalette, useTheme } from '@/shared/theme';
 import {
   AnimatedPressable,
   buildInteractiveMotionStyle,
@@ -15,9 +15,9 @@ const sizeClass = {
 } as const;
 
 const labelSizeClass = {
-  sm: 'text-xs font-semibold',
-  md: 'text-sm font-semibold',
-  lg: 'text-base font-semibold',
+  sm: 'text-xs',
+  md: 'text-sm',
+  lg: 'text-base',
 } as const;
 
 export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'danger' | 'ghost' | 'link';
@@ -43,27 +43,28 @@ type ButtonVisual = { readonly bg: string; readonly border: string; readonly tex
 function resolveButtonVisual(
   variant: ButtonVariant,
   palette: ThemePalette,
+  isDark: boolean,
   isInteractiveHighlight: boolean,
 ): ButtonVisual {
   const paletteMap: Record<ButtonVariant, ButtonVisual> = {
     primary: {
-      bg: palette.brand,
-      border: palette.brand,
+      bg: isInteractiveHighlight ? palette.brandHover : palette.brand,
+      border: isDark ? palette.borderStrong : palette.ink,
       text: palette.brandForeground,
     },
     secondary: {
-      bg: palette.brandSoft,
-      border: isInteractiveHighlight ? palette.brand : palette.brandSoft,
+      bg: isInteractiveHighlight ? palette.surfaceHover : palette.brandSoft,
+      border: isInteractiveHighlight ? palette.brand : palette.border,
       text: palette.brand,
     },
     outline: {
       bg: isInteractiveHighlight ? palette.surfaceMuted : palette.surface,
-      border: isInteractiveHighlight ? palette.brand : palette.borderStrong,
+      border: isInteractiveHighlight ? palette.ink : palette.borderStrong,
       text: palette.textPrimary,
     },
     danger: {
       bg: palette.status.errorBg,
-      border: palette.status.errorText,
+      border: palette.status.errorBorder,
       text: palette.status.errorText,
     },
     ghost: {
@@ -80,39 +81,38 @@ function resolveButtonVisual(
   return paletteMap[variant];
 }
 
-function resolveMotionNumber(
-  isPressed: boolean,
-  isHovered: boolean,
-  values: readonly [number, number, number],
-): number {
-  if (isPressed) {
-    return values[0];
+function buildAnalogElevationStyle({
+  palette,
+  isDark,
+  elevated,
+  isPressed,
+  isDisabled,
+}: {
+  readonly palette: ThemePalette;
+  readonly isDark: boolean;
+  readonly elevated: boolean;
+  readonly isPressed: boolean;
+  readonly isDisabled: boolean;
+}): ViewStyle {
+  if (isDisabled) {
+    return {};
   }
-  return isHovered ? values[1] : values[2];
-}
-
-function buildShadowMetrics(
-  brandShadowColor: string,
-  elevated: boolean,
-  isHovered: boolean,
-  isPressed: boolean,
-): ViewStyle {
-  if (elevated) {
+  const thickness = isPressed ? 1 : elevated ? 3 : 2;
+  if (isDark) {
     return {
-      minHeight: 50,
-      shadowColor: brandShadowColor,
-      shadowOffset: { width: 0, height: isPressed ? 2 : 4 },
-      shadowOpacity: resolveMotionNumber(isPressed, isHovered, [0.2, 0.34, 0.28]),
-      shadowRadius: isHovered ? 10 : 8,
-      elevation: isPressed ? 2 : 4,
+      borderColor: palette.borderStrong,
+      borderBottomWidth: thickness,
+      borderRightWidth: thickness,
     };
   }
   return {
-    shadowColor: brandShadowColor,
-    shadowOffset: { width: 0, height: isPressed ? 1 : 2 },
-    shadowOpacity: resolveMotionNumber(isPressed, isHovered, [0.12, 0.26, 0.18]),
-    shadowRadius: isHovered ? 7 : 5,
-    elevation: isPressed ? 1 : 2,
+    borderColor: palette.ink,
+    borderBottomWidth: thickness,
+    borderRightWidth: thickness,
+    shadowColor: palette.inkShadow,
+    shadowOffset: { width: isPressed ? 1 : 2, height: isPressed ? 1 : 2 },
+    shadowOpacity: isPressed ? 0.45 : 1,
+    shadowRadius: 0,
   };
 }
 
@@ -120,16 +120,18 @@ function buildButtonStyle({
   visual,
   variant,
   elevated,
-  isHovered,
   isPressed,
-  brandShadowColor,
+  isDisabled,
+  isDark,
+  palette,
 }: {
   readonly visual: ButtonVisual;
   readonly variant: ButtonVariant;
   readonly elevated: boolean;
-  readonly isHovered: boolean;
   readonly isPressed: boolean;
-  readonly brandShadowColor: string;
+  readonly isDisabled: boolean;
+  readonly isDark: boolean;
+  readonly palette: ThemePalette;
 }): ViewStyle {
   const base: ViewStyle = { backgroundColor: visual.bg, borderColor: visual.border };
   if (!elevated && variant !== 'primary') {
@@ -137,7 +139,8 @@ function buildButtonStyle({
   }
   return {
     ...base,
-    ...buildShadowMetrics(brandShadowColor, elevated, isHovered, isPressed),
+    minHeight: elevated ? 50 : undefined,
+    ...buildAnalogElevationStyle({ palette, isDark, elevated, isPressed, isDisabled }),
   };
 }
 
@@ -155,21 +158,23 @@ export function Button({
   loading = false,
   className,
 }: ButtonProps) {
-  const { palette } = useTheme();
+  const { isDark, palette } = useTheme();
   const isDisabled = disabled || loading;
   const motion = useInteractivePressState(isDisabled);
   const visual = resolveButtonVisual(
     variant,
     palette,
+    isDark,
     !isDisabled && (motion.isHovered || motion.isPressed),
   );
   const baseStyle = buildButtonStyle({
     visual,
     variant,
     elevated,
-    isHovered: motion.isHovered,
     isPressed: motion.isPressed,
-    brandShadowColor: palette.brand,
+    isDisabled,
+    isDark,
+    palette,
   });
   const motionStyle = buildInteractiveMotionStyle({
     isPressed: motion.isPressed,
@@ -181,6 +186,14 @@ export function Button({
     activeOpacity: 0.88,
   });
 
+  const handlePress = () => {
+    if (isDisabled) {
+      return;
+    }
+    triggerLightHaptic();
+    onPress();
+  };
+
   return (
     <AnimatedPressable
       testID={testID}
@@ -188,7 +201,7 @@ export function Button({
       accessibilityLabel={label}
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       disabled={isDisabled}
-      onPress={onPress}
+      onPress={handlePress}
       onPressIn={motion.pressHandlers.onPressIn}
       onPressOut={motion.pressHandlers.onPressOut}
       onHoverIn={motion.pressHandlers.onHoverIn}
@@ -207,7 +220,7 @@ export function Button({
       {!loading && icon ? icon : null}
       <NativeText
         className={cn(labelSizeClass[size], underline && 'underline')}
-        style={{ color: visual.text }}
+        style={{ color: visual.text, fontFamily: FONT_FAMILIES.sansSemiBold }}
       >
         {label}
       </NativeText>

@@ -12,6 +12,8 @@ export type CardTone =
   | 'default'
   | 'muted'
   | 'brand'
+  | 'marigold'
+  | 'hero'
   | 'elevated'
   | 'success'
   | 'warning'
@@ -83,21 +85,37 @@ export function Card({
   className,
   testID,
 }: CardProps) {
-  const { palette } = useTheme();
+  const { isDark, palette } = useTheme();
   const motion = useInteractivePressState(!onPress);
 
   const toneMap: Record<CardTone, { readonly bg: string; readonly border: string }> = {
     default: { bg: palette.surface, border: palette.border },
     muted: { bg: palette.surfaceMuted, border: palette.border },
     brand: { bg: palette.brandSoft, border: palette.brand },
+    marigold: { bg: palette.marigoldSoft, border: palette.marigold },
+    hero: { bg: palette.surface, border: isDark ? palette.borderStrong : palette.ink },
     elevated: { bg: palette.surfaceElevated, border: palette.borderStrong },
-    success: { bg: palette.status.successBg, border: palette.status.successText },
-    warning: { bg: palette.status.warningBg, border: palette.status.warningText },
-    danger: { bg: palette.status.errorBg, border: palette.status.errorText },
+    success: { bg: palette.status.successBg, border: palette.status.successBorder },
+    warning: { bg: palette.status.warningBg, border: palette.status.warningBorder },
+    danger: { bg: palette.status.errorBg, border: palette.status.errorBorder },
   };
 
   const visual = toneMap[tone];
+  const isHero = tone === 'hero';
   const cardClassName = cn('rounded-2xl border p-4', className);
+  const heroStyle = isHero
+    ? {
+        borderWidth: 1.5,
+        borderBottomWidth: 4,
+        borderRightWidth: 4,
+        borderColor: visual.border,
+        backgroundColor: visual.bg,
+        shadowColor: isDark ? palette.borderStrong : palette.inkShadow,
+        shadowOffset: { width: 3, height: 3 },
+        shadowOpacity: isDark ? 0.35 : 0.9,
+        shadowRadius: 0,
+      }
+    : { backgroundColor: visual.bg, borderColor: visual.border };
 
   if (onPress) {
     const motionStyle = buildInteractiveMotionStyle({
@@ -123,7 +141,7 @@ export function Card({
         onHoverIn={motion.pressHandlers.onHoverIn}
         onHoverOut={motion.pressHandlers.onHoverOut}
         className={cardClassName}
-        style={[{ backgroundColor: visual.bg, borderColor }, motionStyle]}
+        style={[heroStyle, { borderColor }, motionStyle]}
       >
         {children}
       </AnimatedPressable>
@@ -136,7 +154,7 @@ export function Card({
       accessibilityLabel={accessibilityLabel}
       accessibilityState={accessibilityState}
       className={cardClassName}
-      style={{ backgroundColor: visual.bg, borderColor: visual.border }}
+      style={heroStyle}
     >
       {children}
     </View>

@@ -63,6 +63,7 @@ export {
   shortSha256,
   VIETNAM_TIMEZONE,
 } from './formatters';
+export { triggerLightHaptic, triggerSelectionHaptic, triggerSuccessHaptic } from './haptics';
 export {
   ALLOWED_NEGATIVE_MIME_TYPES,
   type AllowedNegativeMimeType,

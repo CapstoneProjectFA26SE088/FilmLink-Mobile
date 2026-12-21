@@ -1,4 +1,6 @@
 export { createTimeoutFetch, DEFAULT_API_TIMEOUT_MS, raceTimeout } from './timeout';
+export { useAppBootstrap } from './useAppBootstrap';
+export { FONT_FAMILIES, useAppFonts } from './useAppFonts';
 export {
   type UseChatSessionHistoryOptions,
   type UseChatSessionHistoryResult,
