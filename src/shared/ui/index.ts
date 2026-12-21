@@ -1,8 +1,12 @@
-export { AiTabButton, type AiTabButtonProps } from './AiTabButton';
 export { Alert, type AlertProps, type AlertTone } from './Alert';
 export { AppErrorFallback, type AppErrorFallbackProps } from './AppErrorFallback';
 export { Badge, type BadgeProps, type BadgeTone } from './Badge';
-export { BrandMark, type BrandMarkProps, type BrandMarkVariant } from './BrandMark';
+export {
+  BrandMark,
+  type BrandMarkProps,
+  type BrandMarkSize,
+  type BrandMarkVariant,
+} from './BrandMark';
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './Button';
 export {
   Card,
@@ -15,6 +19,25 @@ export { Checkbox, type CheckboxProps } from './Checkbox';
 export { Divider, type DividerProps } from './Divider';
 export { DraftRecoveryBanner, type DraftRecoveryBannerProps } from './DraftRecoveryBanner';
 export { EmptyState, type EmptyStateProps } from './EmptyState';
+export {
+  FilmCanisterChip,
+  type FilmCanisterChipProps,
+  ProcessChip,
+  type ProcessChipProps,
+  resolveFilmLabelColors,
+} from './FilmCanisterChip';
+export {
+  ContactSheetFrame,
+  type ContactSheetFrameProps,
+  ContactSheetGrid,
+  type ContactSheetGridProps,
+  FilmStrip,
+  type FilmStripProps,
+  type FilmStripStep,
+  type FilmStripStepState,
+  MiniFilmStrip,
+  type MiniFilmStripProps,
+} from './FilmStrip';
 export {
   FilterChipGroup,
   type FilterChipGroupProps,
@@ -39,7 +62,6 @@ export { MediaImage, type MediaImageProps } from './MediaImage';
 export { MyReportsModal, type MyReportsModalProps } from './MyReportsModal';
 export { MyReviewsModal, type MyReviewsModalProps } from './MyReviewsModal';
 export {
-  aiTabScreenOptions,
   MODAL_SCREEN_OPTIONS,
   tabScreenOptions,
   useRootStackOptions,
@@ -64,7 +86,9 @@ export {
   type SegmentedControlProps,
   type SegmentedOption,
 } from './SegmentedControl';
+export { Skeleton, type SkeletonProps } from './Skeleton';
 export { HStack, type StackProps, VStack } from './Stack';
+export { StepProgressBar, type StepProgressBarProps } from './StepProgressBar';
 export { Text, type TextProps, type TextTone, type TextVariant } from './Text';
 export { ToggleSwitch, type ToggleSwitchProps } from './ToggleSwitch';
 export {

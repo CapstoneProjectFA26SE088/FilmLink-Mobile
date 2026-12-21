@@ -1,17 +1,27 @@
 import type { ReactNode } from 'react';
-import { Text as NativeText } from 'react-native';
+import { Text as NativeText, type TextStyle } from 'react-native';
 import { cn } from '@/shared/lib';
-import { useTheme } from '@/shared/theme';
+import { analogFilmPalette, FONT_FAMILIES, useTheme } from '@/shared/theme';
 
 const variantClass = {
-  title: 'text-2xl font-bold tracking-tight',
-  section: 'text-xl font-bold tracking-tight',
-  heading: 'text-lg font-semibold',
+  title: 'text-2xl tracking-tight',
+  section: 'text-xl tracking-tight',
+  heading: 'text-lg',
   body: 'text-base leading-relaxed',
-  secondary: 'text-sm font-medium',
-  caption: 'text-xs font-semibold tracking-wide',
-  display: 'text-4xl font-extrabold tracking-tight',
+  secondary: 'text-sm',
+  caption: 'text-xs tracking-wide',
+  display: 'text-4xl tracking-tight',
 } as const;
+
+const variantFontMap: Readonly<Record<keyof typeof variantClass, string>> = {
+  display: FONT_FAMILIES.sansBold,
+  title: FONT_FAMILIES.sansBold,
+  section: FONT_FAMILIES.sansBold,
+  heading: FONT_FAMILIES.sansSemiBold,
+  body: FONT_FAMILIES.sans,
+  secondary: FONT_FAMILIES.sansMedium,
+  caption: FONT_FAMILIES.sansSemiBold,
+};
 
 export type TextVariant = keyof typeof variantClass;
 export type TextTone =
@@ -24,13 +34,17 @@ export type TextTone =
   | 'danger'
   | 'success'
   | 'warning'
-  | 'info';
+  | 'info'
+  | 'film'
+  | 'filmAccent'
+  | 'filmMuted';
 
 export type TextProps = {
   readonly children: ReactNode;
   readonly variant?: TextVariant;
   readonly tone?: TextTone;
   readonly tabularNums?: boolean;
+  readonly mono?: boolean;
   readonly className?: string;
   readonly testID?: string;
   readonly numberOfLines?: number;
@@ -43,6 +57,7 @@ export function Text({
   variant = 'body',
   tone = 'default',
   tabularNums = false,
+  mono = false,
   className,
   testID,
   numberOfLines,
@@ -62,6 +77,15 @@ export function Text({
     success: palette.status.successText,
     warning: palette.status.warningText,
     info: palette.status.infoText,
+    film: analogFilmPalette.frameDone,
+    filmAccent: analogFilmPalette.frameNumber,
+    filmMuted: analogFilmPalette.frameUpcomingText,
+  };
+
+  const textStyle: TextStyle = {
+    color: colorMap[tone],
+    fontFamily: mono ? FONT_FAMILIES.mono : variantFontMap[variant],
+    ...(tabularNums || mono ? { fontVariant: ['tabular-nums'] } : {}),
   };
 
   return (
@@ -71,11 +95,7 @@ export function Text({
       selectable={selectable}
       accessibilityRole={accessibilityRole}
       className={cn(variantClass[variant], className)}
-      style={
-        tabularNums
-          ? { color: colorMap[tone], fontVariant: ['tabular-nums'] }
-          : { color: colorMap[tone] }
-      }
+      style={textStyle}
     >
       {children}
     </NativeText>
