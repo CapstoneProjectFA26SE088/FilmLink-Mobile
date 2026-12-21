@@ -1,227 +1,18 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import {
-  type ExpertArticleCategory,
-  type ExpertArticleKbStatus,
-  type ExpertArticleResponse,
-  filmLinkApi,
-  filmLinkQueryKeys,
-  type SaveExpertArticleRequest,
-} from '@/shared/api';
-import { MAX_EXPERT_ARTICLE_CONTENT_CHARS, MAX_EXPERT_ARTICLE_TITLE_CHARS } from '@/shared/domain';
+import { type ExpertArticleCategory, type ExpertArticleResponse, filmLinkApi } from '@/shared/api';
 import { useRefreshOnFocus } from '@/shared/hooks';
-import { formatDateTimeVn } from '@/shared/lib';
+import { Alert, type AlertTone, Button, Card, EmptyState, HStack, Text, VStack } from '@/shared/ui';
+import { mapExpertArticleErrorMessage, validateExpertArticleForm } from '../model/expert';
+import { useExpertArticlesQueries } from '../queries/useExpertArticlesQueries';
 import {
-  Alert,
-  type AlertTone,
-  Badge,
-  Button,
-  Card,
-  EmptyState,
-  FilterChipGroup,
-  HStack,
-  Input,
-  Text,
-  VStack,
-} from '@/shared/ui';
-import {
-  canSubmitArticleToKb,
-  EXPERT_ARTICLE_CATEGORY_OPTIONS,
-  getExpertArticleCategoryLabel,
-  getExpertArticleKbStatusMeta,
-  getExpertArticleStatusMeta,
-  mapExpertArticleErrorMessage,
-  validateExpertArticleForm,
-} from '../model/expert';
-
-type EditorState =
-  | { readonly mode: 'create' }
-  | { readonly mode: 'edit'; readonly articleId: number; readonly kbStatus: ExpertArticleKbStatus };
-
-function ExpertArticleEditorCard({
-  editor,
-  title,
-  category,
-  content,
-  titleError,
-  contentError,
-  formError,
-  saving,
-  onChangeTitle,
-  onChangeCategory,
-  onChangeContent,
-  onSave,
-  onCancel,
-}: {
-  readonly editor: EditorState;
-  readonly title: string;
-  readonly category: ExpertArticleCategory;
-  readonly content: string;
-  readonly titleError: string | null;
-  readonly contentError: string | null;
-  readonly formError: string | null;
-  readonly saving: boolean;
-  readonly onChangeTitle: (value: string) => void;
-  readonly onChangeCategory: (value: ExpertArticleCategory) => void;
-  readonly onChangeContent: (value: string) => void;
-  readonly onSave: () => void;
-  readonly onCancel: () => void;
-}) {
-  return (
-    <Card testID="expert.articles.editor" tone="elevated">
-      <VStack gap="md">
-        <Text variant="heading">
-          {editor.mode === 'create' ? 'Viết bài chuyên môn mới' : 'Chỉnh sửa bài viết'}
-        </Text>
-
-        {editor.mode === 'edit' && editor.kbStatus === 'APPROVED' ? (
-          <Alert
-            testID="expert.articles.kb-warning"
-            tone="warning"
-            message="Bài viết đang nằm trong Knowledge Base. Khi lưu chỉnh sửa, trạng thái KB sẽ tự động đặt lại về Chờ duyệt và tạm rời khỏi KB cho tới khi được phê duyệt lại."
-          />
-        ) : null}
-
-        <FilterChipGroup
-          testIDPrefix="expert.articles.category"
-          label="Chủ đề bài viết"
-          options={EXPERT_ARTICLE_CATEGORY_OPTIONS}
-          value={category}
-          onChange={onChangeCategory}
-        />
-
-        <Input
-          testID="expert.articles.title"
-          label="Tiêu đề bài viết"
-          required
-          helperText={`Từ 10 đến ${MAX_EXPERT_ARTICLE_TITLE_CHARS} ký tự (${title.trim().length}/${MAX_EXPERT_ARTICLE_TITLE_CHARS})`}
-          placeholder="VD: Kiểm soát nhiệt độ tráng phim C-41 chuẩn lab"
-          value={title}
-          onChangeText={onChangeTitle}
-          error={titleError}
-        />
-
-        <Input
-          testID="expert.articles.content"
-          label="Nội dung Markdown"
-          required
-          helperText={`Từ 100 đến ${MAX_EXPERT_ARTICLE_CONTENT_CHARS} ký tự (${content.trim().length}/${MAX_EXPERT_ARTICLE_CONTENT_CHARS})`}
-          placeholder="Nhập hướng dẫn kỹ thuật, thông số thuốc, lưu ý bảo quản bằng Markdown..."
-          value={content}
-          onChangeText={onChangeContent}
-          multiline
-          error={contentError}
-        />
-
-        {formError ? (
-          <Alert testID="expert.articles.form-error" tone="danger" message={formError} />
-        ) : null}
-
-        <HStack gap="xs">
-          <Button
-            testID="expert.articles.cancel"
-            label="Hủy"
-            variant="ghost"
-            size="sm"
-            onPress={onCancel}
-            className="flex-1"
-          />
-          <Button
-            testID="expert.articles.save"
-            label={editor.mode === 'create' ? 'Xuất bản bài viết' : 'Lưu thay đổi'}
-            variant="primary"
-            size="sm"
-            loading={saving}
-            onPress={onSave}
-            className="flex-1"
-          />
-        </HStack>
-      </VStack>
-    </Card>
-  );
-}
-
-function ExpertArticleCard({
-  article,
-  kbSubmitting,
-  loadingEdit,
-  onEdit,
-  onSubmitKb,
-  onRequestDelete,
-}: {
-  readonly article: ExpertArticleResponse;
-  readonly kbSubmitting: boolean;
-  readonly loadingEdit: boolean;
-  readonly onEdit: () => void;
-  readonly onSubmitKb: () => void;
-  readonly onRequestDelete: () => void;
-}) {
-  const statusMeta = getExpertArticleStatusMeta(article.status);
-  const kbMeta = getExpertArticleKbStatusMeta(article.kbStatus);
-  const kbSubmittable = canSubmitArticleToKb(article);
-
-  return (
-    <Card testID={`expert.articles.card.${article.id}`} tone="elevated">
-      <VStack gap="sm">
-        <HStack gap="xs" align="center" className="flex-wrap">
-          <Badge label={getExpertArticleCategoryLabel(article.category)} tone="brand" />
-          <Badge label={statusMeta.label} tone={statusMeta.tone} />
-          <Badge label={kbMeta.label} tone={kbMeta.tone} />
-        </HStack>
-
-        <Text variant="heading">{article.title}</Text>
-        <Text variant="secondary" tone="secondary">
-          {article.excerpt}
-        </Text>
-        <Text variant="caption" tone="muted">
-          Cập nhật: {formatDateTimeVn(article.updatedAt)} · Phiên bản v{article.version}
-        </Text>
-
-        {article.kbStatus === 'REJECTED' && article.kbRejectionReason ? (
-          <Alert
-            testID={`expert.articles.kb-rejection.${article.id}`}
-            tone="danger"
-            message={`Lý do từ chối KB: ${article.kbRejectionReason}`}
-          />
-        ) : null}
-
-        {article.status !== 'REMOVED' ? (
-          <HStack gap="xs" className="flex-wrap">
-            <Button
-              testID={`expert.articles.edit.${article.id}`}
-              label="Sửa"
-              variant="outline"
-              size="sm"
-              loading={loadingEdit}
-              onPress={onEdit}
-            />
-            <Button
-              testID={`expert.articles.submit-kb.${article.id}`}
-              label="Gửi duyệt KB"
-              variant="primary"
-              size="sm"
-              disabled={!kbSubmittable}
-              loading={kbSubmitting}
-              onPress={onSubmitKb}
-            />
-            <Button
-              testID={`expert.articles.delete.${article.id}`}
-              label="Xóa"
-              variant="ghost"
-              size="sm"
-              onPress={onRequestDelete}
-            />
-          </HStack>
-        ) : null}
-      </VStack>
-    </Card>
-  );
-}
+  ExpertArticleCard,
+  ExpertArticleEditorCard,
+  type ExpertArticleEditorState,
+} from './ExpertArticleCards';
 
 export function ExpertArticlesSection() {
-  const queryClient = useQueryClient();
   const [page, setPage] = useState(0);
-  const [editor, setEditor] = useState<EditorState | null>(null);
+  const [editor, setEditor] = useState<ExpertArticleEditorState | null>(null);
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<ExpertArticleCategory>('TUTORIAL');
   const [content, setContent] = useState('');
@@ -239,20 +30,6 @@ export function ExpertArticlesSection() {
     readonly message: string;
   } | null>(null);
 
-  const articlesQuery = useQuery({
-    queryKey: filmLinkQueryKeys.expert.myArticles({ page, size: 20 }),
-    queryFn: () => filmLinkApi.fetchMyExpertArticles({ page, size: 20 }),
-  });
-
-  useRefreshOnFocus(() => {
-    void articlesQuery.refetch();
-  });
-
-  const invalidateArticleCaches = () => {
-    void queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.expert.all });
-    void queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.community.articles() });
-  };
-
   const resetEditor = () => {
     setEditor(null);
     setTitle('');
@@ -263,67 +40,38 @@ export function ExpertArticlesSection() {
     setFormError(null);
   };
 
-  const createMutation = useMutation({
-    mutationFn: (payload: SaveExpertArticleRequest) => filmLinkApi.createExpertArticle(payload),
-    onSuccess: () => {
-      resetEditor();
-      setFeedback({ tone: 'success', message: 'Đã xuất bản bài viết mới.' });
-      invalidateArticleCaches();
-    },
-    onError: (err) => {
-      setFormError(mapExpertArticleErrorMessage(err));
-    },
-  });
+  const { articlesQuery, createMutation, updateMutation, kbMutation, deleteMutation } =
+    useExpertArticlesQueries({
+      page,
+      onCreated: () => {
+        resetEditor();
+        setFeedback({ tone: 'success', message: 'Đã xuất bản bài viết mới.' });
+      },
+      onUpdated: () => {
+        resetEditor();
+        setFeedback({ tone: 'success', message: 'Đã cập nhật nội dung bài viết.' });
+      },
+      onKbMutate: (articleId) => setSubmittingKbId(articleId),
+      onKbSettled: () => setSubmittingKbId(null),
+      onKbSubmitted: () =>
+        setFeedback({
+          tone: 'success',
+          message: 'Đã gửi bài viết vào hàng chờ duyệt Knowledge Base.',
+        }),
+      onDeleted: () => {
+        setDeleteTarget(null);
+        setFeedback({ tone: 'info', message: 'Đã gỡ bài viết khỏi danh sách hiển thị.' });
+      },
+      onFormError: setFormError,
+      onErrorFeedback: (message) => setFeedback({ tone: 'danger', message }),
+      onDeleteError: (message) => {
+        setDeleteTarget(null);
+        setFeedback({ tone: 'danger', message });
+      },
+    });
 
-  const updateMutation = useMutation({
-    mutationFn: ({
-      id,
-      payload,
-    }: {
-      readonly id: number;
-      readonly payload: SaveExpertArticleRequest;
-    }) => filmLinkApi.updateExpertArticle(id, payload),
-    onSuccess: () => {
-      resetEditor();
-      setFeedback({ tone: 'success', message: 'Đã cập nhật nội dung bài viết.' });
-      invalidateArticleCaches();
-    },
-    onError: (err) => {
-      setFormError(mapExpertArticleErrorMessage(err));
-    },
-  });
-
-  const kbMutation = useMutation({
-    mutationFn: (articleId: number) => filmLinkApi.submitExpertArticleToKb(articleId),
-    onMutate: (articleId) => {
-      setSubmittingKbId(articleId);
-    },
-    onSuccess: () => {
-      setFeedback({
-        tone: 'success',
-        message: 'Đã gửi bài viết vào hàng chờ duyệt Knowledge Base.',
-      });
-      invalidateArticleCaches();
-    },
-    onError: (err) => {
-      setFeedback({ tone: 'danger', message: mapExpertArticleErrorMessage(err) });
-    },
-    onSettled: () => {
-      setSubmittingKbId(null);
-    },
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: (articleId: number) => filmLinkApi.deleteExpertArticle(articleId),
-    onSuccess: () => {
-      setDeleteTarget(null);
-      setFeedback({ tone: 'info', message: 'Đã gỡ bài viết khỏi danh sách hiển thị.' });
-      invalidateArticleCaches();
-    },
-    onError: (err) => {
-      setDeleteTarget(null);
-      setFeedback({ tone: 'danger', message: mapExpertArticleErrorMessage(err) });
-    },
+  useRefreshOnFocus(() => {
+    void articlesQuery.refetch();
   });
 
   const handleOpenCreate = () => {
