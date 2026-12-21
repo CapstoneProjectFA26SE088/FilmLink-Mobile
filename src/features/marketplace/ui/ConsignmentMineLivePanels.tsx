@@ -80,7 +80,7 @@ import {
 
 export function usePendingConsignmentOffersQuery() {
   return useQuery({
-    queryKey: [...filmLinkQueryKeys.consignmentPrivate.all, 'pending-offers'] as const,
+    queryKey: filmLinkQueryKeys.consignmentPrivate.pendingOffers(),
     queryFn: () =>
       fetchSellerItemsByStatuses(
         [ConsignmentItemStatus.AWAITING_SELLER_CONFIRMATION, ConsignmentItemStatus.NEGOTIATING],
@@ -1510,7 +1510,7 @@ export function SellerItemsLiveCard({
   });
 
   const groupedItemsQuery = useQuery({
-    queryKey: [...filmLinkQueryKeys.consignmentPrivate.all, 'group', lifecycleGroup] as const,
+    queryKey: filmLinkQueryKeys.consignmentPrivate.group(lifecycleGroup),
     queryFn: () => fetchSellerItemsByStatuses(groupStatuses, 50),
     enabled: isMultiStatusGroup,
   });

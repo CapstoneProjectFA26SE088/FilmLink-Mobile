@@ -1,7 +1,12 @@
 import type { ExpertArticleCategory, ExpertArticleKbStatus } from '@/shared/api';
 import type { ContentStatus, PhotoFeedPost } from '@/shared/domain';
 import { ErrorCode, Role } from '@/shared/domain';
-import { getErrorMessage, hasErrorCode, normalizeProblemDetail } from '@/shared/lib';
+import {
+  formatInitials,
+  getErrorMessage,
+  hasErrorCode,
+  normalizeProblemDetail,
+} from '@/shared/lib';
 import type { BadgeTone, FilterChipOption } from '@/shared/ui';
 
 export type CommunitySection = 'feed' | 'articles';
@@ -46,14 +51,7 @@ export function buildExifSummary(
 }
 
 export function resolveAuthorInitials(displayName: string): string {
-  const parts = displayName.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) {
-    return 'FL';
-  }
-  if (parts.length === 1) {
-    return parts[0]?.slice(0, 2).toUpperCase() ?? 'FL';
-  }
-  return `${parts[0]?.[0] ?? ''}${parts[parts.length - 1]?.[0] ?? ''}`.toUpperCase();
+  return formatInitials(displayName, { singleWordMode: 'two-chars', locale: 'en-US' });
 }
 
 export function getRoleBadgeMeta(role: Role): {

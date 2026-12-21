@@ -1,5 +1,6 @@
 import { ErrorCode, validateChangePasswordInput } from '@/shared/domain';
 import {
+  formatInitials,
   getErrorMessage,
   hasErrorCode,
   isNetworkError,
@@ -15,21 +16,7 @@ export const THEME_OPTIONS: readonly { readonly value: ThemePreference; readonly
   ];
 
 export function extractProfileInitials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) {
-    return 'FL';
-  }
-  const firstWord = words[0];
-  if (!firstWord) {
-    return 'FL';
-  }
-  const firstChar = Array.from(firstWord)[0] ?? '';
-  if (words.length === 1) {
-    return firstChar.toLocaleUpperCase('vi-VN') || 'FL';
-  }
-  const lastWord = words[words.length - 1] ?? '';
-  const lastChar = Array.from(lastWord)[0] ?? '';
-  return `${firstChar}${lastChar}`.toLocaleUpperCase('vi-VN') || 'FL';
+  return formatInitials(name);
 }
 
 export function describeThemeOption(preference: ThemePreference): string {
