@@ -16,13 +16,7 @@ import {
 } from '@/shared/domain';
 import { useStore } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
-import { Alert } from './Alert';
-import { Button } from './Button';
-import { Card } from './Card';
-import { IconButton } from './IconButton';
-import { Input } from './Input';
-import { HStack, VStack } from './Stack';
-import { Text } from './Text';
+import { Alert, Button, Card, HStack, IconButton, Input, Text, VStack } from '@/shared/ui';
 
 export type ReportContentModalProps = {
   readonly visible: boolean;

@@ -16,14 +16,7 @@ import {
   sanitizeVnpayCheckoutUrl,
 } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
-import { Alert } from './Alert';
-import { Badge } from './Badge';
-import { Button } from './Button';
-import { Card } from './Card';
-import { Icon } from './Icon';
-import { IconButton } from './IconButton';
-import { HStack, VStack } from './Stack';
-import { Text } from './Text';
+import { Alert, Badge, Button, Card, HStack, Icon, IconButton, Text, VStack } from '@/shared/ui';
 
 export type VnpayCheckoutModalProps = {
   readonly visible: boolean;

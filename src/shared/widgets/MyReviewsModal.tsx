@@ -6,16 +6,19 @@ import { filmLinkApi, filmLinkQueryKeys, type LabReviewResponse } from '@/shared
 import { authStore } from '@/shared/domain';
 import { formatDateTimeVn, getErrorMessage, useStore } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
-import { Alert } from './Alert';
-import { Badge } from './Badge';
-import { Button } from './Button';
-import { Card } from './Card';
-import { EmptyState } from './EmptyState';
-import { Icon } from './Icon';
-import { IconButton } from './IconButton';
-import { PhotoGallery } from './PhotoGallery';
-import { HStack, VStack } from './Stack';
-import { Text } from './Text';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  HStack,
+  Icon,
+  IconButton,
+  PhotoGallery,
+  Text,
+  VStack,
+} from '@/shared/ui';
 
 export type MyReviewsModalProps = {
   readonly visible: boolean;

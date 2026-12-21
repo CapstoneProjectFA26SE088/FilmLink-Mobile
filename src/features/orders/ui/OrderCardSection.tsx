@@ -48,9 +48,9 @@ import {
   MediaImage,
   MiniFilmStrip,
   Text,
-  VnpayCheckoutModal,
   VStack,
 } from '@/shared/ui';
+import { VnpayCheckoutModal } from '@/shared/widgets';
 import {
   buildOrderHeadline,
   buildOrderJourney,

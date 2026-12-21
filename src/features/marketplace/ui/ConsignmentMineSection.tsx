@@ -25,9 +25,9 @@ import {
   HStack,
   Input,
   Text,
-  VnpayCheckoutModal,
   VStack,
 } from '@/shared/ui';
+import { VnpayCheckoutModal } from '@/shared/widgets';
 import {
   CONSIGNMENT_MINE_SECTION_FILTERS,
   type ConsignmentMineSectionFilter,

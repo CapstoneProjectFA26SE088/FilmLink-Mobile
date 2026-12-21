@@ -35,12 +35,11 @@ import {
   type IconTone,
   Input,
   MediaImage,
-  MyReportsModal,
-  MyReviewsModal,
   Screen,
   Text,
   VStack,
 } from '@/shared/ui';
+import { MyReportsModal, MyReviewsModal } from '@/shared/widgets';
 import {
   extractProfileInitials,
   mapAvatarUploadErrorMessage,

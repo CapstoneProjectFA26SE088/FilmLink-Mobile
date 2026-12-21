@@ -8,7 +8,7 @@ import {
   type LabReviewSummaryResponse,
 } from '@/shared/api';
 import { authStore, type ReportableContentType } from '@/shared/domain';
-import { formatDateTimeVn, formatDateVn, useStore } from '@/shared/lib';
+import { formatDateTimeVn, formatDateVn, formatInitials, useStore } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
 import {
   Alert,
@@ -22,21 +22,14 @@ import {
   Icon,
   MediaImage,
   PhotoGallery,
-  ReportContentModal,
   Text,
   VStack,
 } from '@/shared/ui';
+import { ReportContentModal } from '@/shared/widgets';
 import { mapServiceApiError } from '../model/services';
 
 function resolveReviewerInitials(displayName: string): string {
-  const parts = displayName.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) {
-    return 'FL';
-  }
-  if (parts.length === 1) {
-    return parts[0]?.slice(0, 2).toUpperCase() ?? 'FL';
-  }
-  return `${parts[0]?.[0] ?? ''}${parts[parts.length - 1]?.[0] ?? ''}`.toUpperCase();
+  return formatInitials(displayName, { singleWordMode: 'two-chars', locale: 'en-US' });
 }
 
 type RatingFilterValue = 'all' | '5' | '4' | '3' | '2' | '1';

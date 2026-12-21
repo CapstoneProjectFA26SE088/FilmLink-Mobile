@@ -39,9 +39,9 @@ import {
   HStack,
   Screen,
   Text,
-  VnpayCheckoutModal,
   VStack,
 } from '@/shared/ui';
+import { VnpayCheckoutModal } from '@/shared/widgets';
 import {
   INITIAL_NEGATIVE_PREVIEW_DRAFT,
   isNegativePreviewDraftEmpty,

@@ -1,16 +1,8 @@
 import { useState } from 'react';
 import { authStore } from '@/shared/domain';
 import { useStore } from '@/shared/lib';
-import {
-  Button,
-  HStack,
-  Icon,
-  MyReportsModal,
-  Screen,
-  SegmentedControl,
-  Text,
-  VStack,
-} from '@/shared/ui';
+import { Button, HStack, Icon, Screen, SegmentedControl, Text, VStack } from '@/shared/ui';
+import { MyReportsModal } from '@/shared/widgets';
 import type { CommunitySection } from '../model/community';
 import { FeedSection } from './FeedSection';
 import { PublicArticlesSection } from './PublicArticlesSection';

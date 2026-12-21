@@ -21,12 +21,12 @@ import {
   EmptyState,
   HStack,
   Icon,
-  MyReviewsModal,
   SegmentedControl,
   Text,
   VirtualizedScreenList,
   VStack,
 } from '@/shared/ui';
+import { MyReviewsModal } from '@/shared/widgets';
 import {
   countOrdersByTab,
   filterOrdersByTab,

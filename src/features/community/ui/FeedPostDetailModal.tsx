@@ -24,10 +24,10 @@ import {
   Input,
   MediaImage,
   PhotoGallery,
-  ReportContentModal,
   Text,
   VStack,
 } from '@/shared/ui';
+import { ReportContentModal } from '@/shared/widgets';
 import {
   getRoleBadgeMeta,
   MAX_FEED_COMMENT_CHARS,
