@@ -11,28 +11,42 @@ import {
 } from '@/shared/api';
 import {
   authStore,
+  buildOrderHeadline,
+  buildOrderJourney,
   checkRoleCapabilities,
+  isOrderHalted,
   Role,
   SERVICE_ORDER_STATUS_LABELS,
   ServiceOrderType,
 } from '@/shared/domain';
 import { useRefreshOnFocus, useUnreadNotificationsCount } from '@/shared/hooks';
 import { formatVnd, useStore } from '@/shared/lib';
+import { filmProcessColors } from '@/shared/theme';
 import {
   Alert,
   Badge,
+  BrandMark,
   Button,
   Card,
   HStack,
   Icon,
   IconButton,
+  MiniFilmStrip,
+  ProcessChip,
   Screen,
   Text,
   VStack,
 } from '@/shared/ui';
 import { extractFirstName, mapHomeApiError, summarizeDashboardOrders } from '../model/home';
 
-function HomeHeader({
+const POPULAR_PROCESS_CHIPS = [
+  { key: 'C41', label: 'C-41', color: filmProcessColors.C41 },
+  { key: 'BW', label: 'B&W', color: filmProcessColors.BW },
+  { key: 'E6', label: 'E-6', color: filmProcessColors.E6 },
+  { key: 'ECN2', label: 'ECN-2', color: filmProcessColors.ECN2 },
+] as const;
+
+function HomeHeroCard({
   firstName,
   isExpert,
   unreadCount,
@@ -44,44 +58,32 @@ function HomeHeader({
   readonly onOpenNotifications: () => void;
 }) {
   return (
-    <HStack justify="between" align="center" gap="xs" className="flex-wrap pt-2">
-      <VStack gap="none" className="min-w-0 shrink">
-        <Text variant="title">Chào {firstName}</Text>
-        <Text variant="caption" tone="muted">
-          Không gian nhiếp ảnh phim FilmLink
-        </Text>
-      </VStack>
-      <HStack gap="xs" align="center">
-        <Badge
-          label={isExpert ? 'Chuyên gia' : 'Nhiếp ảnh gia'}
-          tone={isExpert ? 'brand' : 'neutral'}
-          icon={
-            <Icon
-              name={isExpert ? 'sparkles' : 'camera-outline'}
-              size="xs"
-              tone={isExpert ? 'brand' : 'secondary'}
-            />
-          }
-        />
-        <IconButton
-          testID="home.open-notifications"
-          icon="notifications-outline"
-          badgeCount={unreadCount}
-          accessibilityLabel={
-            unreadCount > 0 ? `Mở thông báo, ${unreadCount} chưa đọc` : 'Mở thông báo'
-          }
-          onPress={onOpenNotifications}
-        />
-      </HStack>
-    </HStack>
-  );
-}
-
-function HomeRoleCard({ isExpert }: { readonly isExpert: boolean }) {
-  return (
-    <Card tone={isExpert ? 'brand' : 'muted'}>
+    <Card tone="hero" testID="home.hero">
       <VStack gap="sm">
-        <HStack justify="between" align="center">
+        <HStack justify="between" align="center" gap="xs">
+          <HStack gap="sm" align="center" className="min-w-0 flex-1">
+            <BrandMark testID="home.brand-mark" size="sm" variant="tile" />
+            <VStack gap="none" className="min-w-0 flex-1">
+              <Text variant="title" numberOfLines={1}>
+                Chào {firstName}
+              </Text>
+              <Text variant="caption" tone="muted">
+                Sổ ảnh phim FilmLink
+              </Text>
+            </VStack>
+          </HStack>
+          <IconButton
+            testID="home.open-notifications"
+            icon="notifications-outline"
+            badgeCount={unreadCount}
+            accessibilityLabel={
+              unreadCount > 0 ? `Mở thông báo, ${unreadCount} chưa đọc` : 'Mở thông báo'
+            }
+            onPress={onOpenNotifications}
+          />
+        </HStack>
+
+        <HStack justify="between" align="center" gap="xs" className="flex-wrap">
           <Badge
             label={isExpert ? 'Chuyên gia Nhiếp ảnh' : 'Nhiếp ảnh gia'}
             tone={isExpert ? 'brand' : 'neutral'}
@@ -93,23 +95,72 @@ function HomeRoleCard({ isExpert }: { readonly isExpert: boolean }) {
               />
             }
           />
+          {!isExpert ? (
+            <Button
+              testID="home.open-upgrade"
+              label="Nâng cấp Chuyên gia"
+              variant="link"
+              size="sm"
+              underline
+              className="px-0"
+              onPress={() => router.push('/(modals)/expert-upgrade')}
+            />
+          ) : null}
         </HStack>
-        <Text variant="heading">
-          {isExpert
-            ? 'Đã mở khóa Expert Studio, Thư viện kiến thức & Tổ chức Workshop'
-            : 'Nâng cấp Chuyên gia để xuất bản cẩm nang & tổ chức Workshop'}
-        </Text>
-        {!isExpert ? (
+
+        <HStack gap="sm">
           <Button
-            testID="home.open-upgrade"
-            label="Nộp hồ sơ Chuyên gia"
+            testID="home.open-community"
+            label="Cộng đồng"
+            variant="outline"
+            size="sm"
+            className="flex-1"
+            icon={<Icon name="people-outline" size="xs" tone="default" />}
+            onPress={() => router.push('/(tabs)/community')}
+          />
+          <Button
+            testID="home.open-ai"
+            label="Trợ lý AI"
             variant="secondary"
             size="sm"
-            onPress={() => router.push('/(modals)/expert-upgrade')}
+            className="flex-1"
+            icon={<Icon name="sparkles" size="xs" tone="brand" />}
+            onPress={() => router.push('/(tabs)/ai')}
+          />
+        </HStack>
+        {isExpert ? (
+          <Button
+            testID="home.open-expert"
+            label="Expert Studio"
+            variant="outline"
+            size="sm"
+            icon={<Icon name="calendar-outline" size="xs" tone="default" />}
+            onPress={() => router.push('/(tabs)/expert')}
           />
         ) : null}
       </VStack>
     </Card>
+  );
+}
+
+function HomeProcessChipsRow() {
+  return (
+    <VStack gap="xs">
+      <Text variant="caption" tone="muted">
+        Quy trình tráng phổ biến
+      </Text>
+      <HStack gap="xs" className="flex-wrap">
+        {POPULAR_PROCESS_CHIPS.map((chip) => (
+          <ProcessChip
+            key={chip.key}
+            testID={`home.process.${chip.key.toLowerCase()}`}
+            label={chip.label}
+            color={chip.color}
+            onPress={() => router.push('/(tabs)/services')}
+          />
+        ))}
+      </HStack>
+    </VStack>
   );
 }
 
@@ -130,7 +181,7 @@ function HomeOrderMetricsRow({
             </Text>
             <Icon name="time-outline" size="xs" tone="brand" />
           </HStack>
-          <Text variant="title" tone="brand">
+          <Text variant="title" tone="brand" tabularNums>
             {activeOrdersCount}
           </Text>
         </VStack>
@@ -143,7 +194,7 @@ function HomeOrderMetricsRow({
             </Text>
             <Icon name="cloud-done-outline" size="xs" tone="success" />
           </HStack>
-          <Text variant="title" tone="success">
+          <Text variant="title" tone="success" tabularNums>
             {completedOrdersCount}
           </Text>
         </VStack>
@@ -163,25 +214,46 @@ function formatActiveOrderSummary(order: ServiceOrderSummaryResponse): string {
 
 function HomeActiveOrderCard({ order }: { readonly order: ServiceOrderSummaryResponse }) {
   const displayAmount = order.finalTotalVnd ?? order.estimatedTotalVnd;
+  const journey = buildOrderJourney({ status: order.status, createdAt: order.createdAt });
+  const headline = buildOrderHeadline({
+    status: order.status,
+    expectedReturnAt: order.expectedReturnAt,
+    promisedReturnAt: order.promisedReturnAt,
+  });
 
   return (
-    <Card tone="elevated">
+    <Card tone={headline.isOverdue ? 'warning' : 'elevated'}>
       <VStack gap="sm">
         <HStack justify="between" align="center" gap="xs" className="flex-wrap">
           <HStack gap="xs" align="center" className="min-w-0 shrink">
             <Icon name="sync-outline" size="sm" tone="brand" />
-            <Text variant="secondary" tone="brand" className="min-w-0 shrink">
-              Đơn đang xử lý: {order.orderCode}
+            <Text variant="secondary" tone="brand" mono className="min-w-0 shrink">
+              {order.orderCode}
             </Text>
           </HStack>
-          <Badge label={SERVICE_ORDER_STATUS_LABELS[order.status]} tone="info" />
+          <Badge
+            label={headline.isOverdue ? 'Quá hạn' : SERVICE_ORDER_STATUS_LABELS[order.status]}
+            tone={headline.isOverdue ? 'danger' : 'info'}
+          />
         </HStack>
-        <Text variant="heading">{order.labName ?? 'Phòng Lab đối tác'}</Text>
+        <VStack gap="none">
+          <Text variant="heading" numberOfLines={1}>
+            {headline.title}
+          </Text>
+          <Text variant="caption" tone="muted">
+            {order.labName ?? 'Phòng Lab đối tác'}
+          </Text>
+        </VStack>
+        <MiniFilmStrip
+          testID="home.active-order.strip"
+          steps={journey}
+          halted={isOrderHalted(order.status)}
+        />
         <HStack justify="between" align="center" gap="xs" className="flex-wrap">
           <Text variant="caption" tone="secondary" className="min-w-0 shrink">
             {formatActiveOrderSummary(order)}
           </Text>
-          <Text variant="secondary" tone="brand">
+          <Text variant="secondary" tone="brand" tabularNums>
             {formatVnd(displayAmount)}
           </Text>
         </HStack>
@@ -222,7 +294,7 @@ function HomeFeaturedLabCard({
           {lab.district}, {lab.province}
         </Text>
         <HStack justify="between" align="center" gap="xs" className="flex-wrap pt-2">
-          <Text variant="secondary" tone="brand" className="min-w-0 shrink">
+          <Text variant="secondary" tone="brand" tabularNums className="min-w-0 shrink">
             Từ {formatVnd(lab.minPriceVnd)}
           </Text>
           <Button
@@ -299,41 +371,18 @@ export function HomeScreen() {
       refreshing={labsQuery.isRefetching || (isAuthenticated && ordersQuery.isRefetching)}
       onRefresh={handleRefresh}
     >
-      <VStack gap="md">
-        <HomeHeader
+      <VStack gap="md" className="pt-2">
+        <HomeHeroCard
           firstName={firstName}
           isExpert={isExpert}
           unreadCount={unreadCount}
           onOpenNotifications={() => router.push('/notifications')}
         />
-        <HomeRoleCard isExpert={isExpert} />
+        <HomeProcessChipsRow />
         <HomeOrderMetricsRow
           activeOrdersCount={activeOrdersCount}
           completedOrdersCount={completedOrdersCount}
         />
-
-        <HStack gap="sm">
-          <Button
-            testID="home.open-ai"
-            label="Trợ lý AI"
-            variant="secondary"
-            size="sm"
-            className="flex-1"
-            icon={<Icon name="sparkles" size="xs" tone="brand" />}
-            onPress={() => router.push('/(tabs)/ai')}
-          />
-          {isExpert ? (
-            <Button
-              testID="home.open-expert"
-              label="Expert Studio"
-              variant="outline"
-              size="sm"
-              className="flex-1"
-              icon={<Icon name="calendar-outline" size="xs" tone="default" />}
-              onPress={() => router.push('/(tabs)/expert')}
-            />
-          ) : null}
-        </HStack>
 
         {activeError ? (
           <VStack gap="sm">

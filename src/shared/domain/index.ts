@@ -77,6 +77,18 @@ export {
   SUGGESTED_PROMPTS,
 } from './options';
 export {
+  buildOrderHeadline,
+  buildOrderJourney,
+  isOrderHalted,
+  type OrderHeadlineInput,
+  type OrderHeadlineOptions,
+  type OrderHeadlineResult,
+  type OrderJourneyInput,
+  type OrderJourneyStageLike,
+  type OrderJourneyStep,
+  type OrderJourneyStepState,
+} from './order-journey';
+export {
   type AiWorkspaceStoreState,
   type AiWorkspaceTab,
   type AuthStoreState,

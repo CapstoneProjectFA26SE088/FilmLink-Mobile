@@ -12,6 +12,7 @@ import {
   Alert,
   Button,
   Card,
+  FilmCanisterChip,
   HStack,
   Icon,
   IconButton,
@@ -47,13 +48,20 @@ function LabPackageRow({
   return (
     <Card tone={isSelected ? 'brand' : 'muted'} className="p-3">
       <HStack justify="between" align="center" gap="sm">
-        <VStack gap="none" className="flex-1 min-w-0">
+        <VStack gap="xs" className="flex-1 min-w-0">
           <Text variant="secondary" className="font-semibold">
             {pkg.packageName}
           </Text>
-          <Text variant="caption" tone="muted">
-            {pkg.filmProcess.displayName} · {pkg.filmFormat.displayName} · {pkg.turnaroundDays} ngày
-          </Text>
+          <HStack gap="xs" align="center" className="flex-wrap">
+            <FilmCanisterChip
+              testID={`services.pkg-canister.${pkg.id}`}
+              label={pkg.filmProcess.displayName}
+              processCode={pkg.filmProcess.code}
+            />
+            <Text variant="caption" tone="muted">
+              {pkg.filmFormat.displayName} · {pkg.turnaroundDays} ngày
+            </Text>
+          </HStack>
         </VStack>
         <Button
           testID={`services.pkg.${pkg.id}`}

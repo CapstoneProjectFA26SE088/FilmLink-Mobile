@@ -21,6 +21,7 @@ import {
   Input,
   PhoneInput,
   Screen,
+  StepProgressBar,
   Text,
   VStack,
 } from '@/shared/ui';
@@ -156,6 +157,12 @@ export function RegisterScreen() {
     <Screen testID="auth.register.screen" scroll centerContent>
       <VStack gap="lg" className="w-full max-w-sm self-center">
         <RegisterBrandHeader />
+
+        <StepProgressBar
+          testID="auth.register.stepper"
+          steps={['Điền thông tin', 'Xác thực email']}
+          currentStep={1}
+        />
 
         <Card className="w-full">
           <VStack gap="md">

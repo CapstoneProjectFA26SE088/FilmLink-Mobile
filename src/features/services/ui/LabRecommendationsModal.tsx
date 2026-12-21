@@ -11,7 +11,7 @@ import {
 } from '@/shared/api';
 import { authStore } from '@/shared/domain';
 import { formatVnd, useStore } from '@/shared/lib';
-import { useTheme } from '@/shared/theme';
+import { analogFilmPalette, useTheme } from '@/shared/theme';
 import {
   Alert,
   Badge,
@@ -318,13 +318,18 @@ export function LabRecommendationsModal({
         }}
       >
         <View
-          className="border-b px-4 py-3"
-          style={{ borderColor: palette.border, backgroundColor: palette.surface }}
+          className="border-b-2 px-4 py-3"
+          style={{
+            borderColor: palette.marigold,
+            backgroundColor: analogFilmPalette.stripBg,
+          }}
         >
           <HStack justify="between" align="center" gap="xs">
             <VStack gap="none" className="flex-1">
-              <Text variant="heading">AI Gợi ý Lab phù hợp</Text>
-              <Text variant="caption" tone="muted">
+              <Text variant="heading" tone="film">
+                AI Gợi ý Lab phù hợp
+              </Text>
+              <Text variant="caption" tone="filmAccent">
                 Xếp hạng theo nhu cầu, đánh giá & đúng hạn
               </Text>
             </VStack>

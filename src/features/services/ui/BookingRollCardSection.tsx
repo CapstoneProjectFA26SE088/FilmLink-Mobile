@@ -4,6 +4,7 @@ import {
   Badge,
   Button,
   Card,
+  FilmCanisterChip,
   FilterChipGroup,
   HStack,
   Icon,
@@ -45,9 +46,21 @@ function FilmStockSelectorSection({
         placeholder="Kodak Portra 400"
         icon={<Icon name="camera-outline" size="sm" tone="muted" />}
       />
-      {selectedStockId !== null ? (
-        <Badge label={`Đã chọn dòng phim danh mục #${selectedStockId}`} tone="brand" />
-      ) : null}
+      {selectedStockId !== null
+        ? (() => {
+            const matchedStock = stocks.find((s) => s.id === selectedStockId);
+            return matchedStock ? (
+              <FilmCanisterChip
+                testID={`services.booking.stock-chip.${matchedStock.id}`}
+                label={`${matchedStock.stockName} · ${matchedStock.iso}`}
+                manufacturer={matchedStock.manufacturer}
+                processCode={matchedStock.defaultFilmProcessName}
+              />
+            ) : (
+              <Badge label={`Đã chọn dòng phim danh mục #${selectedStockId}`} tone="brand" />
+            );
+          })()
+        : null}
       {stocks.length > 0 ? (
         <FilterChipGroup
           testIDPrefix="services.booking.stock"
@@ -62,6 +75,89 @@ function FilmStockSelectorSection({
         />
       ) : null}
     </VStack>
+  );
+}
+
+function RollSummaryCard({
+  roll,
+  idx,
+  isActive,
+  pkg,
+  canAdd,
+  canRemove,
+  onSelectRoll,
+  onDuplicateRoll,
+  onRemoveRoll,
+}: {
+  readonly roll: LiveBookingRollDraft;
+  readonly idx: number;
+  readonly isActive: boolean;
+  readonly pkg: PublicServicePackage | null | undefined;
+  readonly canAdd: boolean;
+  readonly canRemove: boolean;
+  readonly onSelectRoll: (index: number) => void;
+  readonly onDuplicateRoll: (index: number) => void;
+  readonly onRemoveRoll: (index: number) => void;
+}) {
+  const stockText =
+    roll.filmStockId !== null
+      ? `Danh mục #${roll.filmStockId}`
+      : roll.filmStockNameText.trim() || 'Chưa chọn phim';
+  return (
+    <Card tone={isActive ? 'brand' : 'muted'} className="p-3">
+      <VStack gap="xs">
+        <HStack justify="between" align="center" gap="xs">
+          <VStack gap="none" className="flex-1 min-w-0">
+            <Text variant="secondary">
+              Cuộn #{idx + 1} · {stockText}
+            </Text>
+            <Text variant="caption" tone="muted">
+              {pkg?.packageName ?? 'Chưa chọn gói'} · {roll.exposureCount} kiểu · ISO{' '}
+              {roll.shootingIso}
+            </Text>
+            {pkg ? (
+              <FilmCanisterChip
+                label={pkg.filmProcess.displayName}
+                processCode={pkg.filmProcess.code}
+                manufacturer={roll.filmStockNameText}
+              />
+            ) : null}
+          </VStack>
+          <Badge
+            label={isActive ? 'Đang sửa' : `#${idx + 1}`}
+            tone={isActive ? 'brand' : 'neutral'}
+          />
+        </HStack>
+        <HStack gap="xs">
+          {!isActive ? (
+            <Button
+              testID={`services.booking.roll-select.${idx}`}
+              label="Chỉnh sửa"
+              size="sm"
+              variant="outline"
+              onPress={() => onSelectRoll(idx)}
+            />
+          ) : null}
+          <Button
+            testID={`services.booking.roll-duplicate.${idx}`}
+            label="Nhân bản"
+            size="sm"
+            variant="ghost"
+            disabled={!canAdd}
+            onPress={() => onDuplicateRoll(idx)}
+          />
+          {canRemove ? (
+            <Button
+              testID={`services.booking.roll-remove.${idx}`}
+              label="Xóa"
+              size="sm"
+              variant="ghost"
+              onPress={() => onRemoveRoll(idx)}
+            />
+          ) : null}
+        </HStack>
+      </VStack>
+    </Card>
   );
 }
 
@@ -105,63 +201,20 @@ function RollQuantitySummaryBar({
         />
       </HStack>
 
-      {rolls.map((roll, idx) => {
-        const pkg = resolveRollPackage(selectedLab, roll.servicePackageId, fallbackPackage);
-        const stockText =
-          roll.filmStockId !== null
-            ? `Danh mục #${roll.filmStockId}`
-            : roll.filmStockNameText.trim() || 'Chưa chọn phim';
-        const isActive = idx === activeIndex;
-        return (
-          <Card key={roll.id} tone={isActive ? 'brand' : 'muted'} className="p-3">
-            <VStack gap="xs">
-              <HStack justify="between" align="center" gap="xs">
-                <VStack gap="none" className="flex-1 min-w-0">
-                  <Text variant="secondary">
-                    Cuộn #{idx + 1} · {stockText}
-                  </Text>
-                  <Text variant="caption" tone="muted">
-                    {pkg?.packageName ?? 'Chưa chọn gói'} · {roll.exposureCount} kiểu · ISO{' '}
-                    {roll.shootingIso}
-                  </Text>
-                </VStack>
-                <Badge
-                  label={isActive ? 'Đang sửa' : `#${idx + 1}`}
-                  tone={isActive ? 'brand' : 'neutral'}
-                />
-              </HStack>
-              <HStack gap="xs">
-                {!isActive ? (
-                  <Button
-                    testID={`services.booking.roll-select.${idx}`}
-                    label="Chỉnh sửa"
-                    size="sm"
-                    variant="outline"
-                    onPress={() => onSelectRoll(idx)}
-                  />
-                ) : null}
-                <Button
-                  testID={`services.booking.roll-duplicate.${idx}`}
-                  label="Nhân bản"
-                  size="sm"
-                  variant="ghost"
-                  disabled={!canAdd}
-                  onPress={() => onDuplicateRoll(idx)}
-                />
-                {rolls.length > 1 ? (
-                  <Button
-                    testID={`services.booking.roll-remove.${idx}`}
-                    label="Xóa"
-                    size="sm"
-                    variant="ghost"
-                    onPress={() => onRemoveRoll(idx)}
-                  />
-                ) : null}
-              </HStack>
-            </VStack>
-          </Card>
-        );
-      })}
+      {rolls.map((roll, idx) => (
+        <RollSummaryCard
+          key={roll.id}
+          roll={roll}
+          idx={idx}
+          isActive={idx === activeIndex}
+          pkg={resolveRollPackage(selectedLab, roll.servicePackageId, fallbackPackage)}
+          canAdd={canAdd}
+          canRemove={rolls.length > 1}
+          onSelectRoll={onSelectRoll}
+          onDuplicateRoll={onDuplicateRoll}
+          onRemoveRoll={onRemoveRoll}
+        />
+      ))}
     </VStack>
   );
 }

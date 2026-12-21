@@ -23,6 +23,7 @@ import {
   IconButton,
   OtpCodeInput,
   Screen,
+  StepProgressBar,
   Text,
   VStack,
 } from '@/shared/ui';
@@ -301,6 +302,14 @@ export function VerifyOtpScreen() {
     <Screen testID="auth.otp.screen" scroll centerContent>
       <VStack gap="lg" className="w-full max-w-sm self-center">
         <VerifyOtpHeader isPasswordReset={isPasswordReset} email={email} onHelp={handleHelp} />
+
+        {!isPasswordReset ? (
+          <StepProgressBar
+            testID="auth.otp.stepper"
+            steps={['Điền thông tin', 'Xác thực email']}
+            currentStep={2}
+          />
+        ) : null}
 
         <Card className="w-full">
           <VStack gap="md">
