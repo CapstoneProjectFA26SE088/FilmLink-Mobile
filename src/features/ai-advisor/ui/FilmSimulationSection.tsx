@@ -2,12 +2,22 @@ import { useRef, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { type FilmSimulationResponse, filmLinkApi } from '@/shared/api';
 import { SimulationFormatPreset } from '@/shared/domain';
+import { usePermissionPrompt } from '@/shared/hooks';
 import {
   captureSimulationImageFromCamera,
   type PickedNegativeAsset,
   pickSimulationImageFromLibrary,
 } from '@/shared/lib';
-import { Alert, Badge, Button, Card, HStack, Text, VStack } from '@/shared/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  HStack,
+  PermissionRationaleModal,
+  Text,
+  VStack,
+} from '@/shared/ui';
 import {
   isSimulationExpiredError,
   mapSimulationApiError,
@@ -51,6 +61,7 @@ export function FilmSimulationSection({
   const [localError, setLocalError] = useState<string | null>(null);
   const [refreshingTarget, setRefreshingTarget] = useState<'current' | 'pinned' | null>(null);
   const retriedPreviewUrlsRef = useRef<Set<string>>(new Set());
+  const { permissionModalProps, ensurePermission } = usePermissionPrompt();
 
   const { stocksQuery, stocks, activeStockId, createMutation } = useFilmSimulationQueries({
     isAuthenticated,
@@ -59,7 +70,7 @@ export function FilmSimulationSection({
     pushPullStops,
   });
 
-  const handlePickImage = async (source: 'library' | 'camera') => {
+  const runPickImage = async (source: 'library' | 'camera') => {
     setPicking(true);
     setLocalError(null);
     const outcome =
@@ -79,6 +90,22 @@ export function FilmSimulationSection({
       setPickedAsset(null);
       setLocalError(outcome.message);
     }
+  };
+
+  const handlePickImage = (source: 'library' | 'camera') => {
+    const deniedMsg =
+      source === 'camera'
+        ? 'Cần cấp quyền máy ảnh để chụp ảnh tham chiếu.'
+        : 'Cần cấp quyền thư viện ảnh để chọn ảnh tham chiếu.';
+    void ensurePermission(
+      source === 'camera' ? 'camera' : 'photoLibrary',
+      () => void runPickImage(source),
+      (blocked) => {
+        if (!blocked) {
+          setLocalError(deniedMsg);
+        }
+      },
+    );
   };
 
   const handleSubmit = async () => {
@@ -232,6 +259,7 @@ export function FilmSimulationSection({
           </VStack>
         )}
       </VStack>
+      <PermissionRationaleModal {...permissionModalProps} />
     </ScrollView>
   );
 }

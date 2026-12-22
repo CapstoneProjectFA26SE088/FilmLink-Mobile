@@ -2,14 +2,14 @@ import { useState } from 'react';
 import { Modal, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { FeedPostResponse } from '@/shared/api';
-import { useDebouncedValue } from '@/shared/hooks';
+import { useDebouncedValue, usePermissionPrompt } from '@/shared/hooks';
 import {
   type PickedNegativeAsset,
   pickFeedPhotoFromLibrary,
   removeDraftMediaFile,
 } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
-import { Alert, Button, HStack, Input, VStack } from '@/shared/ui';
+import { Alert, Button, HStack, Input, PermissionRationaleModal, VStack } from '@/shared/ui';
 import {
   MAX_FEED_CAMERA_CHARS,
   MAX_FEED_CAPTION_CHARS,
@@ -66,6 +66,7 @@ function FeedPostComposerBody({
   const [pickedAssets, setPickedAssets] = useState<readonly PickedNegativeAsset[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<ComposerFieldErrors>({});
+  const { permissionModalProps, ensurePermission } = usePermissionPrompt();
 
   const debouncedSearch = useDebouncedValue(stockSearch.trim(), 250);
   const stockSearchQuery = useFeedStockSearchQuery(debouncedSearch, !selectedStock);
@@ -90,7 +91,7 @@ function FeedPostComposerBody({
     onError: setFormError,
   });
 
-  const handlePickPhoto = async () => {
+  const handlePickPhoto = () => {
     if (pickedAssets.length >= MAX_FEED_IMAGES) {
       setFieldErrors((prev) => ({
         ...prev,
@@ -98,18 +99,33 @@ function FeedPostComposerBody({
       }));
       return;
     }
-    const outcome = await pickFeedPhotoFromLibrary();
-    if (outcome.kind === 'picked') {
-      setPickedAssets((prev) =>
-        prev.some((item) => item.uri === outcome.asset.uri) ? prev : [...prev, outcome.asset],
-      );
-      setFieldErrors((prev) => ({ ...prev, images: null }));
-      setFormError(null);
-      return;
-    }
-    if (outcome.kind === 'denied' || outcome.kind === 'invalid') {
-      setFieldErrors((prev) => ({ ...prev, images: outcome.message }));
-    }
+    void ensurePermission(
+      'photoLibrary',
+      () => {
+        void (async () => {
+          const outcome = await pickFeedPhotoFromLibrary();
+          if (outcome.kind === 'picked') {
+            setPickedAssets((prev) =>
+              prev.some((item) => item.uri === outcome.asset.uri) ? prev : [...prev, outcome.asset],
+            );
+            setFieldErrors((prev) => ({ ...prev, images: null }));
+            setFormError(null);
+            return;
+          }
+          if (outcome.kind === 'denied' || outcome.kind === 'invalid') {
+            setFieldErrors((prev) => ({ ...prev, images: outcome.message }));
+          }
+        })();
+      },
+      (blocked) => {
+        if (!blocked) {
+          setFieldErrors((prev) => ({
+            ...prev,
+            images: 'Cần cấp quyền thư viện ảnh để chọn ảnh đăng bảng tin.',
+          }));
+        }
+      },
+    );
   };
 
   const handleRemovePhoto = (uri: string) => {
@@ -262,6 +278,7 @@ function FeedPostComposerBody({
           </HStack>
         </VStack>
       </ScrollView>
+      <PermissionRationaleModal {...permissionModalProps} />
     </View>
   );
 }

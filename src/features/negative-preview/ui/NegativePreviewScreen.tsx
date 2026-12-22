@@ -3,17 +3,16 @@ import { type ReactNode, useState } from 'react';
 import { filmLinkApi, type PaymentReturnResponse, type SuggestedIntentChip } from '@/shared/api';
 import { isFeatureEnabled } from '@/shared/config';
 import { authStore, type NegativePreviewDraft, NegativePreviewDraftSchema } from '@/shared/domain';
-import { useDraftPersistence } from '@/shared/hooks';
+import { useDraftPersistence, usePermissionPrompt } from '@/shared/hooks';
 import {
   captureNegativeFromCamera,
   type MediaPickOutcome,
   pickNegativeFromLibrary,
   type RawRouteParam,
   removeDraftMediaFile,
-  saveRemotePositiveToLibrary,
   useStore,
 } from '@/shared/lib';
-import { Alert, DraftRecoveryBanner, Screen, VStack } from '@/shared/ui';
+import { Alert, DraftRecoveryBanner, PermissionRationaleModal, Screen, VStack } from '@/shared/ui';
 import { VnpayCheckoutModal } from '@/shared/widgets';
 import {
   INITIAL_NEGATIVE_PREVIEW_DRAFT,
@@ -35,6 +34,7 @@ import {
   parsePositiveParam,
   resolveVnpayOutcomeFeedback,
 } from './NegativePreviewParts';
+import { runSaveHighResPositive, runUnlockPositiveDownload } from './negative-preview-actions';
 
 export type { NegativePreviewMode };
 
@@ -65,6 +65,7 @@ function NegativePreviewAuthenticatedBody() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [noticeMessage, setNoticeMessage] = useState<string | null>(null);
   const [vnpayCheckoutUrl, setVnpayCheckoutUrl] = useState<string | null>(null);
+  const { permissionModalProps, ensurePermission } = usePermissionPrompt();
 
   const draftState = useDraftPersistence<NegativePreviewDraft>({
     flowKey: 'negative_preview',
@@ -187,28 +188,18 @@ function NegativePreviewAuthenticatedBody() {
   };
 
   const handleUnlockDownload = async () => {
-    if (!currentSession) {
-      return;
-    }
+    if (!currentSession) return;
     setActionError(null);
     setNoticeMessage(null);
-    const useFreeQuota = (currentSession.remainingDailyFreeQuota ?? 0) > 0;
-    try {
-      const result = await unlockMutation.mutateAsync({
-        sessionId: currentSession.id,
-        payload: { useFreeQuota, locale: 'vn' },
-      });
-      if (result.unlocked) {
-        await sessionQuery.refetch();
-        setNoticeMessage('Đã mở khóa tải ảnh dương bản độ phân giải cao.');
-        return;
-      }
-      if (result.paymentUrl) {
-        setVnpayCheckoutUrl(result.paymentUrl);
-      }
-    } catch (err) {
-      setActionError(mapNegativePreviewApiError(err));
-    }
+    const out = await runUnlockPositiveDownload({
+      sessionId: currentSession.id,
+      remainingDailyFreeQuota: currentSession.remainingDailyFreeQuota,
+      unlockMutate: unlockMutation.mutateAsync,
+      refetchSession: sessionQuery.refetch,
+    });
+    setNoticeMessage(out.notice);
+    setActionError(out.error);
+    if (out.paymentUrl) setVnpayCheckoutUrl(out.paymentUrl);
   };
 
   const handleVnpayCompleted = (paymentResult: PaymentReturnResponse) => {
@@ -217,29 +208,43 @@ function NegativePreviewAuthenticatedBody() {
     setNoticeMessage(outcome.notice);
   };
 
-  const handleDownloadHighRes = async () => {
+  const handleDownloadHighRes = () => {
     if (!currentSession) {
       return;
     }
-    setActionError(null);
-    setNoticeMessage(null);
-    try {
-      const downloadInfo = await downloadMutation.mutateAsync(currentSession.id);
-      const saveOutcome = await saveRemotePositiveToLibrary(
-        downloadInfo.downloadUrl,
-        `filmlink-${currentSession.sessionCode}.jpg`,
-      );
-      if (saveOutcome.kind === 'saved') {
-        setNoticeMessage('Đã lưu ảnh dương bản độ phân giải cao vào Thư viện ảnh.');
-      } else if (saveOutcome.kind === 'opened-browser') {
-        setNoticeMessage('Đã mở liên kết tải ảnh dương bản độ phân giải cao trên trình duyệt.');
-      } else {
-        setActionError(saveOutcome.message);
-      }
-    } catch (err) {
-      setActionError(mapNegativePreviewApiError(err));
-    }
+    const save = async () => {
+      setActionError(null);
+      setNoticeMessage(null);
+      const out = await runSaveHighResPositive({
+        sessionId: currentSession.id,
+        sessionCode: currentSession.sessionCode,
+        downloadMutate: downloadMutation.mutateAsync,
+      });
+      setNoticeMessage(out.notice);
+      setActionError(out.error);
+    };
+    void ensurePermission(
+      'saveMedia',
+      () => void save(),
+      (blocked) => {
+        if (!blocked) {
+          setActionError('Cần cấp quyền thư viện ảnh để lưu ảnh dương bản.');
+        }
+      },
+    );
   };
+  const pickMedia = (
+    kind: 'camera' | 'photoLibrary',
+    runner: () => Promise<MediaPickOutcome>,
+    msg: string,
+  ) =>
+    void ensurePermission(
+      kind,
+      () => void runner().then(applyPickOutcome),
+      (b) => {
+        if (!b) setActionError(msg);
+      },
+    );
 
   const handleNewSession = () => {
     resetSourceSelection();
@@ -300,8 +305,20 @@ function NegativePreviewAuthenticatedBody() {
         selectedArchiveRollId={selectedArchiveRollId}
         archiveRollDetail={archiveDetailQuery.data}
         archiveDetailLoading={archiveDetailQuery.isLoading}
-        onPickCamera={() => void captureNegativeFromCamera().then(applyPickOutcome)}
-        onPickLibrary={() => void pickNegativeFromLibrary().then(applyPickOutcome)}
+        onPickCamera={() =>
+          pickMedia(
+            'camera',
+            captureNegativeFromCamera,
+            'Cần cấp quyền máy ảnh để chụp ảnh âm bản phim.',
+          )
+        }
+        onPickLibrary={() =>
+          pickMedia(
+            'photoLibrary',
+            pickNegativeFromLibrary,
+            'Cần cấp quyền thư viện ảnh để chọn ảnh âm bản phim.',
+          )
+        }
         onSelectScanFile={handleSelectScanFile}
         onClearSource={handleClearSource}
         onAnalyze={() => void handleAnalyzeSource()}
@@ -343,6 +360,7 @@ function NegativePreviewAuthenticatedBody() {
         onCompleted={handleVnpayCompleted}
         onClose={() => setVnpayCheckoutUrl(null)}
       />
+      <PermissionRationaleModal {...permissionModalProps} />
     </VStack>
   );
 }

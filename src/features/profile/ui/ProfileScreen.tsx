@@ -2,10 +2,26 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { filmLinkApi, sessionManager } from '@/shared/api';
 import { authStore, checkRoleCapabilities, draftStore, Role, setAuthUser } from '@/shared/domain';
-import { raceTimeout, useRefreshOnFocus, useUnreadNotificationsCount } from '@/shared/hooks';
+import {
+  raceTimeout,
+  usePermissionPrompt,
+  useRefreshOnFocus,
+  useUnreadNotificationsCount,
+} from '@/shared/hooks';
 import { pickAvatarFromLibrary, purgeAccountLocalData, useStore } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
-import { Badge, Button, Card, HStack, Icon, IconButton, Screen, Text, VStack } from '@/shared/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  HStack,
+  Icon,
+  IconButton,
+  PermissionRationaleModal,
+  Screen,
+  Text,
+  VStack,
+} from '@/shared/ui';
 import { MyReportsModal, MyReviewsModal } from '@/shared/widgets';
 import { extractProfileInitials } from '../model/profile';
 import { type ProfileUpdateValues, useProfileQueries } from '../queries/useProfileQueries';
@@ -30,6 +46,7 @@ export function ProfileScreen() {
   const [avatarError, setAvatarError] = useState<string | null>(null);
   const [failedAvatarUri, setFailedAvatarUri] = useState<string | null>(null);
   const [refetchedAvatarUri, setRefetchedAvatarUri] = useState<string | null>(null);
+  const { permissionModalProps, ensurePermission } = usePermissionPrompt();
 
   const { accountQuery, updateAccountMutation, uploadAvatarMutation, removeAvatarMutation } =
     useProfileQueries({
@@ -77,22 +94,34 @@ export function ProfileScreen() {
   const rawAvatarUrl = accountProfile?.avatarUrl ?? user?.avatarUrl ?? null;
   const showAvatarImage = Boolean(rawAvatarUrl && rawAvatarUrl !== failedAvatarUri);
 
-  const handleUploadAvatar = async () => {
+  const handleUploadAvatar = () => {
     setAvatarError(null);
-    const picked = await pickAvatarFromLibrary();
-    if (picked.kind === 'cancelled') {
-      return;
-    }
-    if (picked.kind === 'denied' || picked.kind === 'invalid') {
-      setAvatarError(picked.message);
-      return;
-    }
-    uploadAvatarMutation.mutate({
-      uri: picked.asset.uri,
-      name: picked.asset.name,
-      type: picked.asset.mimeType,
-      ...(picked.asset.blob ? { blob: picked.asset.blob } : {}),
-    });
+    void ensurePermission(
+      'photoLibrary',
+      () => {
+        void (async () => {
+          const picked = await pickAvatarFromLibrary();
+          if (picked.kind === 'cancelled') {
+            return;
+          }
+          if (picked.kind === 'denied' || picked.kind === 'invalid') {
+            setAvatarError(picked.message);
+            return;
+          }
+          uploadAvatarMutation.mutate({
+            uri: picked.asset.uri,
+            name: picked.asset.name,
+            type: picked.asset.mimeType,
+            ...(picked.asset.blob ? { blob: picked.asset.blob } : {}),
+          });
+        })();
+      },
+      (blocked) => {
+        if (!blocked) {
+          setAvatarError('Cần cấp quyền thư viện ảnh để chọn ảnh đại diện.');
+        }
+      },
+    );
   };
 
   const handleAvatarLoadError = (uri: string) => {
@@ -289,6 +318,7 @@ export function ProfileScreen() {
       </VStack>
       <MyReviewsModal visible={myReviewsOpen} onClose={() => setMyReviewsOpen(false)} />
       <MyReportsModal visible={myReportsOpen} onClose={() => setMyReportsOpen(false)} />
+      <PermissionRationaleModal {...permissionModalProps} />
     </Screen>
   );
 }

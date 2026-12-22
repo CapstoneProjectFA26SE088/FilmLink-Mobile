@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import type { CommunityPhotoResponse, LabReviewResponse } from '@/shared/api';
 import { ServiceOrderStatus } from '@/shared/domain';
+import { usePermissionPrompt } from '@/shared/hooks';
 import { type PickedNegativeAsset, pickReviewPhotoFromLibrary } from '@/shared/lib';
-import { Alert, Button, Card, Icon, Text, VStack } from '@/shared/ui';
+import { Alert, Button, Card, Icon, PermissionRationaleModal, Text, VStack } from '@/shared/ui';
 import {
   formatReviewNotEligibleReason,
   MAX_LAB_REVIEW_PHOTOS,
@@ -28,6 +29,7 @@ export function OrderReviewSection({ orderId, orderStatus, labName }: OrderRevie
   const [existingPhotos, setExistingPhotos] = useState<readonly CommunityPhotoResponse[]>([]);
   const [newPhotos, setNewPhotos] = useState<readonly PickedNegativeAsset[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
+  const { permissionModalProps, ensurePermission } = usePermissionPrompt();
 
   const { reviewQuery, createMutation, updateMutation, isPending } = useOrderReviewQueries({
     orderId,
@@ -64,21 +66,33 @@ export function OrderReviewSection({ orderId, orderStatus, labName }: OrderRevie
     setComposerOpen(true);
   };
 
-  const handlePickPhoto = async () => {
+  const handlePickPhoto = () => {
     if (existingPhotos.length + newPhotos.length >= MAX_LAB_REVIEW_PHOTOS) {
       setFormError(`Tổng số ảnh đính kèm tối đa ${MAX_LAB_REVIEW_PHOTOS} ảnh.`);
       return;
     }
-    const outcome = await pickReviewPhotoFromLibrary();
-    if (outcome.kind === 'cancelled') {
-      return;
-    }
-    if (outcome.kind !== 'picked') {
-      setFormError(outcome.message);
-      return;
-    }
-    setFormError(null);
-    setNewPhotos((prev) => [...prev, outcome.asset]);
+    void ensurePermission(
+      'photoLibrary',
+      () => {
+        void (async () => {
+          const outcome = await pickReviewPhotoFromLibrary();
+          if (outcome.kind === 'cancelled') {
+            return;
+          }
+          if (outcome.kind !== 'picked') {
+            setFormError(outcome.message);
+            return;
+          }
+          setFormError(null);
+          setNewPhotos((prev) => [...prev, outcome.asset]);
+        })();
+      },
+      (blocked) => {
+        if (!blocked) {
+          setFormError('Cần cấp quyền thư viện ảnh để đính kèm ảnh đánh giá.');
+        }
+      },
+    );
   };
 
   const handleSubmit = () => {
@@ -199,6 +213,7 @@ export function OrderReviewSection({ orderId, orderStatus, labName }: OrderRevie
           setFormError(null);
         }}
       />
+      <PermissionRationaleModal {...permissionModalProps} />
     </VStack>
   );
 }
