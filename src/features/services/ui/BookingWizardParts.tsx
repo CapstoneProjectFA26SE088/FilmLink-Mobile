@@ -1,6 +1,28 @@
-import type { ServiceOrderQuoteResponse } from '@/shared/api';
-import { formatDateTimeVn, formatVnd } from '@/shared/lib';
-import { Alert, Card, Checkbox, FilterChipGroup, HStack, Input, Text, VStack } from '@/shared/ui';
+import { useState } from 'react';
+import { filmLinkApi, type ServiceOrderQuoteResponse } from '@/shared/api';
+import { authStore } from '@/shared/domain';
+import { useCurrentLocation, usePermissionPrompt } from '@/shared/hooks';
+import {
+  formatDateTimeVn,
+  formatVnd,
+  reverseGeocodeWithFallback,
+  type UserCoordinates,
+  useStore,
+} from '@/shared/lib';
+import {
+  Alert,
+  Button,
+  Card,
+  Checkbox,
+  FilterChipGroup,
+  HStack,
+  Icon,
+  Input,
+  LabMapView,
+  PermissionRationaleModal,
+  Text,
+  VStack,
+} from '@/shared/ui';
 import {
   buildPickupWindowRange,
   type LiveBookingDraft,
@@ -16,21 +38,128 @@ export function PickupFieldsSection({
   readonly draft: LiveBookingDraft;
   readonly onUpdateDraft: (updater: (prev: LiveBookingDraft) => LiveBookingDraft) => void;
 }) {
+  const isAuthenticated = useStore(authStore, (state) => state.isAuthenticated);
+  const { locating, coords, locationError, fetchCurrentLocation, setLocationError } =
+    useCurrentLocation();
+  const { permissionModalProps, ensurePermission } = usePermissionPrompt();
+  const [pickupCoords, setPickupCoords] = useState<UserCoordinates | null>(null);
+  const [reverseBusy, setReverseBusy] = useState(false);
+  const [locationNotice, setLocationNotice] = useState<string | null>(null);
+
+  const handleUseCurrentLocation = () => {
+    setLocationNotice(null);
+    void ensurePermission(
+      'location',
+      () => {
+        void (async () => {
+          const outcome = await fetchCurrentLocation();
+          if (outcome.kind !== 'ok') {
+            return;
+          }
+          setPickupCoords(outcome.coords);
+          setReverseBusy(true);
+          const resolved = await reverseGeocodeWithFallback({
+            lat: outcome.coords.latitude,
+            lng: outcome.coords.longitude,
+            isAuthenticated,
+            beReverseGeocode: filmLinkApi.reverseGeocode,
+          });
+          setReverseBusy(false);
+          if (resolved) {
+            onUpdateDraft((prev) => ({
+              ...prev,
+              customerAddressLine: resolved.formattedAddress,
+              customerDistrict: resolved.district || prev.customerDistrict,
+              customerProvince: resolved.province || prev.customerProvince,
+            }));
+            setLocationNotice(
+              resolved.source === 'backend'
+                ? 'Đã tự động điền địa chỉ từ vị trí hiện tại.'
+                : 'Đã tự động điền địa chỉ từ định vị thiết bị. Vui lòng kiểm tra lại số nhà/quận.',
+            );
+            return;
+          }
+          setLocationError(
+            'Đã lấy được tọa độ GPS nhưng chưa quy đổi được tên đường. Vui lòng nhập địa chỉ thủ công.',
+          );
+        })();
+      },
+      (blocked) => {
+        if (!blocked) {
+          setLocationError('Bạn cần cấp quyền vị trí để tự động điền địa chỉ lấy phim.');
+        }
+      },
+    );
+  };
+
+  const activeCoords = pickupCoords ?? coords;
+
   return (
     <Card tone="muted">
       <VStack gap="sm">
-        <Text variant="secondary">Thông tin lấy phim tận nơi</Text>
+        <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+          <Text variant="secondary" className="flex-1">
+            Thông tin lấy phim tận nơi
+          </Text>
+          <Button
+            testID="services.booking.pickup-use-location"
+            label="Dùng vị trí hiện tại"
+            size="sm"
+            variant="outline"
+            loading={locating || reverseBusy}
+            icon={<Icon name="locate-outline" size="xs" tone="brand" />}
+            onPress={handleUseCurrentLocation}
+          />
+        </HStack>
+        {locationError ? (
+          <Alert
+            testID="services.booking.pickup-location-error"
+            tone="warning"
+            message={locationError}
+          />
+        ) : null}
+        {locationNotice ? (
+          <Alert
+            testID="services.booking.pickup-location-notice"
+            tone="success"
+            message={locationNotice}
+          />
+        ) : null}
+        {activeCoords ? (
+          <LabMapView
+            testID="services.booking.pickup-map"
+            center={activeCoords}
+            userLocation={activeCoords}
+            markers={[
+              {
+                id: 0,
+                title: draft.customerAddressLine.trim() || 'Vị trí lấy phim',
+                latitude: activeCoords.latitude,
+                longitude: activeCoords.longitude,
+                selected: true,
+              },
+            ]}
+            selectedMarkerId={0}
+            height={160}
+            zoomDelta={0.01}
+          />
+        ) : null}
         <AddressAutocompleteField
           testIDPrefix="services.geocoding.pickup"
           label="Tìm nhanh địa chỉ (tự điền quận/tỉnh)"
-          onSelectAddress={(applied) =>
+          biasCoords={
+            activeCoords ? { lat: activeCoords.latitude, lng: activeCoords.longitude } : null
+          }
+          onSelectAddress={(applied) => {
+            setPickupCoords({ latitude: applied.latitude, longitude: applied.longitude });
+            setLocationError(null);
             onUpdateDraft((prev) => ({
               ...prev,
               customerAddressLine: applied.customerAddressLine,
               customerDistrict: applied.customerDistrict || prev.customerDistrict,
               customerProvince: applied.customerProvince || prev.customerProvince,
-            }))
-          }
+            }));
+          }}
         />
         <Input
           testID="services.booking.pickup-address"
@@ -109,6 +238,7 @@ export function PickupFieldsSection({
           placeholder="2026-11-23T12:00:00+07:00"
         />
       </VStack>
+      <PermissionRationaleModal {...permissionModalProps} />
     </Card>
   );
 }

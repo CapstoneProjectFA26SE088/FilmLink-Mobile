@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { CatalogItemResponse } from '@/shared/api';
 import {
+  Badge,
   Button,
   Card,
   FilterChipGroup,
@@ -27,6 +28,9 @@ export type DirectoryFilterPanelProps = {
   readonly serviceTypes: readonly CatalogItemResponse[];
   readonly processes: readonly CatalogItemResponse[];
   readonly formats: readonly CatalogItemResponse[];
+  readonly locating: boolean;
+  readonly onRequestCurrentLocation: () => void;
+  readonly onClearLocation: () => void;
   readonly onToggle: () => void;
   readonly onApply: (filters: DirectoryFilterValues) => void;
   readonly onQuickChangeSort: (sort: DirectoryFilterValues['sort']) => void;
@@ -95,6 +99,11 @@ function StagedFilterCard({
         <AddressAutocompleteField
           testIDPrefix="services.geocoding.directory"
           label="Tìm gần địa chỉ của bạn"
+          biasCoords={
+            typeof stagedFilters.lat === 'number' && typeof stagedFilters.lng === 'number'
+              ? { lat: stagedFilters.lat, lng: stagedFilters.lng }
+              : null
+          }
           onSelectAddress={(applied) =>
             setStagedFilters((prev) => ({
               ...prev,
@@ -164,6 +173,9 @@ export function DirectoryFilterPanel({
   serviceTypes,
   processes,
   formats,
+  locating,
+  onRequestCurrentLocation,
+  onClearLocation,
   onToggle,
   onApply,
   onQuickChangeSort,
@@ -171,6 +183,11 @@ export function DirectoryFilterPanel({
 }: DirectoryFilterPanelProps) {
   const activeCount = countActiveDirectoryFilters(appliedFilters);
   const quickProcessOptions = buildCatalogFilterOptions('Tất cả', processes);
+  const hasLocation =
+    typeof appliedFilters.lat === 'number' && typeof appliedFilters.lng === 'number';
+  const quickSortOptions = hasLocation
+    ? [...QUICK_SORT_OPTIONS, { value: 'distance' as const, label: 'Gần nhất' }]
+    : QUICK_SORT_OPTIONS;
 
   return (
     <VStack gap="sm">
@@ -192,9 +209,41 @@ export function DirectoryFilterPanel({
         />
       </HStack>
 
+      <HStack gap="xs" align="center" className="flex-wrap">
+        <Button
+          testID="services.location.use-current"
+          label={hasLocation ? 'Cập nhật vị trí' : 'Lab gần tôi'}
+          size="sm"
+          variant={hasLocation ? 'secondary' : 'outline'}
+          loading={locating}
+          icon={<Icon name="locate-outline" size="xs" tone="brand" />}
+          onPress={onRequestCurrentLocation}
+        />
+        {hasLocation ? (
+          <>
+            <Badge
+              testID="services.location.active-badge"
+              label={
+                appliedFilters.radiusKm
+                  ? `Trong ${appliedFilters.radiusKm} km`
+                  : 'Theo vị trí hiện tại'
+              }
+              tone="info"
+            />
+            <Button
+              testID="services.location.clear"
+              label="Xóa vị trí"
+              size="sm"
+              variant="ghost"
+              onPress={onClearLocation}
+            />
+          </>
+        ) : null}
+      </HStack>
+
       <QuickSortBar
         testIDPrefix="services.quick-sort"
-        options={QUICK_SORT_OPTIONS}
+        options={quickSortOptions}
         value={appliedFilters.sort}
         onChange={onQuickChangeSort}
       />

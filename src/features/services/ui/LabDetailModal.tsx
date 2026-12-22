@@ -22,6 +22,7 @@ import {
   VStack,
 } from '@/shared/ui';
 import { formatOpeningHoursSummary, mapServiceApiError } from '../model/services';
+import { LabLocationSection } from './LabLocationSection';
 import { LabPostsPanel } from './LabPostsPanel';
 import { LabReviewsPanel } from './LabReviewsPanel';
 import { LabSamplesStrip } from './LabSamplesStrip';
@@ -80,12 +81,14 @@ function LabPackageRow({
 function LabDetailBody({
   visible,
   labDetail,
+  distanceKm,
   selectedPackageId,
   onSelectPackage,
   onOpenAuthorProfile,
 }: {
   readonly visible: boolean;
   readonly labDetail: PublicFilmLabResponse;
+  readonly distanceKm: number | null;
   readonly selectedPackageId: number | null;
   readonly onSelectPackage: (lab: PublicFilmLabResponse, pkg: PublicServicePackage) => void;
   readonly onOpenAuthorProfile: (accountId: number) => void;
@@ -113,6 +116,8 @@ function LabDetailBody({
           {formatOpeningHoursSummary(labDetail.openingHours)}
         </Text>
       </Card>
+
+      <LabLocationSection labDetail={labDetail} distanceKm={distanceKm} />
 
       <VStack gap="xs">
         <Text variant="heading">Gói dịch vụ tráng & scan</Text>
@@ -188,6 +193,7 @@ function resolveLabHeaderMeta(
 function LabDetailModalContent({
   visible,
   labDetail,
+  distanceKm,
   isLoading,
   error,
   isDeferredReady,
@@ -198,6 +204,7 @@ function LabDetailModalContent({
 }: {
   readonly visible: boolean;
   readonly labDetail: PublicFilmLabResponse | null;
+  readonly distanceKm: number | null;
   readonly isLoading: boolean;
   readonly error: unknown;
   readonly isDeferredReady: boolean;
@@ -249,6 +256,7 @@ function LabDetailModalContent({
     <LabDetailBody
       visible={visible}
       labDetail={labDetail}
+      distanceKm={distanceKm}
       selectedPackageId={selectedPackageId}
       onSelectPackage={onSelectPackage}
       onOpenAuthorProfile={onOpenAuthorProfile}
@@ -314,6 +322,7 @@ export function LabDetailModal({
             <LabDetailModalContent
               visible={visible}
               labDetail={labDetail}
+              distanceKm={labSummary?.distanceKm ?? null}
               isLoading={isLoading}
               error={error}
               isDeferredReady={isDeferredReady}

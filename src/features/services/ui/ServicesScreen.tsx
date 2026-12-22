@@ -9,13 +9,14 @@ import type {
 import { authStore, type LabSelectionDraft, LabSelectionDraftSchema } from '@/shared/domain';
 import { useDraftPersistence, useRefreshOnFocus } from '@/shared/hooks';
 import { firstRouteParam, type RawRouteParam, useStore } from '@/shared/lib';
-import { Screen, VirtualizedScreenList, VStack } from '@/shared/ui';
+import { PermissionRationaleModal, Screen, VirtualizedScreenList, VStack } from '@/shared/ui';
 import {
   areDirectoryFiltersEqual,
   DEFAULT_DIRECTORY_FILTERS,
   type DirectoryFilterValues,
   filterPublicLabSummaries,
 } from '../model/directory-filters';
+import { useLabMapDetailsQueries } from '../queries/useLabMapDetailsQueries';
 import {
   INITIAL_LAB_SELECTION_DRAFT,
   isLabSelectionDraftEmpty,
@@ -30,6 +31,7 @@ import {
   ServicesTopHeader,
 } from './ServicesScreenChrome';
 import {
+  findLabSummaryById,
   LabSummaryCard,
   refetchErroredServiceQueries,
   resolveActiveServiceError,
@@ -38,9 +40,11 @@ import {
   resolveSelectedPackage,
   resolveServicesRefreshing,
   resolveServicesTopLoading,
+  restoreDirectoryFilterValues,
   ServicesDirectoryEmpty,
   useLabComparisonTray,
 } from './ServicesScreenParts';
+import { useServicesLocationControls } from './useServicesLocationControls';
 
 export function ServicesScreen() {
   const params = useLocalSearchParams<{ tab?: RawRouteParam; labId?: RawRouteParam }>();
@@ -67,6 +71,16 @@ export function ServicesScreen() {
     isEmpty: isLabSelectionDraftEmpty,
   });
   const { updateDraft, restoreDraft, clearDraft } = draftState;
+  const {
+    viewMode,
+    locating,
+    locationError,
+    permissionModalProps,
+    clearLocationError,
+    requestCurrentLocation: handleRequestCurrentLocation,
+    clearLocation: handleClearLocation,
+    changeViewMode: handleChangeViewMode,
+  } = useServicesLocationControls({ appliedFilters, setAppliedFilters, updateDraft });
 
   const activeTab = tabOverride ?? resolveDirectoryInitialTab(paramTab);
   const activeLabId = selectedLabIdOverride ?? paramLabId;
@@ -89,6 +103,10 @@ export function ServicesScreen() {
     () => filterPublicLabSummaries(labContent, search),
     [labContent, search],
   );
+  const { detailsById: mapDetailsById, isLoading: isMapDetailsLoading } = useLabMapDetailsQueries({
+    labs: filteredLabs,
+    enabled: activeTab === 'directory' && viewMode === 'map',
+  });
   const resolvedLab = labDetailQuery.data ?? null;
   const resolvedPackage = resolveSelectedPackage(resolvedLab, selectedPackage);
   const activeError = resolveActiveServiceError(
@@ -154,6 +172,7 @@ export function ServicesScreen() {
   const handleApplyFilters = useCallback(
     (nextFilters: DirectoryFilterValues) => {
       setFilterOpen(false);
+      clearLocationError();
       if (areDirectoryFiltersEqual(nextFilters, appliedFilters)) {
         if (labsQuery.isError) {
           void labsQuery.refetch();
@@ -163,7 +182,7 @@ export function ServicesScreen() {
       setAppliedFilters(nextFilters);
       updateDraft((prev) => ({ ...prev, ...nextFilters }));
     },
-    [appliedFilters, labsQuery.isError, labsQuery.refetch, updateDraft],
+    [appliedFilters, clearLocationError, labsQuery.isError, labsQuery.refetch, updateDraft],
   );
 
   const handleQuickChangeSort = useCallback(
@@ -203,12 +222,7 @@ export function ServicesScreen() {
     setSelectedLabIdOverride(restored.selectedLabId);
     setDetailModalOpen(restored.activeTab === 'directory' && restored.selectedLabId !== null);
     setSearch(restored.search);
-    setAppliedFilters({
-      serviceTypeId: restored.serviceTypeId,
-      processId: restored.processId,
-      formatId: restored.formatId,
-      sort: restored.sort,
-    });
+    setAppliedFilters(restoreDirectoryFilterValues(restored));
   }, [restoreDraft]);
 
   const handleRetry = useCallback(() => {
@@ -242,37 +256,43 @@ export function ServicesScreen() {
     [handleInspectLab, tray.comparedLabIds, tray.handleToggleCompare],
   );
 
+  const inspectedLabSummary = findLabSummaryById(labContent, activeLabId);
+  const showEmptyDirectory = !labsQuery.isLoading && !activeError && viewMode === 'list';
+
   const footerContent = (
-    <ServicesModalsFooter
-      activeTab={activeTab}
-      comparedLabs={tray.comparedLabs}
-      compareNotice={tray.compareNotice}
-      compareModalOpen={tray.compareModalOpen}
-      onOpenCompare={tray.openCompareModal}
-      onClearCompare={tray.handleClearCompare}
-      onRemoveCompareLab={tray.handleRemoveCompareLab}
-      onCloseCompare={tray.closeCompareModal}
-      detailModalOpen={detailModalOpen}
-      inspectedLabSummary={labContent.find((lab) => lab.id === activeLabId) ?? null}
-      matchingLabDetail={resolveMatchingLabDetail(resolvedLab, activeLabId)}
-      isDetailLoading={labDetailQuery.isLoading}
-      detailError={labDetailQuery.error}
-      selectedPackageId={resolvedPackage?.id ?? null}
-      onRetryDetail={() => void labDetailQuery.refetch()}
-      onSelectPackage={handleSelectPackage}
-      onSelectPackageFromCompare={(lab, pkg) => {
-        tray.closeCompareModal();
-        handleSelectPackage(lab, pkg);
-      }}
-      onCloseDetail={() => setDetailModalOpen(false)}
-      appliedFilters={appliedFilters}
-      serviceTypes={serviceTypesQuery.data ?? []}
-      processes={processesQuery.data ?? []}
-      formats={formatsQuery.data ?? []}
-      recommendationsOpen={recommendationsOpen}
-      onInspectLab={handleInspectLab}
-      onCloseRecommendations={() => setRecommendationsOpen(false)}
-    />
+    <>
+      <ServicesModalsFooter
+        activeTab={activeTab}
+        comparedLabs={tray.comparedLabs}
+        compareNotice={tray.compareNotice}
+        compareModalOpen={tray.compareModalOpen}
+        onOpenCompare={tray.openCompareModal}
+        onClearCompare={tray.handleClearCompare}
+        onRemoveCompareLab={tray.handleRemoveCompareLab}
+        onCloseCompare={tray.closeCompareModal}
+        detailModalOpen={detailModalOpen}
+        inspectedLabSummary={inspectedLabSummary}
+        matchingLabDetail={resolveMatchingLabDetail(resolvedLab, activeLabId)}
+        isDetailLoading={labDetailQuery.isLoading}
+        detailError={labDetailQuery.error}
+        selectedPackageId={resolvedPackage?.id ?? null}
+        onRetryDetail={() => void labDetailQuery.refetch()}
+        onSelectPackage={handleSelectPackage}
+        onSelectPackageFromCompare={(lab, pkg) => {
+          tray.closeCompareModal();
+          handleSelectPackage(lab, pkg);
+        }}
+        onCloseDetail={() => setDetailModalOpen(false)}
+        appliedFilters={appliedFilters}
+        serviceTypes={serviceTypesQuery.data ?? []}
+        processes={processesQuery.data ?? []}
+        formats={formatsQuery.data ?? []}
+        recommendationsOpen={recommendationsOpen}
+        onInspectLab={handleInspectLab}
+        onCloseRecommendations={() => setRecommendationsOpen(false)}
+      />
+      <PermissionRationaleModal {...permissionModalProps} />
+    </>
   );
 
   const refreshing = resolveServicesRefreshing(
@@ -314,18 +334,25 @@ export function ServicesScreen() {
             serviceTypes={serviceTypesQuery.data ?? []}
             processes={processesQuery.data ?? []}
             formats={formatsQuery.data ?? []}
+            viewMode={viewMode}
+            onChangeViewMode={handleChangeViewMode}
+            labs={filteredLabs}
+            mapDetailsById={mapDetailsById}
+            isMapDetailsLoading={isMapDetailsLoading}
+            locating={locating}
+            locationError={locationError}
+            onRequestCurrentLocation={handleRequestCurrentLocation}
+            onClearLocation={handleClearLocation}
             onToggleFilter={handleToggleFilterPanel}
             onApplyFilters={handleApplyFilters}
             onQuickChangeSort={handleQuickChangeSort}
             onQuickChangeProcessId={handleQuickChangeProcessId}
             onOpenRecommendations={() => setRecommendationsOpen(true)}
+            onInspectLab={handleInspectLab}
           />
         }
         ListEmptyComponent={
-          <ServicesDirectoryEmpty
-            show={!labsQuery.isLoading && !activeError}
-            onReset={handleResetFilters}
-          />
+          <ServicesDirectoryEmpty show={showEmptyDirectory} onReset={handleResetFilters} />
         }
         renderItem={renderDirectoryItem}
       />

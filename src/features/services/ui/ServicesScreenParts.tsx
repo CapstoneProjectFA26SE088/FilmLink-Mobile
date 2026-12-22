@@ -5,10 +5,11 @@ import type {
   PublicFilmLabSummaryResponse,
   PublicServicePackage,
 } from '@/shared/api';
-import { formatVnd } from '@/shared/lib';
+import { formatDistanceKm, formatVnd } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
 import {
   Alert,
+  Badge,
   Button,
   Card,
   CardPressArea,
@@ -85,6 +86,36 @@ export function resolveDirectoryInitialTab(paramTab: string | undefined): 'direc
   return paramTab === 'booking' ? 'booking' : 'directory';
 }
 
+export function findLabSummaryById(
+  labs: readonly PublicFilmLabSummaryResponse[],
+  labId: number | null,
+): PublicFilmLabSummaryResponse | null {
+  if (labId === null) {
+    return null;
+  }
+  return labs.find((lab) => lab.id === labId) ?? null;
+}
+
+export function restoreDirectoryFilterValues(restored: {
+  readonly serviceTypeId: number | 'ALL';
+  readonly processId: number | 'ALL';
+  readonly formatId: number | 'ALL';
+  readonly sort: 'default' | 'price' | 'distance';
+  readonly lat?: number | null;
+  readonly lng?: number | null;
+  readonly radiusKm?: number | null;
+}) {
+  return {
+    serviceTypeId: restored.serviceTypeId,
+    processId: restored.processId,
+    formatId: restored.formatId,
+    sort: restored.sort,
+    lat: restored.lat ?? null,
+    lng: restored.lng ?? null,
+    radiusKm: restored.radiusKm ?? null,
+  };
+}
+
 export function ServicesCompareTray({
   comparedLabs,
   compareNotice,
@@ -154,6 +185,7 @@ export const LabSummaryCard = memo(function LabSummaryCard({
   readonly onInspectLab: (labId: number) => void;
   readonly onToggleCompare: (lab: PublicFilmLabSummaryResponse) => void;
 }) {
+  const distanceLabel = formatDistanceKm(lab.distanceKm);
   return (
     <Card className="flex-1 justify-between p-2.5">
       <CardPressArea
@@ -172,6 +204,9 @@ export const LabSummaryCard = memo(function LabSummaryCard({
           <Text variant="caption" tone="muted" numberOfLines={2}>
             {lab.district}, {lab.province}
           </Text>
+          {distanceLabel ? (
+            <Badge testID={`services.lab.${lab.id}.distance`} label={distanceLabel} tone="info" />
+          ) : null}
         </VStack>
         <Text variant="secondary" tone="brand" className="pt-2 font-bold">
           {`Từ ${formatVnd(lab.minPriceVnd)}`}

@@ -4,10 +4,19 @@ import type {
   PublicFilmLabSummaryResponse,
   PublicServicePackage,
 } from '@/shared/api';
-import { Button, DraftRecoveryBanner, Icon, SegmentedControl, Text, VStack } from '@/shared/ui';
+import {
+  Alert,
+  Button,
+  DraftRecoveryBanner,
+  Icon,
+  SegmentedControl,
+  Text,
+  VStack,
+} from '@/shared/ui';
 import type { DirectoryFilterValues } from '../model/directory-filters';
 import { extractFilterCoords } from '../queries/useServicesQueries';
 import { DirectoryFilterPanel } from './DirectoryFilterPanel';
+import { DirectoryMapSection } from './DirectoryMapSection';
 import { LabCompareModal } from './LabCompareModal';
 import { LabDetailModal } from './LabDetailModal';
 import { LabRecommendationsModal } from './LabRecommendationsModal';
@@ -70,11 +79,21 @@ export function ServicesDirectoryHeader({
   serviceTypes,
   processes,
   formats,
+  viewMode,
+  onChangeViewMode,
+  labs,
+  mapDetailsById,
+  isMapDetailsLoading,
+  locating,
+  locationError,
+  onRequestCurrentLocation,
+  onClearLocation,
   onToggleFilter,
   onApplyFilters,
   onQuickChangeSort,
   onQuickChangeProcessId,
   onOpenRecommendations,
+  onInspectLab,
 }: {
   readonly filteredCount: number;
   readonly activeTab: 'directory' | 'booking';
@@ -95,11 +114,21 @@ export function ServicesDirectoryHeader({
   readonly serviceTypes: readonly CatalogItemResponse[];
   readonly processes: readonly CatalogItemResponse[];
   readonly formats: readonly CatalogItemResponse[];
+  readonly viewMode: 'list' | 'map';
+  readonly onChangeViewMode: (mode: 'list' | 'map') => void;
+  readonly labs: readonly PublicFilmLabSummaryResponse[];
+  readonly mapDetailsById: ReadonlyMap<number, PublicFilmLabResponse>;
+  readonly isMapDetailsLoading: boolean;
+  readonly locating: boolean;
+  readonly locationError: string | null;
+  readonly onRequestCurrentLocation: () => void;
+  readonly onClearLocation: () => void;
   readonly onToggleFilter: () => void;
   readonly onApplyFilters: (next: DirectoryFilterValues) => void;
   readonly onQuickChangeSort: (sort: DirectoryFilterValues['sort']) => void;
   readonly onQuickChangeProcessId: (processId: number | 'ALL') => void;
   readonly onOpenRecommendations: () => void;
+  readonly onInspectLab: (labId: number) => void;
 }) {
   return (
     <VStack gap="md" className="pb-3">
@@ -128,11 +157,37 @@ export function ServicesDirectoryHeader({
         serviceTypes={serviceTypes}
         processes={processes}
         formats={formats}
+        locating={locating}
+        onRequestCurrentLocation={onRequestCurrentLocation}
+        onClearLocation={onClearLocation}
         onToggle={onToggleFilter}
         onApply={onApplyFilters}
         onQuickChangeSort={onQuickChangeSort}
         onQuickChangeProcessId={onQuickChangeProcessId}
       />
+      {locationError ? (
+        <Alert testID="services.location.error" tone="warning" message={locationError} />
+      ) : null}
+      <SegmentedControl
+        testIDPrefix="services.view-mode"
+        options={[
+          { value: 'list', label: 'Danh sách', count: filteredCount },
+          { value: 'map', label: 'Bản đồ' },
+        ]}
+        value={viewMode}
+        onChange={onChangeViewMode}
+      />
+      {viewMode === 'map' ? (
+        <DirectoryMapSection
+          labs={labs}
+          detailsById={mapDetailsById}
+          isLoadingDetails={isMapDetailsLoading}
+          userCoords={extractFilterCoords(appliedFilters)}
+          locating={locating}
+          onRequestLocation={onRequestCurrentLocation}
+          onInspectLab={onInspectLab}
+        />
+      ) : null}
       <Button
         testID="services.recommendations.open"
         label="AI Gợi ý Lab phù hợp"

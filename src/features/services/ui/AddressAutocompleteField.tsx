@@ -98,7 +98,7 @@ function AutocompleteFeedbackSection({
           message={
             fallbackError
               ? mapGeocodingError(queryError)
-              : 'Dịch vụ gợi ý địa chỉ tạm gián đoạn. Vui lòng nhập địa chỉ thủ công bên dưới.'
+              : 'Dịch vụ gợi ý địa chỉ tạm gián đoạn. Bạn có thể dùng vị trí hiện tại hoặc nhập địa chỉ thủ công bên dưới.'
           }
         />
         <Button
