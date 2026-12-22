@@ -269,6 +269,29 @@ export function ExpertUpgradeFormCard({
   );
 }
 
+export function AlreadyExpertCard({ onOpenStudio }: { readonly onOpenStudio: () => void }) {
+  return (
+    <Card testID="expert.upgrade.already-expert" tone="elevated">
+      <VStack gap="md">
+        <HStack justify="between" align="center" gap="xs">
+          <Text variant="heading">Tài khoản đã là Chuyên gia</Text>
+          <Badge label="ĐÃ KÍCH HOẠT" tone="success" />
+        </HStack>
+        <Text variant="secondary" tone="secondary">
+          Tài khoản của bạn đã có quyền Chuyên gia Nhiếp ảnh. Bạn có thể mở Không gian Chuyên gia để
+          viết và gửi bài vào Knowledge Base.
+        </Text>
+        <Button
+          testID="expert.upgrade.open-studio"
+          label="Mở Không gian Chuyên gia"
+          variant="primary"
+          onPress={onOpenStudio}
+        />
+      </VStack>
+    </Card>
+  );
+}
+
 export function ExpertUpgradeAuthCard() {
   return (
     <Card testID="expert.upgrade.auth-required" tone="elevated">

@@ -1,6 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useState } from 'react';
 import { filmLinkApi, type PaymentReturnResponse, type SuggestedIntentChip } from '@/shared/api';
+import { isFeatureEnabled } from '@/shared/config';
 import { authStore, type NegativePreviewDraft, NegativePreviewDraftSchema } from '@/shared/domain';
 import { useDraftPersistence } from '@/shared/hooks';
 import {
@@ -12,7 +13,7 @@ import {
   saveRemotePositiveToLibrary,
   useStore,
 } from '@/shared/lib';
-import { DraftRecoveryBanner, Screen, VStack } from '@/shared/ui';
+import { Alert, DraftRecoveryBanner, Screen, VStack } from '@/shared/ui';
 import { VnpayCheckoutModal } from '@/shared/widgets';
 import {
   INITIAL_NEGATIVE_PREVIEW_DRAFT,
@@ -351,13 +352,24 @@ export function NegativePreviewScreen({
   tabSwitcher,
 }: NegativePreviewScreenProps = {}) {
   const isAuthenticated = useStore(authStore, (state) => state.isAuthenticated);
+  const featureEnabled = isFeatureEnabled('negativePreviewEntry');
 
   return (
     <Screen testID="neg-preview.screen" scroll edges={mode === 'modal' ? 'all' : 'top'}>
       <VStack gap="md" className="w-full max-w-lg self-center">
         <NegativePreviewHeader mode={mode} />
         {tabSwitcher}
-        {isAuthenticated ? <NegativePreviewAuthenticatedBody /> : <NegativePreviewAuthGate />}
+        {!featureEnabled ? (
+          <Alert
+            testID="neg-preview.disabled"
+            tone="info"
+            message="Tính năng Xem thử Dương bản AI đang được bảo trì và tạm tắt trong khi hoàn thiện tích hợp máy chủ."
+          />
+        ) : isAuthenticated ? (
+          <NegativePreviewAuthenticatedBody />
+        ) : (
+          <NegativePreviewAuthGate />
+        )}
       </VStack>
     </Screen>
   );

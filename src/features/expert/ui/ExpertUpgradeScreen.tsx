@@ -28,6 +28,7 @@ import {
 } from '../model/expert';
 import { useExpertApplicationQueries } from '../queries/useExpertApplicationQueries';
 import {
+  AlreadyExpertCard,
   ExpertApplicationStatusCard,
   ExpertPrivilegesCard,
   ExpertUpgradeAuthCard,
@@ -101,7 +102,7 @@ function AuthenticatedUpgradeBody({
     void applicationQuery.refetch();
   });
 
-  if (applicationQuery.isLoading) {
+  if (applicationQuery.isPending || (applicationQuery.isFetching && !applicationQuery.isFetched)) {
     return (
       <Card testID="expert.upgrade.loading">
         <Text variant="secondary" tone="muted">
@@ -276,6 +277,8 @@ function AuthenticatedUpgradeBody({
 
 export function ExpertUpgradeScreen() {
   const user = useStore(authStore, (state) => state.user);
+  const isAlreadyExpert =
+    user !== null && (user.role === Role.PHOTOGRAPHY_EXPERT || user.role === Role.ADMIN);
 
   return (
     <Screen testID="expert.upgrade.screen" scroll edges="top">
@@ -298,10 +301,12 @@ export function ExpertUpgradeScreen() {
 
         <ExpertPrivilegesCard />
 
-        {user ? (
-          <AuthenticatedUpgradeBody userId={user.id} userRole={user.role} />
-        ) : (
+        {!user ? (
           <ExpertUpgradeAuthCard />
+        ) : isAlreadyExpert ? (
+          <AlreadyExpertCard onOpenStudio={() => router.push('/(tabs)/expert')} />
+        ) : (
+          <AuthenticatedUpgradeBody userId={user.id} userRole={user.role} />
         )}
       </VStack>
     </Screen>
