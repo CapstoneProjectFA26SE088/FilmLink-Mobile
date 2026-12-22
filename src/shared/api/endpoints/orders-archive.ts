@@ -11,7 +11,11 @@ import {
   type FilmArchiveRollSummaryResponse,
   NoContentSchema,
   type PageResponse,
+  type PhotographerOrderProgressResponse,
+  PhotographerOrderProgressResponseSchema,
   PositiveIdSchema,
+  type RollSampleConsentsResponse,
+  RollSampleConsentsResponseSchema,
   type ScheduleChangeAnswerRequest,
   ScheduleChangeAnswerRequestSchema,
   type SearchFilmArchiveParams,
@@ -28,6 +32,10 @@ import {
   type ServiceOrderSummaryResponse,
   type SubmitServiceOrderRequest,
   SubmitServiceOrderRequestSchema,
+  type UpdateSampleConsentsRequest,
+  UpdateSampleConsentsRequestSchema,
+  type UpdateSampleConsentsResponse,
+  UpdateSampleConsentsResponseSchema,
 } from '../contracts';
 import type { HttpClient } from '../http';
 
@@ -36,6 +44,9 @@ export type OrdersArchiveApi = {
     params?: ServiceOrderListParams,
   ) => Promise<PageResponse<ServiceOrderSummaryResponse>>;
   readonly fetchServiceOrderDetail: (orderId: number) => Promise<ServiceOrderDetailResponse>;
+  readonly fetchServiceOrderProgress: (
+    orderId: number,
+  ) => Promise<PhotographerOrderProgressResponse>;
   readonly quoteServiceOrder: (
     payload: CreateServiceOrderRequest,
   ) => Promise<ServiceOrderQuoteResponse>;
@@ -57,6 +68,10 @@ export type OrdersArchiveApi = {
     params?: SearchFilmArchiveParams,
   ) => Promise<PageResponse<FilmArchiveRollSummaryResponse>>;
   readonly fetchArchiveRollDetail: (archiveRollId: number) => Promise<FilmArchiveRollResponse>;
+  readonly fetchRollSampleConsents: (archiveRollId: number) => Promise<RollSampleConsentsResponse>;
+  readonly updateSampleConsents: (
+    payload: UpdateSampleConsentsRequest,
+  ) => Promise<UpdateSampleConsentsResponse>;
 };
 
 export function createOrdersArchiveApi(client: HttpClient): OrdersArchiveApi {
@@ -68,6 +83,10 @@ export function createOrdersArchiveApi(client: HttpClient): OrdersArchiveApi {
     fetchServiceOrderDetail: (orderId) => {
       const id = PositiveIdSchema.parse(orderId);
       return client.get(`/orders/${id}`, ServiceOrderDetailResponseSchema);
+    },
+    fetchServiceOrderProgress: (orderId) => {
+      const id = PositiveIdSchema.parse(orderId);
+      return client.get(`/orders/${id}/progress`, PhotographerOrderProgressResponseSchema);
     },
     quoteServiceOrder: (payload) =>
       client.post(
@@ -114,5 +133,18 @@ export function createOrdersArchiveApi(client: HttpClient): OrdersArchiveApi {
       const id = PositiveIdSchema.parse(archiveRollId);
       return client.get(`/me/archive/rolls/${id}`, FilmArchiveRollResponseSchema);
     },
+    fetchRollSampleConsents: (archiveRollId) => {
+      const id = PositiveIdSchema.parse(archiveRollId);
+      return client.get(
+        `/me/archive/rolls/${id}/sample-consents`,
+        RollSampleConsentsResponseSchema,
+      );
+    },
+    updateSampleConsents: (payload) =>
+      client.put(
+        '/me/archive/sample-consents',
+        UpdateSampleConsentsRequestSchema.parse(payload),
+        UpdateSampleConsentsResponseSchema,
+      ),
   };
 }

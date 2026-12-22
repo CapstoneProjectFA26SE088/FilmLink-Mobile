@@ -6,6 +6,8 @@ export const REPORTABLE_CONTENT_TYPES = [
   'LAB_REVIEW',
   'PHOTO_FEED_POST',
   'PHOTO_FEED_COMMENT',
+  'FORUM_THREAD',
+  'FORUM_ANSWER',
 ] as const;
 export type ReportableContentType = (typeof REPORTABLE_CONTENT_TYPES)[number];
 

@@ -16,6 +16,14 @@ export type MediaImageProps = {
   readonly onPress?: () => void;
 };
 
+function resolveMediaClassName(className?: string): string {
+  const tokens = (className ?? '').split(/\s+/).filter((token) => token.length > 0);
+  const hasHeight = tokens.some((token) => /^(?:h-|aspect-)/.test(token));
+  const hasWidth = tokens.some((token) => /^w-/.test(token));
+  const hasRadius = tokens.some((token) => /^rounded(?:-|$)/.test(token));
+  return cn(!hasHeight && 'h-44', !hasWidth && 'w-full', !hasRadius && 'rounded', className);
+}
+
 export function MediaImage({
   uri,
   accessibilityLabel,
@@ -26,12 +34,13 @@ export function MediaImage({
   onPress,
 }: MediaImageProps) {
   const { palette } = useTheme();
+  const resolvedClassName = resolveMediaClassName(className);
   if (!isAllowedMediaUri(uri)) {
     return (
       <View
         testID={testID}
         accessibilityLabel={accessibilityLabel}
-        className={cn('h-44 w-full rounded', className)}
+        className={resolvedClassName}
         style={{ backgroundColor: palette.surfaceMuted }}
       />
     );
@@ -46,7 +55,7 @@ export function MediaImage({
       cachePolicy="memory-disk"
       transition={150}
       onError={onError}
-      className={cn('h-44 w-full rounded', className)}
+      className={resolvedClassName}
       style={{ backgroundColor: palette.surfaceMuted }}
     />
   );

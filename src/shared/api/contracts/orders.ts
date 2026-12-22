@@ -11,6 +11,8 @@ import {
   MIN_PUSH_PULL_STOPS,
   MIN_ROLL_COUNT,
   MIN_SHOOTING_ISO,
+  OrderProgressState,
+  OrderProgressStepCode,
   PaymentMethod,
   ProcessingStage,
   ProfileSource,
@@ -463,3 +465,53 @@ export const ServiceOrderListParamsSchema = z.object({
   size: z.number().int().min(1).max(100).optional(),
 });
 export type ServiceOrderListParams = z.infer<typeof ServiceOrderListParamsSchema>;
+
+export const OrderProgressStageResponseSchema = z.object({
+  code: z.enum(ProcessingStage),
+  label: z.string().min(1),
+  state: z.enum(OrderProgressState),
+  at: IsoTimestampSchema.nullable(),
+});
+export type OrderProgressStageResponse = z.infer<typeof OrderProgressStageResponseSchema>;
+
+export const OrderProgressStepResponseSchema = z.object({
+  code: z.enum(OrderProgressStepCode),
+  label: z.string().min(1),
+  state: z.enum(OrderProgressState),
+  at: IsoTimestampSchema.nullable(),
+  dueAt: IsoTimestampSchema.nullable(),
+  overdue: z.boolean(),
+  note: z.string().nullable(),
+  children: z.array(OrderProgressStageResponseSchema),
+});
+export type OrderProgressStepResponse = z.infer<typeof OrderProgressStepResponseSchema>;
+
+export const OrderProgressBlockedResponseSchema = z.object({
+  reason: z.string(),
+  statusBeforeSuspension: z.enum(ServiceOrderStatus).nullable(),
+});
+export type OrderProgressBlockedResponse = z.infer<typeof OrderProgressBlockedResponseSchema>;
+
+export const PhotographerOrderProgressRollResponseSchema = z.object({
+  displayName: z.string().min(1),
+  status: z.enum(FilmRollStatus),
+  previewCount: z.number().int().nonnegative(),
+});
+export type PhotographerOrderProgressRollResponse = z.infer<
+  typeof PhotographerOrderProgressRollResponseSchema
+>;
+
+export const PhotographerOrderProgressResponseSchema = z.object({
+  orderId: PositiveIdSchema,
+  orderCode: z.string().min(1),
+  status: z.enum(ServiceOrderStatus),
+  currentStep: z.enum(OrderProgressStepCode).nullable(),
+  blocked: OrderProgressBlockedResponseSchema.nullable(),
+  steps: z.array(OrderProgressStepResponseSchema),
+  rolls: z.array(PhotographerOrderProgressRollResponseSchema),
+  actions: z.array(z.unknown()).optional().default([]),
+  generatedAt: IsoTimestampSchema,
+});
+export type PhotographerOrderProgressResponse = z.infer<
+  typeof PhotographerOrderProgressResponseSchema
+>;

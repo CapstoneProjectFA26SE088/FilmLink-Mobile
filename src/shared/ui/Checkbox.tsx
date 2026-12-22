@@ -11,6 +11,7 @@ export type CheckboxProps = {
   readonly children: ReactNode;
   readonly testID: string;
   readonly accessibilityLabel: string;
+  readonly disabled?: boolean;
   readonly error?: string | null;
   readonly className?: string;
 };
@@ -21,6 +22,7 @@ export function Checkbox({
   children,
   testID,
   accessibilityLabel,
+  disabled = false,
   error,
   className,
 }: CheckboxProps) {
@@ -32,11 +34,15 @@ export function Checkbox({
       <Pressable
         testID={testID}
         accessibilityRole="checkbox"
-        accessibilityState={{ checked }}
+        accessibilityState={disabled ? { checked, disabled: true } : { checked }}
         accessibilityLabel={accessibilityLabel}
-        onPress={onToggle}
+        disabled={disabled || undefined}
+        onPress={disabled ? undefined : onToggle}
         hitSlop={8}
-        className="flex-row items-start gap-2.5 py-1 active:opacity-80"
+        className={cn(
+          'flex-row items-start gap-2.5 py-1',
+          disabled ? 'opacity-50' : 'active:opacity-80',
+        )}
       >
         <View
           accessibilityElementsHidden

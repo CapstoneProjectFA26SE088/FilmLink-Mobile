@@ -9,6 +9,7 @@ import type {
   PublicExpertArticleSearchParams,
   PublicFeedPostSearchParams,
   PublicFilmLabSearchParams,
+  PublicForumThreadSearchParams,
   PublicLabReviewSearchParams,
   SearchFilmArchiveParams,
   SellerBookingListParams,
@@ -31,6 +32,8 @@ export const filmLinkQueryKeys = {
     infinite: (params?: Omit<SearchFilmArchiveParams, 'page'>) =>
       ['archive', 'infinite', params ?? {}] as const,
     roll: (archiveRollId: number) => ['archive', 'roll', archiveRollId] as const,
+    sampleConsents: (archiveRollId: number) =>
+      ['archive', 'roll', archiveRollId, 'sample-consents'] as const,
   },
   catalogs: {
     all: ['catalogs'] as const,
@@ -69,6 +72,8 @@ export const filmLinkQueryKeys = {
       ['labs', 'compare', [...ids], coords ?? null] as const,
     detail: (labId: number) => ['labs', 'detail', labId] as const,
     printPrices: (labId: number) => ['labs', 'print-prices', labId] as const,
+    samples: (labId: number, params?: PaginationParams) =>
+      ['labs', 'samples', labId, params ?? {}] as const,
   },
   marketplace: {
     all: ['marketplace'] as const,
@@ -110,6 +115,7 @@ export const filmLinkQueryKeys = {
     infinite: (params?: Omit<ServiceOrderListParams, 'page'>) =>
       ['orders', 'infinite', params ?? {}] as const,
     detail: (orderId: number) => ['orders', 'detail', orderId] as const,
+    progress: (orderId: number) => ['orders', 'progress', orderId] as const,
     cancellationQuote: (orderId: number) => ['orders', 'cancellation-quote', orderId] as const,
   },
   payments: {
@@ -134,6 +140,7 @@ export const filmLinkQueryKeys = {
   community: {
     all: ['community'] as const,
     myFeedRoot: ['community', 'my-feed'] as const,
+    myForumThreadsRoot: ['community', 'my-forum-threads'] as const,
     feedList: (params?: PublicFeedPostSearchParams) =>
       ['community', 'feed', 'list', params ?? {}] as const,
     myFeed: (params?: PaginationParams) => ['community', 'my-feed', params ?? {}] as const,
@@ -142,6 +149,16 @@ export const filmLinkQueryKeys = {
     feedDetail: (postId: number) => ['community', 'feed', 'detail', postId] as const,
     comments: (postId: number, params?: PaginationParams) =>
       ['community', 'feed', 'comments', postId, params ?? {}] as const,
+    publicProfile: (accountId: number) => ['community', 'public-profile', accountId] as const,
+    publicProfilePosts: (accountId: number, params?: PaginationParams) =>
+      ['community', 'public-profile', accountId, 'posts', params ?? {}] as const,
+    forumThreads: (params?: PublicForumThreadSearchParams) =>
+      ['community', 'forum', 'list', params ?? {}] as const,
+    forumThreadDetail: (threadId: number) => ['community', 'forum', 'detail', threadId] as const,
+    forumAnswers: (threadId: number, params?: PaginationParams) =>
+      ['community', 'forum', 'answers', threadId, params ?? {}] as const,
+    myForumThreads: (params?: PaginationParams) =>
+      ['community', 'my-forum-threads', params ?? {}] as const,
     articles: (params?: Record<string, unknown>) =>
       ['community', 'articles', params ?? {}] as const,
     articlesList: (params?: PublicExpertArticleSearchParams) =>

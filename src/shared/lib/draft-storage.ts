@@ -12,6 +12,7 @@ export const DRAFT_FLOW_KEYS = [
   'ai_advisor_draft',
   'negative_preview',
   'print_order',
+  'forum_draft',
 ] as const;
 
 export type DraftFlowKey = (typeof DRAFT_FLOW_KEYS)[number];

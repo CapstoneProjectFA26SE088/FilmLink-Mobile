@@ -32,10 +32,14 @@ export function useTabScreenTheme(): TabsOptions {
     tabBarShowLabel: true,
     tabBarActiveTintColor: palette.brand,
     tabBarInactiveTintColor: palette.textMuted,
+    tabBarItemStyle: {
+      paddingHorizontal: 0,
+    },
     tabBarLabelStyle: {
       fontFamily: FONT_FAMILIES.sansSemiBold,
-      fontSize: 10,
-      lineHeight: 12,
+      fontSize: 9,
+      lineHeight: 11,
+      letterSpacing: -0.2,
     },
     tabBarStyle: {
       backgroundColor: palette.surface,

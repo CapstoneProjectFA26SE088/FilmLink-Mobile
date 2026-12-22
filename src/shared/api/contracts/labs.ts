@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { createPageResponseSchema, PositiveIdSchema } from './common';
+import { createPageResponseSchema, IsoTimestampSchema, PositiveIdSchema } from './common';
 
 export const FilmLabOpeningHourSchema = z.object({
   dayOfWeek: z.number().int().min(1).max(7),
@@ -183,3 +183,14 @@ export const PublicFilmLabSearchParamsSchema = z
     }
   });
 export type PublicFilmLabSearchParams = z.infer<typeof PublicFilmLabSearchParamsSchema>;
+
+export const LabSampleResponseSchema = z.object({
+  previewUrl: z.string().min(1),
+  frameNumber: z.number().int().positive(),
+  grantedAt: IsoTimestampSchema,
+  authorDisplayName: z.string().min(1),
+});
+export type LabSampleResponse = z.infer<typeof LabSampleResponseSchema>;
+
+export const LabSamplePageSchema = createPageResponseSchema(LabSampleResponseSchema);
+export type LabSamplePageResponse = z.infer<typeof LabSamplePageSchema>;

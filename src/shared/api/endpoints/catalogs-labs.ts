@@ -26,7 +26,11 @@ import {
   LabRecommendationParamsSchema,
   type LabRecommendationResponse,
   LabRecommendationResponseSchema,
+  LabSamplePageSchema,
+  type LabSampleResponse,
   type PageResponse,
+  type PaginationParams,
+  PaginationParamsSchema,
   type PlaceDetailParams,
   PlaceDetailParamsSchema,
   PositiveIdSchema,
@@ -61,6 +65,10 @@ export type CatalogsLabsApi = {
     params?: PublicFilmLabSearchParams,
   ) => Promise<PageResponse<PublicFilmLabSummaryResponse>>;
   readonly fetchPublicFilmLabDetail: (labId: number) => Promise<PublicFilmLabResponse>;
+  readonly fetchPublicLabSamples: (
+    labId: number,
+    params?: PaginationParams,
+  ) => Promise<PageResponse<LabSampleResponse>>;
   readonly comparePublicFilmLabs: (
     params: CompareFilmLabsParams,
   ) => Promise<FilmLabComparisonResponse>;
@@ -102,6 +110,14 @@ export function createCatalogsLabsApi(client: HttpClient): CatalogsLabsApi {
     fetchPublicFilmLabDetail: (labId) => {
       const id = PositiveIdSchema.parse(labId);
       return client.get(`/public/film-labs/${id}`, PublicFilmLabResponseSchema, { auth: false });
+    },
+    fetchPublicLabSamples: (labId, params) => {
+      const id = PositiveIdSchema.parse(labId);
+      const query = PaginationParamsSchema.parse(params ?? {});
+      return client.get(`/public/film-labs/${id}/samples`, LabSamplePageSchema, {
+        auth: false,
+        query,
+      });
     },
     comparePublicFilmLabs: (params) => {
       const parsed = CompareFilmLabsParamsSchema.parse(params);

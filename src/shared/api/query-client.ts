@@ -17,6 +17,7 @@ export const PRIVATE_QUERY_ROOTS = [
   filmLinkQueryKeys.payoutAccount.all,
   filmLinkQueryKeys.payouts.all,
   filmLinkQueryKeys.community.myFeedRoot,
+  filmLinkQueryKeys.community.myForumThreadsRoot,
   filmLinkQueryKeys.reviews.byOrderRoot,
   filmLinkQueryKeys.reviews.mineRoot,
 ] as const;

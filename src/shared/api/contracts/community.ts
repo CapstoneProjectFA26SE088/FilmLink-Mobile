@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ContentStatus, Role } from '@/shared/domain';
+import { ContentStatus, ForumTopic, Role } from '@/shared/domain';
 import {
   createPageResponseSchema,
   IsoTimestampSchema,
@@ -35,6 +35,7 @@ export type UpdateLabReviewRequest = z.infer<typeof UpdateLabReviewRequestSchema
 
 export const LabReviewAuthorResponseSchema = z.object({
   id: PositiveIdSchema.nullable().optional(),
+  accountId: PositiveIdSchema.optional(),
   displayName: z.string().min(1),
   avatarUrl: z.string().nullable(),
 });
@@ -101,6 +102,7 @@ const ROLE_VALUES = [
 ] as const;
 
 export const FeedAuthorResponseSchema = z.object({
+  accountId: PositiveIdSchema.optional(),
   displayName: z.string().min(1),
   avatarUrl: z.string().nullable(),
   role: z.enum(ROLE_VALUES),
@@ -200,3 +202,112 @@ export const PublicExpertArticleSearchParamsSchema = PaginationParamsSchema.exte
   q: z.string().trim().max(120).optional(),
 });
 export type PublicExpertArticleSearchParams = z.infer<typeof PublicExpertArticleSearchParamsSchema>;
+
+export const PublicProfileStatsResponseSchema = z.object({
+  feedPosts: z.number().int().nonnegative(),
+  forumThreads: z.number().int().nonnegative(),
+  forumAnswers: z.number().int().nonnegative(),
+  acceptedAnswers: z.number().int().nonnegative(),
+});
+export type PublicProfileStatsResponse = z.infer<typeof PublicProfileStatsResponseSchema>;
+
+export const PublicProfileResponseSchema = z.object({
+  accountId: PositiveIdSchema,
+  displayName: z.string().min(1),
+  avatarUrl: z.string().nullable(),
+  role: z.enum(ROLE_VALUES),
+  expert: z.boolean(),
+  memberSince: IsoTimestampSchema,
+  labId: PositiveIdSchema.optional(),
+  labName: z.string().min(1).optional(),
+  stats: PublicProfileStatsResponseSchema,
+});
+export type PublicProfileResponse = z.infer<typeof PublicProfileResponseSchema>;
+
+export const ForumAuthorResponseSchema = z.object({
+  accountId: PositiveIdSchema,
+  displayName: z.string().min(1),
+  avatarUrl: z.string().nullable(),
+  role: z.enum(ROLE_VALUES),
+  expert: z.boolean(),
+});
+export type ForumAuthorResponse = z.infer<typeof ForumAuthorResponseSchema>;
+
+export const ForumThreadSummaryResponseSchema = z.object({
+  id: PositiveIdSchema,
+  title: z.string().min(1),
+  topic: z.enum(ForumTopic),
+  excerpt: z.string(),
+  author: ForumAuthorResponseSchema,
+  answerCount: z.number().int().nonnegative(),
+  hasAcceptedAnswer: z.boolean(),
+  locked: z.boolean(),
+  createdAt: IsoTimestampSchema,
+  lastAnswerAt: IsoTimestampSchema.nullable(),
+  status: ContentStatusSchema.optional(),
+});
+export type ForumThreadSummaryResponse = z.infer<typeof ForumThreadSummaryResponseSchema>;
+
+export const ForumThreadSummaryPageSchema = createPageResponseSchema(
+  ForumThreadSummaryResponseSchema,
+);
+export type ForumThreadSummaryPageResponse = z.infer<typeof ForumThreadSummaryPageSchema>;
+
+export const ForumThreadResponseSchema = z.object({
+  id: PositiveIdSchema,
+  title: z.string().min(1),
+  topic: z.enum(ForumTopic),
+  excerpt: z.string(),
+  content: z.string().min(1),
+  author: ForumAuthorResponseSchema,
+  answerCount: z.number().int().nonnegative(),
+  hasAcceptedAnswer: z.boolean(),
+  acceptedAnswerId: PositiveIdSchema.nullable(),
+  locked: z.boolean(),
+  lockedAt: IsoTimestampSchema.nullable(),
+  createdAt: IsoTimestampSchema,
+  updatedAt: IsoTimestampSchema,
+  lastAnswerAt: IsoTimestampSchema.nullable(),
+  editable: z.boolean(),
+  deletable: z.boolean(),
+});
+export type ForumThreadResponse = z.infer<typeof ForumThreadResponseSchema>;
+
+export const ForumAnswerResponseSchema = z.object({
+  id: PositiveIdSchema,
+  author: ForumAuthorResponseSchema,
+  content: z.string().min(1),
+  accepted: z.boolean(),
+  createdAt: IsoTimestampSchema,
+  updatedAt: IsoTimestampSchema,
+  editable: z.boolean(),
+  deletable: z.boolean(),
+});
+export type ForumAnswerResponse = z.infer<typeof ForumAnswerResponseSchema>;
+
+export const ForumAnswerPageSchema = createPageResponseSchema(ForumAnswerResponseSchema);
+export type ForumAnswerPageResponse = z.infer<typeof ForumAnswerPageSchema>;
+
+export const SaveForumThreadRequestSchema = z.object({
+  title: z.string().trim().min(10).max(200),
+  content: z.string().trim().min(1).max(5000),
+  topic: z.enum(ForumTopic),
+});
+export type SaveForumThreadRequest = z.infer<typeof SaveForumThreadRequestSchema>;
+
+export const SaveForumAnswerRequestSchema = z.object({
+  content: z.string().trim().min(1).max(5000),
+});
+export type SaveForumAnswerRequest = z.infer<typeof SaveForumAnswerRequestSchema>;
+
+export const AcceptForumAnswerRequestSchema = z.object({
+  answerId: PositiveIdSchema,
+});
+export type AcceptForumAnswerRequest = z.infer<typeof AcceptForumAnswerRequestSchema>;
+
+export const PublicForumThreadSearchParamsSchema = PaginationParamsSchema.extend({
+  topic: z.enum(ForumTopic).optional(),
+  unansweredOnly: z.boolean().optional(),
+  q: z.string().trim().max(100).optional(),
+});
+export type PublicForumThreadSearchParams = z.infer<typeof PublicForumThreadSearchParamsSchema>;

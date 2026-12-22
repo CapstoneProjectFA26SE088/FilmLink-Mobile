@@ -204,6 +204,11 @@ export type CreateConsignmentPurchaseRequest = z.infer<
   typeof CreateConsignmentPurchaseRequestSchema
 >;
 
+export const CancelConsignmentRequestSchema = z.object({
+  reason: z.string().trim().max(300).optional(),
+});
+export type CancelConsignmentRequest = z.infer<typeof CancelConsignmentRequestSchema>;
+
 export const ConsignmentHandoverResponseSchema = z.object({
   id: PositiveIdSchema,
   handoverMethod: z.enum(ConsignmentHandoverMethod),

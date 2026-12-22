@@ -84,6 +84,7 @@ export const ExpertArticleKbStatusSchema = z.enum(EXPERT_ARTICLE_KB_STATUSES);
 export type ExpertArticleKbStatus = z.infer<typeof ExpertArticleKbStatusSchema>;
 
 export const ExpertArticleAuthorResponseSchema = z.object({
+  accountId: PositiveIdSchema.optional(),
   displayName: z.string(),
   avatarUrl: z.string().nullable(),
   expert: z.boolean(),

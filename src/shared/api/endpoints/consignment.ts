@@ -3,6 +3,8 @@ import {
   BuyerSalePageSchema,
   type BuyerSaleResponse,
   BuyerSaleResponseSchema,
+  type CancelConsignmentRequest,
+  CancelConsignmentRequestSchema,
   type ConsignmentBookingResponse,
   ConsignmentBookingResponseSchema,
   type ConsignmentItemDetailResponse,
@@ -87,6 +89,14 @@ export type ConsignmentApi = {
     params?: PaginationParams,
   ) => Promise<PageResponse<BuyerSaleResponse>>;
   readonly fetchBuyerConsignmentSaleDetail: (saleId: number) => Promise<BuyerSaleResponse>;
+  readonly cancelConsignmentBooking: (
+    bookingId: number,
+    payload?: CancelConsignmentRequest,
+  ) => Promise<ConsignmentBookingResponse>;
+  readonly cancelBuyerConsignmentSale: (
+    saleId: number,
+    payload?: CancelConsignmentRequest,
+  ) => Promise<ConsignmentSaleResponse>;
 };
 
 export function createConsignmentApi(client: HttpClient): ConsignmentApi {
@@ -176,6 +186,22 @@ export function createConsignmentApi(client: HttpClient): ConsignmentApi {
     fetchBuyerConsignmentSaleDetail: (saleId) => {
       const id = PositiveIdSchema.parse(saleId);
       return client.get(`/consignment-sales/${id}`, BuyerSaleResponseSchema);
+    },
+    cancelConsignmentBooking: (bookingId, payload) => {
+      const id = PositiveIdSchema.parse(bookingId);
+      return client.post(
+        `/consignments/bookings/${id}/cancel`,
+        payload ? CancelConsignmentRequestSchema.parse(payload) : {},
+        ConsignmentBookingResponseSchema,
+      );
+    },
+    cancelBuyerConsignmentSale: (saleId, payload) => {
+      const id = PositiveIdSchema.parse(saleId);
+      return client.post(
+        `/consignment-sales/${id}/cancel`,
+        payload ? CancelConsignmentRequestSchema.parse(payload) : {},
+        ConsignmentSaleResponseSchema,
+      );
     },
   };
 }
