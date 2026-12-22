@@ -4,13 +4,14 @@ import {
   filmLinkQueryKeys,
   getOrderListRefetchInterval,
   ORDER_STALE_TIME_MS,
+  ORDERS_LIST_PAGE_SIZE,
   SIGNED_URL_STALE_TIME_MS,
 } from '@/shared/api';
 import { flattenPages } from '../model/orders';
 
-export const ORDERS_PAGE_SIZE = 20;
+export const ORDERS_PAGE_SIZE = ORDERS_LIST_PAGE_SIZE;
 
-export function useOrdersListQuery(isAuthenticated: boolean) {
+export function useOrdersListQuery(isAuthenticated: boolean, isFocused = true) {
   const ordersQuery = useInfiniteQuery({
     queryKey: filmLinkQueryKeys.orders.infinite({ size: ORDERS_PAGE_SIZE }),
     initialPageParam: 0,
@@ -19,7 +20,8 @@ export function useOrdersListQuery(isAuthenticated: boolean) {
     getNextPageParam: (lastPage) => (lastPage.hasNext ? lastPage.page + 1 : undefined),
     enabled: isAuthenticated,
     staleTime: ORDER_STALE_TIME_MS,
-    refetchInterval: (query) => getOrderListRefetchInterval(flattenPages(query.state.data?.pages)),
+    refetchInterval: (query) =>
+      isFocused ? getOrderListRefetchInterval(flattenPages(query.state.data?.pages)) : false,
     refetchIntervalInBackground: false,
   });
 

@@ -33,6 +33,7 @@ export {
   useQueryLifecycleSync,
 } from './useQueryLifecycleSync';
 export { useRefreshOnFocus } from './useRefreshOnFocus';
+export { useScreenIsFocused } from './useScreenIsFocused';
 export {
   accountResponseToUser,
   type SessionBootstrapState,

@@ -166,8 +166,8 @@ export const SaveFeedPostRequestSchema = z
   .object({
     caption: z.string().trim().max(2000).nullable().optional(),
     filmStockId: PositiveIdSchema.nullable().optional(),
-    filmStockNameText: z.string().trim().max(120).nullable().optional(),
-    camera: z.string().trim().max(120).nullable().optional(),
+    filmStockNameText: z.string().trim().max(100).nullable().optional(),
+    camera: z.string().trim().max(100).nullable().optional(),
     filmLabId: PositiveIdSchema.nullable().optional(),
   })
   .refine(

@@ -18,8 +18,8 @@ export type PublicArticleCategoryFilter = 'all' | ExpertArticleCategory;
 export const MIN_FEED_IMAGES = 1;
 export const MAX_FEED_IMAGES = 10;
 export const MAX_FEED_CAPTION_CHARS = 2000;
-export const MAX_FEED_FILM_STOCK_TEXT_CHARS = 120;
-export const MAX_FEED_CAMERA_CHARS = 120;
+export const MAX_FEED_FILM_STOCK_TEXT_CHARS = 100;
+export const MAX_FEED_CAMERA_CHARS = 100;
 export const MAX_FEED_COMMENT_CHARS = 1000;
 
 export const FEED_FILTER_OPTIONS: readonly FilterChipOption<FeedFilterValue>[] = [

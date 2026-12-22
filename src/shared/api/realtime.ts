@@ -2,7 +2,8 @@ import { ServiceOrderStatus } from '@/shared/domain';
 import type { NegativePreviewStatus } from './contracts/negative-preview';
 import { filmLinkQueryKeys } from './query-keys';
 
-export const ACTIVE_ORDER_LIST_POLL_MS = 30_000;
+export const ACTIVE_ORDER_LIST_POLL_MS = 60_000;
+export const PAYMENT_PENDING_ORDER_LIST_POLL_MS = 30_000;
 export const PAYMENT_PENDING_ORDER_POLL_MS = 10_000;
 export const ACTIVE_ORDER_DETAIL_POLL_MS = 20_000;
 export const PAYMENT_SETTLEMENT_POLL_MS = 5_000;
@@ -55,7 +56,7 @@ export function getOrderListRefetchInterval(
   let hasActiveLabOrder = false;
   for (const order of orders) {
     if (isPaymentPendingOrderStatus(order.status)) {
-      return PAYMENT_PENDING_ORDER_POLL_MS;
+      return PAYMENT_PENDING_ORDER_LIST_POLL_MS;
     }
     if (ACTIVE_LAB_ORDER_STATUSES.has(order.status)) {
       hasActiveLabOrder = true;

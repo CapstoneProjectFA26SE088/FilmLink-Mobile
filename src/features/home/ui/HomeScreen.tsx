@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
+import { ORDER_STALE_TIME_MS } from '@/shared/api';
 import { authStore, checkRoleCapabilities, Role } from '@/shared/domain';
-import { useRefreshOnFocus, useUnreadNotificationsCount } from '@/shared/hooks';
+import { useRefreshOnFocus, useScreenIsFocused, useUnreadNotificationsCount } from '@/shared/hooks';
 import { useStore } from '@/shared/lib';
 import { Alert, Button, Card, HStack, Screen, Text, VStack } from '@/shared/ui';
 import { extractFirstName, mapHomeApiError, summarizeDashboardOrders } from '../model/home';
@@ -16,7 +17,8 @@ import {
 export function HomeScreen() {
   const user = useStore(authStore, (state) => state.user);
   const isAuthenticated = useStore(authStore, (state) => state.isAuthenticated);
-  const { labsQuery, ordersQuery } = useHomeDashboardQueries(isAuthenticated);
+  const isFocused = useScreenIsFocused();
+  const { labsQuery, ordersQuery } = useHomeDashboardQueries(isAuthenticated, isFocused);
   const { unreadCount } = useUnreadNotificationsCount();
 
   const handleRefresh = () => {
@@ -26,10 +28,20 @@ export function HomeScreen() {
     }
   };
 
-  useRefreshOnFocus(handleRefresh);
+  useRefreshOnFocus(
+    () => {
+      if (labsQuery.isStale) {
+        void labsQuery.refetch();
+      }
+      if (isAuthenticated && ordersQuery.isStale) {
+        void ordersQuery.refetch();
+      }
+    },
+    { minIntervalMs: ORDER_STALE_TIME_MS },
+  );
 
   const labs = labsQuery.data?.content ?? [];
-  const orders = ordersQuery.data?.content ?? [];
+  const orders = ordersQuery.data?.pages[0]?.content ?? [];
   const { isExpert } = checkRoleCapabilities(user?.role ?? Role.PHOTOGRAPHER);
   const firstName = extractFirstName(user?.fullName);
   const { activeOrdersCount, completedOrdersCount, primaryActiveOrder } =

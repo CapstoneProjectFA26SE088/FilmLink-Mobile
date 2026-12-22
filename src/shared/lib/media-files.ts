@@ -247,6 +247,7 @@ type ImagePickCopy = {
   readonly deniedMessage: string;
   readonly failedMessage: string;
   readonly maxBytes?: number;
+  readonly quality?: number;
 };
 
 async function pickOrCaptureImage(
@@ -266,12 +267,12 @@ async function pickOrCaptureImage(
       mode === 'camera'
         ? await ImagePicker.launchCameraAsync({
             mediaTypes: ['images'],
-            quality: 0.92,
+            quality: copy.quality ?? 0.92,
             allowsEditing: false,
           })
         : await ImagePicker.launchImageLibraryAsync({
             mediaTypes: ['images'],
-            quality: 1,
+            quality: copy.quality ?? 1,
             allowsEditing: false,
           });
     const firstAsset = result.assets?.[0];
@@ -376,6 +377,7 @@ export function pickFeedPhotoFromLibrary(
       deniedMessage: 'Cần cấp quyền thư viện ảnh để chọn ảnh đăng bảng tin.',
       failedMessage: 'Không thể chọn ảnh đăng từ thư viện.',
       maxBytes: NEGATIVE_MAX_FILE_BYTES,
+      quality: 0.85,
     },
     platform,
   );

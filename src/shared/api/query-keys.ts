@@ -20,6 +20,7 @@ import type {
 export const CATALOG_STALE_TIME_MS = 5 * 60 * 1000;
 export const SIGNED_URL_STALE_TIME_MS = 10 * 60 * 1000;
 export const ORDER_STALE_TIME_MS = 30_000;
+export const ORDERS_LIST_PAGE_SIZE = 20;
 
 export const filmLinkQueryKeys = {
   accounts: {

@@ -1,7 +1,11 @@
 import { useState } from 'react';
-import type { FilmArchiveRollSummaryResponse, ServiceOrderSummaryResponse } from '@/shared/api';
+import {
+  type FilmArchiveRollSummaryResponse,
+  ORDER_STALE_TIME_MS,
+  type ServiceOrderSummaryResponse,
+} from '@/shared/api';
 import { authStore, type OrderActionDraft, OrderActionDraftSchema } from '@/shared/domain';
-import { useDraftPersistence, useRefreshOnFocus } from '@/shared/hooks';
+import { useDraftPersistence, useRefreshOnFocus, useScreenIsFocused } from '@/shared/hooks';
 import { useStore } from '@/shared/lib';
 import { VirtualizedScreenList } from '@/shared/ui';
 import { MyReviewsModal } from '@/shared/widgets';
@@ -57,15 +61,23 @@ export function OrdersScreen() {
     isEmpty: isOrderActionDraftEmpty,
   });
 
-  const { ordersQuery, archiveQuery } = useOrdersListQuery(isAuthenticated);
+  const isFocused = useScreenIsFocused();
+  const { ordersQuery, archiveQuery } = useOrdersListQuery(isAuthenticated, isFocused);
 
-  useRefreshOnFocus(() => {
-    if (!isAuthenticated) {
-      return;
-    }
-    void ordersQuery.refetch();
-    void archiveQuery.refetch();
-  });
+  useRefreshOnFocus(
+    () => {
+      if (!isAuthenticated) {
+        return;
+      }
+      if (ordersQuery.isStale) {
+        void ordersQuery.refetch();
+      }
+      if (archiveQuery.isStale) {
+        void archiveQuery.refetch();
+      }
+    },
+    { minIntervalMs: ORDER_STALE_TIME_MS },
+  );
 
   const handleRefresh = () => {
     if (!isAuthenticated) {

@@ -39,9 +39,13 @@ export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 export type HttpClientOptions = {
   readonly baseUrl: string;
   readonly fetchFn?: FetchFn;
+  readonly multipartFetchFn?: FetchFn;
   readonly tokenProvider?: TokenProvider;
   readonly platform?: string;
 };
+
+export const MULTIPART_UPLOAD_TIMEOUT_MS = 60_000;
+const CLIENT_MULTIPART_ERROR_CODE = 'CLIENT_MULTIPART_ERROR';
 
 export type HttpClient = {
   readonly get: <S extends z.ZodType>(
@@ -154,7 +158,10 @@ export function buildMultipartFormData(
     }
   }
   for (const file of parts.files ?? []) {
-    if (platform === 'web' && file.blob !== undefined) {
+    if (platform === 'web') {
+      if (file.blob === undefined) {
+        throw new Error(`Missing web Blob for multipart file "${file.name}".`);
+      }
       formData.append(file.field, file.blob, file.name);
     } else {
       formData.append(file.field, {
@@ -204,12 +211,123 @@ function parseRetryAfterHeader(response: Response): number | undefined {
   return diffSeconds > 0 ? diffSeconds : undefined;
 }
 
+function createAbortError(): Error {
+  const error = new Error('The operation was aborted.');
+  error.name = 'AbortError';
+  return error;
+}
+
+function parseRawHeaders(rawHeaders: string): Headers {
+  const headers = new Headers();
+  if (!rawHeaders) {
+    return headers;
+  }
+  for (const line of rawHeaders.split(/\r?\n/)) {
+    const separator = line.indexOf(':');
+    if (separator <= 0) {
+      continue;
+    }
+    const name = line.slice(0, separator).trim();
+    const value = line.slice(separator + 1).trim();
+    if (name.length > 0) {
+      headers.append(name, value);
+    }
+  }
+  return headers;
+}
+
+function headerEntriesFromInit(
+  headers: HeadersInit | undefined,
+): readonly (readonly [string, string])[] {
+  if (!headers) {
+    return [];
+  }
+  if (headers instanceof Headers) {
+    const entries: [string, string][] = [];
+    headers.forEach((value, key) => {
+      entries.push([key, value]);
+    });
+    return entries;
+  }
+  if (Array.isArray(headers)) {
+    return headers.map(([key, value]) => [key, value] as const);
+  }
+  return Object.entries(headers);
+}
+
+function isClientMultipartError(error: Error): boolean {
+  return /Unsupported FormData|Missing web Blob/i.test(error.message);
+}
+
+export function sendMultipartXhr(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs: number = MULTIPART_UPLOAD_TIMEOUT_MS,
+): Promise<Response> {
+  if (init.signal?.aborted) {
+    return Promise.reject(createAbortError());
+  }
+  return new Promise<Response>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    const signal = init.signal;
+    const onAbort = () => {
+      xhr.abort();
+    };
+    const cleanup = () => {
+      signal?.removeEventListener('abort', onAbort);
+    };
+
+    xhr.open(init.method ?? 'POST', url, true);
+    if (timeoutMs > 0) {
+      xhr.timeout = timeoutMs;
+    }
+    for (const [key, value] of headerEntriesFromInit(init.headers)) {
+      if (key.toLowerCase() === 'content-type') {
+        continue;
+      }
+      xhr.setRequestHeader(key, value);
+    }
+
+    xhr.onload = () => {
+      cleanup();
+      if (xhr.status === 0) {
+        reject(new ApiError(createNetworkProblem(), url));
+        return;
+      }
+      const responseHeaders = parseRawHeaders(xhr.getAllResponseHeaders());
+      const responseBody = xhr.status === 204 || xhr.status === 205 ? null : xhr.responseText;
+      resolve(new Response(responseBody, { status: xhr.status, headers: responseHeaders }));
+    };
+    xhr.onerror = () => {
+      cleanup();
+      reject(new ApiError(createNetworkProblem(), url));
+    };
+    xhr.ontimeout = () => {
+      cleanup();
+      reject(new Error('Request timed out'));
+    };
+    xhr.onabort = () => {
+      cleanup();
+      reject(createAbortError());
+    };
+
+    signal?.addEventListener('abort', onAbort, { once: true });
+    xhr.send((init.body ?? null) as Document | XMLHttpRequestBodyInit | null);
+  });
+}
+
 export function createHttpClient({
   baseUrl,
-  fetchFn = (input, init) => defaultApiFetch(input, init),
+  fetchFn,
+  multipartFetchFn,
   tokenProvider,
   platform = Platform.OS,
 }: HttpClientOptions): HttpClient {
+  const resolvedFetch: FetchFn = fetchFn ?? ((input, init) => defaultApiFetch(input, init));
+  const resolvedMultipartFetch: FetchFn =
+    multipartFetchFn ??
+    (fetchFn !== undefined || platform === 'web' ? resolvedFetch : sendMultipartXhr);
+
   const buildInit = async (
     method: HttpMethod,
     payload: BodyPayload,
@@ -233,14 +351,39 @@ export function createHttpClient({
     return { method, headers, body, signal: config.signal };
   };
 
-  const send = async (url: string, init: RequestInit): Promise<Response> => {
-    try {
-      return await fetchFn(url, init);
-    } catch (error) {
-      if (error instanceof Error && error.name === 'AbortError') {
-        throw error;
+  const normalizeSendError = (error: unknown, url: string): Error => {
+    if (error instanceof ApiError) {
+      return error;
+    }
+    if (error instanceof Error) {
+      if (error.name === 'AbortError') {
+        return error;
       }
-      throw new ApiError(createNetworkProblem(), url);
+      if (isClientMultipartError(error)) {
+        return new ApiError(
+          {
+            status: 400,
+            detail: 'Không thể đóng gói tệp tải lên trên thiết bị. Vui lòng thử chọn lại ảnh.',
+            errorCode: CLIENT_MULTIPART_ERROR_CODE,
+          },
+          url,
+        );
+      }
+      if (error.message === 'Request timed out') {
+        return new ApiError(
+          createNetworkProblem('Yêu cầu mất quá nhiều thời gian phản hồi. Vui lòng thử lại.'),
+          url,
+        );
+      }
+    }
+    return new ApiError(createNetworkProblem(), url);
+  };
+
+  const send = async (url: string, init: RequestInit, transport: FetchFn): Promise<Response> => {
+    try {
+      return await transport(url, init);
+    } catch (error) {
+      throw normalizeSendError(error, url);
     }
   };
 
@@ -253,12 +396,20 @@ export function createHttpClient({
   ): Promise<z.infer<S>> => {
     const url = `${joinUrl(baseUrl, path)}${buildQueryString(config.query)}`;
     const useAuth = config.auth !== false && tokenProvider !== undefined;
-    let response = await send(url, await buildInit(method, payload, config, useAuth));
+    const transport = payload.kind === 'multipart' ? resolvedMultipartFetch : resolvedFetch;
+    let init: RequestInit;
+    try {
+      init = await buildInit(method, payload, config, useAuth);
+    } catch (error) {
+      throw normalizeSendError(error, url);
+    }
+    let response = await send(url, init, transport);
 
     if (response.status === 401 && useAuth && tokenProvider) {
       const refreshed = await tokenProvider.refreshAccessToken();
       if (refreshed) {
-        response = await send(url, await buildInit(method, payload, config, useAuth));
+        const retryInit = await buildInit(method, payload, config, useAuth);
+        response = await send(url, retryInit, transport);
       }
     }
 

@@ -3,25 +3,30 @@ import { filmLinkApi, filmLinkQueryKeys, ORDER_STALE_TIME_MS } from '@/shared/ap
 import { authStore } from '@/shared/domain';
 import { useStore } from '@/shared/lib';
 import { useRefreshOnFocus } from './useRefreshOnFocus';
+import { useScreenIsFocused } from './useScreenIsFocused';
 
 export const NOTIFICATION_REFETCH_INTERVAL_MS = 60_000;
 
 export function useUnreadNotificationsCount() {
   const isAuthenticated = useStore(authStore, (state) => state.isAuthenticated);
+  const isFocused = useScreenIsFocused();
   const query = useQuery({
     queryKey: filmLinkQueryKeys.notifications.unreadCount(),
     queryFn: () => filmLinkApi.fetchUnreadNotificationCount(),
     enabled: isAuthenticated,
     staleTime: ORDER_STALE_TIME_MS,
-    refetchInterval: isAuthenticated ? NOTIFICATION_REFETCH_INTERVAL_MS : false,
+    refetchInterval: isAuthenticated && isFocused ? NOTIFICATION_REFETCH_INTERVAL_MS : false,
     refetchIntervalInBackground: false,
   });
 
-  useRefreshOnFocus(() => {
-    if (isAuthenticated) {
-      void query.refetch();
-    }
-  });
+  useRefreshOnFocus(
+    () => {
+      if (isAuthenticated && query.isStale) {
+        void query.refetch();
+      }
+    },
+    { minIntervalMs: ORDER_STALE_TIME_MS },
+  );
 
   return {
     unreadCount: isAuthenticated ? (query.data?.count ?? 0) : 0,
@@ -41,11 +46,14 @@ export function useNotificationsInbox(unreadOnly: boolean) {
     staleTime: ORDER_STALE_TIME_MS,
   });
 
-  useRefreshOnFocus(() => {
-    if (isAuthenticated) {
-      void query.refetch();
-    }
-  });
+  useRefreshOnFocus(
+    () => {
+      if (isAuthenticated && query.isStale) {
+        void query.refetch();
+      }
+    },
+    { minIntervalMs: ORDER_STALE_TIME_MS },
+  );
 
   return query;
 }
