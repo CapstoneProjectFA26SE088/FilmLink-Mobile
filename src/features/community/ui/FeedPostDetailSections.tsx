@@ -102,11 +102,13 @@ export function PostSummarySection({
   isLikePending,
   onToggleLike,
   onReportPost,
+  onOpenAuthorProfile,
 }: {
   readonly post: FeedPostResponse;
   readonly isLikePending: boolean;
   readonly onToggleLike: () => void;
   readonly onReportPost: () => void;
+  readonly onOpenAuthorProfile?: (accountId: number) => void;
 }) {
   const sortedPhotos = [...post.images].sort((a, b) => a.displayOrder - b.displayOrder);
   return (
@@ -124,7 +126,7 @@ export function PostSummarySection({
           />
         ) : null}
         {post.caption ? <Text variant="body">{post.caption}</Text> : null}
-        <HStack justify="between" align="center" gap="sm">
+        <HStack justify="between" align="center" gap="sm" className="flex-wrap">
           <Button
             testID="community.post-detail.like"
             label={`${post.likedByMe ? 'Đã thích' : 'Thích'} (${post.likeCount})`}
@@ -140,6 +142,15 @@ export function PostSummarySection({
             }
             onPress={onToggleLike}
           />
+          {post.author.accountId && onOpenAuthorProfile ? (
+            <Button
+              testID="community.post-detail.author-profile"
+              label={`Hồ sơ ${post.author.displayName}`}
+              size="sm"
+              variant="ghost"
+              onPress={() => onOpenAuthorProfile(post.author.accountId ?? 0)}
+            />
+          ) : null}
           {!post.editable ? (
             <Button
               testID="community.post-detail.report"

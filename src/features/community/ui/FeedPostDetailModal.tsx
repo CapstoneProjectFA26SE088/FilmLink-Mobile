@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { type Href, router } from 'expo-router';
 import { useState } from 'react';
 import { Modal, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -135,6 +135,15 @@ function FeedPostDetailBody({
                   summary: post.caption ?? `Bài đăng của ${post.author.displayName}`,
                 })
               }
+              onOpenAuthorProfile={(accountId) => {
+                if (accountId > 0) {
+                  onClose();
+                  router.push({
+                    pathname: '/users/[accountId]' as string,
+                    params: { accountId: String(accountId) },
+                  } as Href);
+                }
+              }}
             />
           ) : null}
 

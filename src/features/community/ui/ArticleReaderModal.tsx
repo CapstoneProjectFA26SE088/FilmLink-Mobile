@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { type Href, router } from 'expo-router';
 import { Modal, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { type ExpertArticleResponse, filmLinkApi, filmLinkQueryKeys } from '@/shared/api';
@@ -79,10 +79,12 @@ function ArticleReaderContent({
   article,
   canJumpToStudio,
   onOpenStudio,
+  onOpenAuthorProfile,
 }: {
   readonly article: ExpertArticleResponse;
   readonly canJumpToStudio: boolean;
   readonly onOpenStudio: () => void;
+  readonly onOpenAuthorProfile: (accountId: number) => void;
 }) {
   const kbBadge = getPublicArticleKbBadgeMeta(article.kbStatus);
   const blocks = article.content ? parseMarkdownBlocks(article.content) : [];
@@ -100,10 +102,21 @@ function ArticleReaderContent({
         </HStack>
 
         <Text variant="title">{article.title}</Text>
-        <Text variant="caption" tone="muted">
-          Tác giả: {article.author.displayName}
-          {article.author.expert ? ' · Chuyên gia Nhiếp ảnh' : ''}
-        </Text>
+        <HStack align="center" justify="between" gap="xs" className="flex-wrap">
+          <Text variant="caption" tone="muted" className="min-w-0 shrink">
+            Tác giả: {article.author.displayName}
+            {article.author.expert ? ' · Chuyên gia Nhiếp ảnh' : ''}
+          </Text>
+          {article.author.accountId ? (
+            <Button
+              testID="community.article-reader.author-profile"
+              label="Xem hồ sơ"
+              size="sm"
+              variant="ghost"
+              onPress={() => onOpenAuthorProfile(article.author.accountId ?? 0)}
+            />
+          ) : null}
+        </HStack>
 
         {canJumpToStudio ? (
           <Button
@@ -211,6 +224,15 @@ function ArticleReaderBody({
               onOpenStudio={() => {
                 onClose();
                 router.push('/(tabs)/expert');
+              }}
+              onOpenAuthorProfile={(accountId) => {
+                if (accountId > 0) {
+                  onClose();
+                  router.push({
+                    pathname: '/users/[accountId]' as string,
+                    params: { accountId: String(accountId) },
+                  } as Href);
+                }
               }}
             />
           ) : null}

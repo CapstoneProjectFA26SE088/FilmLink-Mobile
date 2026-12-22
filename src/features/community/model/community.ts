@@ -9,7 +9,7 @@ import {
 } from '@/shared/lib';
 import type { BadgeTone, FilterChipOption } from '@/shared/ui';
 
-export type CommunitySection = 'feed' | 'articles';
+export type CommunitySection = 'feed' | 'forum' | 'articles';
 
 export type FeedFilterValue = 'all' | 'LAB' | 'USER' | 'mine';
 

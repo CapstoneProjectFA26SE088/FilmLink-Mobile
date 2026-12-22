@@ -30,4 +30,8 @@ export { FeedPostCard } from './ui/FeedPostCard';
 export { FeedPostComposerModal } from './ui/FeedPostComposerModal';
 export { FeedPostDetailModal } from './ui/FeedPostDetailModal';
 export { FeedSection } from './ui/FeedSection';
+export { ForumSection } from './ui/ForumSection';
+export { ForumThreadComposerModal } from './ui/ForumThreadComposerModal';
+export { ForumThreadDetailModal } from './ui/ForumThreadDetailModal';
 export { PublicArticlesSection } from './ui/PublicArticlesSection';
+export { PublicProfileScreen } from './ui/PublicProfileScreen';

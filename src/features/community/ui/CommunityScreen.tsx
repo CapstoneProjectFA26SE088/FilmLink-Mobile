@@ -4,13 +4,20 @@ import { useStore } from '@/shared/lib';
 import { Button, HStack, Icon, Screen, SegmentedControl, Text, VStack } from '@/shared/ui';
 import { MyReportsModal } from '@/shared/widgets';
 import type { CommunitySection } from '../model/community';
+import type { ForumScopeFilter, ForumTopicFilter } from '../model/forum';
 import { FeedSection } from './FeedSection';
+import { ForumSection } from './ForumSection';
 import { PublicArticlesSection } from './PublicArticlesSection';
 
 export function CommunityScreen() {
   const isAuthenticated = useStore(authStore, (state) => state.isAuthenticated);
   const [section, setSection] = useState<CommunitySection>('feed');
   const [myReportsOpen, setMyReportsOpen] = useState(false);
+  const [forumScope, setForumScope] = useState<ForumScopeFilter>('public');
+  const [forumTopic, setForumTopic] = useState<ForumTopicFilter>('all');
+  const [forumUnansweredOnly, setForumUnansweredOnly] = useState(false);
+  const [forumSearch, setForumSearch] = useState('');
+  const [forumPage, setForumPage] = useState(0);
 
   return (
     <>
@@ -20,7 +27,7 @@ export function CommunityScreen() {
             <VStack gap="none" className="min-w-0 flex-1">
               <Text variant="title">Cộng đồng &amp; Cẩm nang</Text>
               <Text variant="caption" tone="muted">
-                Bảng tin ảnh film &amp; bài viết từ Chuyên gia
+                Bảng tin ảnh film, Hỏi đáp &amp; bài viết Chuyên gia
               </Text>
             </VStack>
             {isAuthenticated ? (
@@ -39,13 +46,31 @@ export function CommunityScreen() {
             testIDPrefix="community.section"
             options={[
               { value: 'feed', label: 'Bảng tin' },
+              { value: 'forum', label: 'Hỏi đáp' },
               { value: 'articles', label: 'Bài viết' },
             ]}
             value={section}
             onChange={setSection}
           />
 
-          {section === 'feed' ? <FeedSection /> : <PublicArticlesSection />}
+          {section === 'feed' ? (
+            <FeedSection />
+          ) : section === 'forum' ? (
+            <ForumSection
+              scope={forumScope}
+              topicFilter={forumTopic}
+              unansweredOnly={forumUnansweredOnly}
+              searchQuery={forumSearch}
+              page={forumPage}
+              onChangeScope={setForumScope}
+              onChangeTopic={setForumTopic}
+              onToggleUnanswered={() => setForumUnansweredOnly((prev) => !prev)}
+              onChangeSearch={setForumSearch}
+              onChangePage={setForumPage}
+            />
+          ) : (
+            <PublicArticlesSection />
+          )}
         </VStack>
       </Screen>
       <MyReportsModal visible={myReportsOpen} onClose={() => setMyReportsOpen(false)} />
