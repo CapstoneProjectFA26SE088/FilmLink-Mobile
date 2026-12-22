@@ -72,6 +72,7 @@
         }
       ],
       "./plugins/with-android-security.js",
+      "./plugins/with-google-maps-key.js",
       [
         "expo-location",
         {
