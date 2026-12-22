@@ -1,3 +1,4 @@
+import { type Href, router } from 'expo-router';
 import { useState } from 'react';
 import { authStore, type ReportableContentType } from '@/shared/domain';
 import { useStore } from '@/shared/lib';
@@ -16,9 +17,10 @@ import {
 export type LabReviewsPanelProps = {
   readonly labId: number;
   readonly visible: boolean;
+  readonly onOpenAuthorProfile?: (accountId: number) => void;
 };
 
-export function LabReviewsPanel({ labId, visible }: LabReviewsPanelProps) {
+export function LabReviewsPanel({ labId, visible, onOpenAuthorProfile }: LabReviewsPanelProps) {
   const currentUserId = useStore(authStore, (state) => state.user?.id ?? null);
   const [ratingFilter, setRatingFilter] = useState<RatingFilterValue>('all');
   const [page, setPage] = useState(0);
@@ -102,6 +104,16 @@ export function LabReviewsPanel({ labId, visible }: LabReviewsPanelProps) {
             summary: `${target.author.displayName}: "${target.content}"`,
           })
         }
+        onOpenAuthorProfile={(accountId) => {
+          if (onOpenAuthorProfile) {
+            onOpenAuthorProfile(accountId);
+            return;
+          }
+          router.push({
+            pathname: '/users/[accountId]' as string,
+            params: { accountId: String(accountId) },
+          } as Href);
+        }}
       />
 
       <ReportContentModal

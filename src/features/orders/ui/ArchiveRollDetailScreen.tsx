@@ -37,6 +37,7 @@ import {
   isSignedUrlExpiredError,
   mapOrderApiError,
 } from '../model/orders';
+import { SampleConsentSection } from './SampleConsentSection';
 
 function parseArchiveRollId(raw: string | undefined): number | null {
   if (!raw) {
@@ -346,6 +347,10 @@ export function ArchiveRollDetailScreen() {
           <VStack gap="md">
             <ArchiveMetadataCard detail={detailQuery.data} />
             <ArchiveFullResolutionCard detail={detailQuery.data} />
+            <SampleConsentSection
+              archiveRollId={detailQuery.data.archiveRollId}
+              serviceOrderId={detailQuery.data.serviceOrderId}
+            />
             <Text variant="heading">Khung ảnh xem trước ({sortedPreviews.length})</Text>
             {sortedPreviews.length > 0 ? (
               <Alert

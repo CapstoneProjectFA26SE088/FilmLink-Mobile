@@ -1,3 +1,4 @@
+import { type Href, router } from 'expo-router';
 import { Modal, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type {
@@ -23,6 +24,7 @@ import {
 import { formatOpeningHoursSummary, mapServiceApiError } from '../model/services';
 import { LabPostsPanel } from './LabPostsPanel';
 import { LabReviewsPanel } from './LabReviewsPanel';
+import { LabSamplesStrip } from './LabSamplesStrip';
 
 export type LabDetailModalProps = {
   readonly visible: boolean;
@@ -80,11 +82,13 @@ function LabDetailBody({
   labDetail,
   selectedPackageId,
   onSelectPackage,
+  onOpenAuthorProfile,
 }: {
   readonly visible: boolean;
   readonly labDetail: PublicFilmLabResponse;
   readonly selectedPackageId: number | null;
   readonly onSelectPackage: (lab: PublicFilmLabResponse, pkg: PublicServicePackage) => void;
+  readonly onOpenAuthorProfile: (accountId: number) => void;
 }) {
   const coverImage = labDetail.images[0];
 
@@ -148,9 +152,15 @@ function LabDetailBody({
         </Card>
       ) : null}
 
+      <LabSamplesStrip labId={labDetail.id} visible={visible} />
+
       <LabPostsPanel labId={labDetail.id} visible={visible} />
 
-      <LabReviewsPanel labId={labDetail.id} visible={visible} />
+      <LabReviewsPanel
+        labId={labDetail.id}
+        visible={visible}
+        onOpenAuthorProfile={onOpenAuthorProfile}
+      />
     </VStack>
   );
 }
@@ -184,6 +194,7 @@ function LabDetailModalContent({
   selectedPackageId,
   onRetry,
   onSelectPackage,
+  onOpenAuthorProfile,
 }: {
   readonly visible: boolean;
   readonly labDetail: PublicFilmLabResponse | null;
@@ -193,6 +204,7 @@ function LabDetailModalContent({
   readonly selectedPackageId: number | null;
   readonly onRetry: () => void;
   readonly onSelectPackage: (lab: PublicFilmLabResponse, pkg: PublicServicePackage) => void;
+  readonly onOpenAuthorProfile: (accountId: number) => void;
 }) {
   if (isLoading && !labDetail) {
     return (
@@ -239,6 +251,7 @@ function LabDetailModalContent({
       labDetail={labDetail}
       selectedPackageId={selectedPackageId}
       onSelectPackage={onSelectPackage}
+      onOpenAuthorProfile={onOpenAuthorProfile}
     />
   );
 }
@@ -307,6 +320,13 @@ export function LabDetailModal({
               selectedPackageId={selectedPackageId}
               onRetry={onRetry}
               onSelectPackage={onSelectPackage}
+              onOpenAuthorProfile={(accountId) => {
+                onClose();
+                router.push({
+                  pathname: '/users/[accountId]' as string,
+                  params: { accountId: String(accountId) },
+                } as Href);
+              }}
             />
           </VStack>
         </ScrollView>

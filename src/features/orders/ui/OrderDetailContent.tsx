@@ -16,6 +16,7 @@ import {
   OrderPrintLinesSection,
   OrderRollsSection,
 } from './OrderMediaSections';
+import { OrderProgressTreeCard } from './OrderProgressTreeCard';
 import { OrderReviewSection } from './OrderReviewSection';
 
 function OrderTimelineRow({ step }: { readonly step: OrderStageTimelineItem }) {
@@ -150,6 +151,7 @@ function OrderDetailContent({
         />
       ) : null}
       <OrderTimelineSection timeline={timeline} />
+      <OrderProgressTreeCard orderId={orderId} />
       <OrderRollsSection rolls={detail.rolls} onRefreshSignedUrls={onRefreshSignedUrls} />
       <OrderPrintLinesSection
         printLines={detail.printLines}

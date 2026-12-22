@@ -109,12 +109,15 @@ function LabReviewItemCard({
   review,
   canReport,
   onReport,
+  onOpenAuthorProfile,
 }: {
   readonly review: LabReviewResponse;
   readonly canReport: boolean;
   readonly onReport: (review: LabReviewResponse) => void;
+  readonly onOpenAuthorProfile?: (accountId: number) => void;
 }) {
   const { palette } = useTheme();
+  const authorAccountId = review.author.accountId ?? review.author.id ?? null;
   const galleryItems = review.photos.map((photo, index) => ({
     id: photo.id,
     uri: photo.url,
@@ -182,16 +185,29 @@ function LabReviewItemCard({
           </Card>
         ) : null}
 
-        {canReport ? (
-          <HStack justify="end">
-            <Button
-              testID={`services.lab.reviews.report.${review.id}`}
-              label="Báo cáo vi phạm"
-              size="sm"
-              variant="ghost"
-              icon={<Icon name="flag-outline" size="xs" tone="muted" />}
-              onPress={() => onReport(review)}
-            />
+        {canReport || (authorAccountId && onOpenAuthorProfile) ? (
+          <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+            {authorAccountId && onOpenAuthorProfile ? (
+              <Button
+                testID={`services.lab.reviews.author.${review.id}`}
+                label="Xem hồ sơ"
+                size="sm"
+                variant="ghost"
+                onPress={() => onOpenAuthorProfile(authorAccountId)}
+              />
+            ) : (
+              <View />
+            )}
+            {canReport ? (
+              <Button
+                testID={`services.lab.reviews.report.${review.id}`}
+                label="Báo cáo vi phạm"
+                size="sm"
+                variant="ghost"
+                icon={<Icon name="flag-outline" size="xs" tone="muted" />}
+                onPress={() => onReport(review)}
+              />
+            ) : null}
           </HStack>
         ) : null}
       </VStack>
@@ -210,6 +226,7 @@ export function LabReviewsListContent({
   onPrevPage,
   onNextPage,
   onReport,
+  onOpenAuthorProfile,
 }: {
   readonly reviews: readonly LabReviewResponse[];
   readonly isLoading: boolean;
@@ -221,6 +238,7 @@ export function LabReviewsListContent({
   readonly onPrevPage: () => void;
   readonly onNextPage: () => void;
   readonly onReport: (review: LabReviewResponse) => void;
+  readonly onOpenAuthorProfile?: (accountId: number) => void;
 }) {
   if (isLoading) {
     return (
@@ -249,6 +267,7 @@ export function LabReviewsListContent({
           review={review}
           canReport={!isAuthorSelf(review.author.id, currentUserId)}
           onReport={onReport}
+          onOpenAuthorProfile={onOpenAuthorProfile}
         />
       ))}
       {totalPages > 1 ? (
