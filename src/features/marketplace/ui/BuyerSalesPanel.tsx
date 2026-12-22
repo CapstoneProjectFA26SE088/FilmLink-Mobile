@@ -1,11 +1,19 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import type { BuyerSaleResponse } from '@/shared/api';
-import { CONSIGNMENT_PAYMENT_METHOD_LABELS, type ConsignmentPaymentMethod } from '@/shared/domain';
+import {
+  CONSIGNMENT_PAYMENT_METHOD_LABELS,
+  type ConsignmentPaymentMethod,
+  ConsignmentSaleStatus,
+} from '@/shared/domain';
 import { formatDateTimeVn, formatVnd } from '@/shared/lib';
 import { Alert, Badge, Button, Card, HStack, Text, VStack } from '@/shared/ui';
 import { getSaleStatusLabel, mapConsignmentApiError } from '../model/marketplace';
-import { useBuyerSalesQueries } from '../queries/useConsignmentMineQueries';
+import {
+  useBuyerSalesQueries,
+  useCancelBuyerConsignmentSaleMutation,
+} from '../queries/useConsignmentMineQueries';
+import { ConsignmentCancelAction } from './ConsignmentCancelAction';
 import { getBuyerSaleTone, LiveListSection } from './ConsignmentLiveListParts';
 
 function BuyerSaleRow({
@@ -42,7 +50,17 @@ function BuyerSaleRow({
   );
 }
 
-function BuyerSaleDetailCard({ detail }: { readonly detail: BuyerSaleResponse | undefined }) {
+function BuyerSaleDetailCard({
+  detail,
+  cancelPending,
+  cancelError,
+  onCancel,
+}: {
+  readonly detail: BuyerSaleResponse | undefined;
+  readonly cancelPending: boolean;
+  readonly cancelError: string | null;
+  readonly onCancel: (saleId: number, reason?: string) => void;
+}) {
   if (!detail) {
     return null;
   }
@@ -62,6 +80,18 @@ function BuyerSaleDetailCard({ detail }: { readonly detail: BuyerSaleResponse | 
             testID="marketplace.mine.buyer-sale-cancel-reason"
             tone="warning"
             message={`Lý do hủy: ${detail.cancellationReason}`}
+          />
+        ) : null}
+        {detail.status === ConsignmentSaleStatus.AWAITING_HANDOVER ? (
+          <ConsignmentCancelAction
+            testIDPrefix={`marketplace.mine.buyer-sale-cancel.${detail.id}`}
+            triggerLabel="Hủy đơn mua"
+            confirmTitle="Xác nhận hủy đơn mua ký gửi?"
+            confirmDescription="Đơn đang chờ bàn giao. Nếu đã thanh toán VNPay, hệ thống sẽ hoàn tiền theo chính sách."
+            confirmLabel="Xác nhận hủy"
+            isPending={cancelPending}
+            errorMessage={cancelError}
+            onConfirm={(reason) => onCancel(detail.id, reason)}
           />
         ) : null}
         {detail.listingId ? (
@@ -86,15 +116,27 @@ function BuyerSaleDetailCard({ detail }: { readonly detail: BuyerSaleResponse | 
 export function BuyerSalesLiveCard() {
   const [page, setPage] = useState(0);
   const [selectedSaleId, setSelectedSaleId] = useState<number | null>(null);
+  const [cancelNotice, setCancelNotice] = useState<string | null>(null);
   const { buyerSalesQuery, detailQuery } = useBuyerSalesQueries(page, selectedSaleId);
+  const cancelMutation = useCancelBuyerConsignmentSaleMutation();
 
   const sales = buyerSalesQuery.data?.content ?? [];
   const showEmpty = !buyerSalesQuery.isPending && !buyerSalesQuery.isError && sales.length === 0;
+  const cancelErrorMessage = cancelMutation.isError
+    ? mapConsignmentApiError(cancelMutation.error, 'Không thể hủy đơn mua ký gửi.')
+    : null;
 
   return (
     <Card testID="marketplace.mine.buyer-sales-card">
       <VStack gap="sm">
         <Text variant="heading">Đơn mua thiết bị trên hệ thống</Text>
+        {cancelNotice ? (
+          <Alert
+            testID="marketplace.mine.buyer-sales-notice"
+            tone="success"
+            message={cancelNotice}
+          />
+        ) : null}
         <LiveListSection
           isPending={buyerSalesQuery.isPending}
           isError={buyerSalesQuery.isError}
@@ -127,7 +169,28 @@ export function BuyerSalesLiveCard() {
           ))}
         </LiveListSection>
 
-        {selectedSaleId !== null ? <BuyerSaleDetailCard detail={detailQuery.data} /> : null}
+        {selectedSaleId !== null ? (
+          <BuyerSaleDetailCard
+            detail={detailQuery.data}
+            cancelPending={
+              cancelMutation.isPending && cancelMutation.variables?.saleId === selectedSaleId
+            }
+            cancelError={
+              cancelMutation.variables?.saleId === selectedSaleId ? cancelErrorMessage : null
+            }
+            onCancel={(saleId, reason) => {
+              setCancelNotice(null);
+              cancelMutation.mutate(
+                { saleId, reason },
+                {
+                  onSuccess: (updated) => {
+                    setCancelNotice(`Đã hủy đơn mua #${updated.saleCode}.`);
+                  },
+                },
+              );
+            }}
+          />
+        ) : null}
       </VStack>
     </Card>
   );

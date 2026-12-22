@@ -665,6 +665,18 @@ const CONSIGNMENT_ERROR_MESSAGES: readonly (readonly [ErrorCode, string])[] = [
     'Hạng mục kiểm định không phù hợp với loại thiết bị đã chọn.',
   ],
   [ErrorCode.CONSIGNMENT_OFFER_NOT_FOUND, 'Không tìm thấy đề xuất giá thuộc tài khoản của bạn.'],
+  [
+    ErrorCode.CONSIGNMENT_OFFER_EXPIRED,
+    'Đề xuất giá đã hết hạn phản hồi. Vui lòng tải lại để xem trạng thái mới nhất.',
+  ],
+  [
+    ErrorCode.CONSIGNMENT_OFFER_MAX_ROUNDS_EXCEEDED,
+    'Đã vượt quá số vòng thương lượng tối đa cho thiết bị này.',
+  ],
+  [
+    ErrorCode.ACCOUNT_SUSPENDED,
+    'Tài khoản của bạn đang tạm bị đình chỉ nên không thể thực hiện thao tác này.',
+  ],
   [ErrorCode.CONSIGNMENT_LISTING_NOT_FOUND, 'Tin đăng ký gửi không tồn tại hoặc đã ngừng mở bán.'],
   [ErrorCode.CONSIGNMENT_ITEM_NOT_FOUND, 'Không tìm thấy thiết bị ký gửi hoặc biên bản kiểm định.'],
   [

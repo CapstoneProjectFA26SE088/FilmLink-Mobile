@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   acceptConsignmentOffer,
+  cancelBuyerConsignmentSale,
+  cancelConsignmentBooking,
   counterConsignmentOffer,
   fetchBuyerConsignmentSaleDetail,
   fetchBuyerConsignmentSales,
@@ -220,5 +222,33 @@ export function useBuyerSalesQueries(page: number, selectedSaleId: number | null
 export function useCheckConsignmentPaymentByCodeMutation() {
   return useMutation({
     mutationFn: (transactionCode: string) => fetchPaymentByCode(transactionCode),
+  });
+}
+
+export function useCancelConsignmentBookingMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ bookingId, reason }: { readonly bookingId: number; readonly reason?: string }) =>
+      cancelConsignmentBooking(bookingId, reason ? { reason } : undefined),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.consignmentPrivate.all }),
+        queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.marketplace.all }),
+      ]);
+    },
+  });
+}
+
+export function useCancelBuyerConsignmentSaleMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ saleId, reason }: { readonly saleId: number; readonly reason?: string }) =>
+      cancelBuyerConsignmentSale(saleId, reason ? { reason } : undefined),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.consignmentPrivate.all }),
+        queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.marketplace.all }),
+      ]);
+    },
   });
 }
