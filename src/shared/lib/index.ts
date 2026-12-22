@@ -72,6 +72,17 @@ export {
 } from './formatters';
 export { triggerLightHaptic, triggerSelectionHaptic, triggerSuccessHaptic } from './haptics';
 export {
+  buildGoogleMapsDirectionsUrl,
+  type CurrentLocationOutcome,
+  formatDistanceKm,
+  getCurrentDeviceCoordinates,
+  normalizeOsGeocodedAddress,
+  type ResolvedReverseAddress,
+  type ReverseGeocodeInput,
+  reverseGeocodeWithFallback,
+  type UserCoordinates,
+} from './location';
+export {
   ALLOWED_NEGATIVE_MIME_TYPES,
   type AllowedNegativeMimeType,
   AVATAR_MAX_FILE_BYTES,
@@ -103,6 +114,19 @@ export {
   networkStore,
   setNetworkOnline,
 } from './network-status';
+export {
+  checkSensitivePermission,
+  getPermissionRationaleCopy,
+  normalizePermissionStatus,
+  openAppPermissionSettings,
+  type PermissionCheckStatus,
+  type PermissionRationaleCopy,
+  type PermissionRationaleMode,
+  type RawPermissionResponse,
+  requestSensitivePermission,
+  type SensitivePermissionKind,
+  shouldBypassNativePermissionPrompt,
+} from './permissions';
 export {
   ApiError,
   type ApiProblemDetail,

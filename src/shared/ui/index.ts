@@ -58,6 +58,12 @@ export {
   type ImageLightboxModalProps,
 } from './ImageLightboxModal';
 export { Input, type InputProps } from './Input';
+export {
+  type LabMapCoordinate,
+  type LabMapMarker,
+  LabMapView,
+  type LabMapViewProps,
+} from './LabMapView';
 export { MediaImage, type MediaImageProps } from './MediaImage';
 export {
   MODAL_SCREEN_OPTIONS,
@@ -74,6 +80,10 @@ export {
   type OtpEditResult,
   parseOtpSlots,
 } from './OtpCodeInput';
+export {
+  PermissionRationaleModal,
+  type PermissionRationaleModalProps,
+} from './PermissionRationaleModal';
 export { type PhoneChangePayload, PhoneInput, type PhoneInputProps } from './PhoneInput';
 export { PhotoGallery, type PhotoGalleryItem, type PhotoGalleryProps } from './PhotoGallery';
 export { QuickSortBar, type QuickSortBarProps, type QuickSortOption } from './QuickSortBar';

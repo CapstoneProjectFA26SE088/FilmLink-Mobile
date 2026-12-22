@@ -12,6 +12,7 @@ export {
   useConsignmentHistory,
 } from './useConsignmentHistory';
 export { type UseCountdownResult, useCountdown } from './useCountdown';
+export { LOCATION_FETCH_TIMEOUT_MS, useCurrentLocation } from './useCurrentLocation';
 export { useDebouncedValue } from './useDebouncedValue';
 export { useDeferredMount } from './useDeferredMount';
 export {
@@ -26,6 +27,7 @@ export {
   useNotificationsInbox,
   useUnreadNotificationsCount,
 } from './useNotifications';
+export { usePermissionPrompt } from './usePermissionPrompt';
 export {
   applyConnectivityState,
   resolveNetworkOnline,

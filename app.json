@@ -30,7 +30,10 @@
         "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
         "android.permission.READ_MEDIA_IMAGES"
       ],
-      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.ACCESS_BACKGROUND_LOCATION"
+      ],
       "package": "com.capstoneprojectfa26se088.filmlink"
     },
     "web": {
@@ -69,6 +72,16 @@
         }
       ],
       "./plugins/with-android-security.js",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Cho phép FilmLink truy cập vị trí khi bạn sử dụng ứng dụng để tìm Phòng Lab gần nhất và tự động điền địa chỉ lấy phim.",
+          "locationAlwaysAndWhenInUsePermission": "Cho phép FilmLink truy cập vị trí khi bạn sử dụng ứng dụng để tìm Phòng Lab gần nhất và tự động điền địa chỉ lấy phim.",
+          "isAndroidBackgroundLocationEnabled": false,
+          "isIosBackgroundLocationEnabled": false,
+          "isAndroidForegroundServiceEnabled": false
+        }
+      ],
       "expo-image",
       "expo-status-bar"
     ],
