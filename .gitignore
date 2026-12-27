@@ -51,6 +51,7 @@ test-results/
 e2e/
 e2e/.auth/
 *.auth-state.json
+deep_review_*/
 
 .agents/
 scripts/
