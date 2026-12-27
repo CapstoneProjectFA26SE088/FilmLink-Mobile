@@ -1,5 +1,12 @@
 import type { PublicFilmLabSearchParams, PublicFilmLabSummaryResponse } from '@/shared/api';
 import type { FilmFormat, FilmLab, FilmProcess } from '@/shared/domain';
+import { calculateDistanceKm } from '@/shared/lib';
+import {
+  findVietnamProvinceByCode,
+  matchesVietnamProvince,
+  resolveVietnamProvinceFromText,
+  type VietnamProvince,
+} from './vietnam-provinces';
 
 export type CompareFilterContext = {
   readonly serviceTypeId: number | 'ALL';
@@ -9,9 +16,20 @@ export type CompareFilterContext = {
 
 export type DirectoryFilterValues = CompareFilterContext & {
   readonly sort: 'default' | 'price' | 'distance';
+  readonly provinceCode?: string | null;
   readonly lat?: number | null;
   readonly lng?: number | null;
   readonly radiusKm?: number | null;
+};
+
+export type DirectoryDistanceMode = 'gps' | 'estimated' | 'none';
+
+export type ResolvedDirectoryLabsResult = {
+  readonly labs: readonly PublicFilmLabSummaryResponse[];
+  readonly isProvinceFallback: boolean;
+  readonly selectedProvince: VietnamProvince | null;
+  readonly distanceMode: DirectoryDistanceMode;
+  readonly estimatedDistanceByLabId: ReadonlyMap<number, number>;
 };
 
 export const DEFAULT_DIRECTORY_FILTERS: DirectoryFilterValues = {
@@ -19,6 +37,7 @@ export const DEFAULT_DIRECTORY_FILTERS: DirectoryFilterValues = {
   processId: 'ALL',
   formatId: 'ALL',
   sort: 'default',
+  provinceCode: null,
 };
 
 export function countActiveDirectoryFilters(filters: DirectoryFilterValues): number {
@@ -33,6 +52,9 @@ export function countActiveDirectoryFilters(filters: DirectoryFilterValues): num
     count += 1;
   }
   if (filters.sort !== 'default') {
+    count += 1;
+  }
+  if (filters.provinceCode) {
     count += 1;
   }
   if (typeof filters.lat === 'number' && typeof filters.lng === 'number') {
@@ -50,6 +72,7 @@ export function areDirectoryFiltersEqual(
     a.processId === b.processId &&
     a.formatId === b.formatId &&
     a.sort === b.sort &&
+    (a.provinceCode ?? null) === (b.provinceCode ?? null) &&
     (a.lat ?? null) === (b.lat ?? null) &&
     (a.lng ?? null) === (b.lng ?? null) &&
     (a.radiusKm ?? null) === (b.radiusKm ?? null)
@@ -67,6 +90,7 @@ export type PublicLabSearchInput = {
   readonly formatId?: number | 'ALL';
   readonly serviceTypeId?: number | 'ALL';
   readonly sort?: 'default' | 'price' | 'distance';
+  readonly provinceCode?: string | null;
   readonly lat?: number | null;
   readonly lng?: number | null;
   readonly radiusKm?: number | null;
@@ -121,9 +145,9 @@ function resolveValidCoords(
 
 function resolveLabSort(
   sort: PublicLabSearchInput['sort'],
-  hasCoords: boolean,
+  hasUserCoords: boolean,
 ): 'price' | 'distance' | undefined {
-  if (sort === 'distance' && hasCoords) {
+  if (sort === 'distance' && hasUserCoords) {
     return 'distance';
   }
   return sort === 'price' ? 'price' : undefined;
@@ -131,9 +155,16 @@ function resolveLabSort(
 
 function resolveRadiusKm(
   radiusKm: number | null | undefined,
-  hasCoords: boolean,
+  hasUserCoords: boolean,
+  hasProvince: boolean,
 ): number | undefined {
-  if (!hasCoords || typeof radiusKm !== 'number' || radiusKm < 1 || radiusKm > 50) {
+  if (
+    hasProvince ||
+    !hasUserCoords ||
+    typeof radiusKm !== 'number' ||
+    radiusKm < 1 ||
+    radiusKm > 50
+  ) {
     return undefined;
   }
   return radiusKm;
@@ -144,21 +175,123 @@ export function buildPublicLabSearchParams({
   formatId,
   serviceTypeId,
   sort,
+  provinceCode,
   lat,
   lng,
   radiusKm,
   size,
 }: PublicLabSearchInput): PublicFilmLabSearchParams {
-  const coords = resolveValidCoords(lat, lng);
-  const resolvedSort = resolveLabSort(sort, coords !== null);
-  const resolvedRadius = resolveRadiusKm(radiusKm, coords !== null);
+  const userCoords = resolveValidCoords(lat, lng);
+  const selectedProvince = findVietnamProvinceByCode(provinceCode);
+  const effectiveCoords = userCoords ?? selectedProvince?.center ?? null;
+  const resolvedSort = resolveLabSort(sort, userCoords !== null);
+  const resolvedRadius = resolveRadiusKm(radiusKm, userCoords !== null, selectedProvince !== null);
   return {
     ...(typeof processId === 'number' && processId > 0 ? { filmProcessId: processId } : {}),
     ...(typeof formatId === 'number' && formatId > 0 ? { filmFormatId: formatId } : {}),
     ...(typeof serviceTypeId === 'number' && serviceTypeId > 0 ? { serviceTypeId } : {}),
-    ...(coords ?? {}),
+    ...(effectiveCoords ?? {}),
     ...(resolvedRadius !== undefined ? { radiusKm: resolvedRadius } : {}),
     ...(resolvedSort ? { sort: resolvedSort } : {}),
     ...(size !== undefined ? { size } : {}),
+  };
+}
+
+function buildEstimatedDistances(
+  labs: readonly PublicFilmLabSummaryResponse[],
+  selectedProvince: VietnamProvince,
+  hasUserGps: boolean,
+): ReadonlyMap<number, number> {
+  const distances = new Map<number, number>();
+  const origin = {
+    latitude: selectedProvince.center.lat,
+    longitude: selectedProvince.center.lng,
+  };
+  for (const lab of labs) {
+    if (!hasUserGps && typeof lab.distanceKm === 'number' && Number.isFinite(lab.distanceKm)) {
+      distances.set(lab.id, lab.distanceKm);
+      continue;
+    }
+    const labProvince = resolveVietnamProvinceFromText(lab.province);
+    if (labProvince) {
+      distances.set(
+        lab.id,
+        calculateDistanceKm(origin, {
+          latitude: labProvince.center.lat,
+          longitude: labProvince.center.lng,
+        }),
+      );
+    }
+  }
+  return distances;
+}
+
+export function resolveDirectoryLabs(
+  labs: readonly PublicFilmLabSummaryResponse[],
+  search: string,
+  filters: DirectoryFilterValues,
+): ResolvedDirectoryLabsResult {
+  const hasUserGps = resolveValidCoords(filters.lat, filters.lng) !== null;
+  const selectedProvince = findVietnamProvinceByCode(filters.provinceCode);
+  const emptyDistances = new Map<number, number>();
+
+  if (!selectedProvince) {
+    return {
+      labs: filterPublicLabSummaries(labs, search),
+      isProvinceFallback: false,
+      selectedProvince: null,
+      distanceMode: hasUserGps ? 'gps' : 'none',
+      estimatedDistanceByLabId: emptyDistances,
+    };
+  }
+
+  const inProvince = labs.filter((lab) =>
+    matchesVietnamProvince(lab.province, selectedProvince.code),
+  );
+  if (inProvince.length > 0) {
+    return {
+      labs: filterPublicLabSummaries(inProvince, search),
+      isProvinceFallback: false,
+      selectedProvince,
+      distanceMode: hasUserGps ? 'gps' : 'none',
+      estimatedDistanceByLabId: emptyDistances,
+    };
+  }
+
+  if (labs.length === 0) {
+    return {
+      labs: [],
+      isProvinceFallback: false,
+      selectedProvince,
+      distanceMode: 'none',
+      estimatedDistanceByLabId: emptyDistances,
+    };
+  }
+
+  const estimatedDistanceByLabId = buildEstimatedDistances(labs, selectedProvince, hasUserGps);
+  const sortedFallback = labs
+    .map((lab, index) => ({ lab, index }))
+    .sort((a, b) => {
+      const distA = estimatedDistanceByLabId.get(a.lab.id);
+      const distB = estimatedDistanceByLabId.get(b.lab.id);
+      if (distA !== undefined && distB !== undefined) {
+        return distA !== distB ? distA - distB : a.index - b.index;
+      }
+      if (distA !== undefined) {
+        return -1;
+      }
+      if (distB !== undefined) {
+        return 1;
+      }
+      return a.index - b.index;
+    })
+    .map((entry) => entry.lab);
+
+  return {
+    labs: filterPublicLabSummaries(sortedFallback, search),
+    isProvinceFallback: true,
+    selectedProvince,
+    distanceMode: 'estimated',
+    estimatedDistanceByLabId,
   };
 }

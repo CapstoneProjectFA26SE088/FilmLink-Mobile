@@ -9,9 +9,9 @@ import {
 } from './pressable-motion';
 
 const sizeClass = {
-  sm: 'min-h-10 h-10 px-3.5 py-2 rounded-xl',
-  md: 'min-h-12 h-12 px-4 py-2.5 rounded-xl',
-  lg: 'min-h-14 h-14 px-5 py-3 rounded-xl',
+  sm: 'min-h-10 px-3.5 py-2 rounded-xl',
+  md: 'min-h-12 px-4 py-2.5 rounded-xl',
+  lg: 'min-h-14 px-5 py-3 rounded-xl',
 } as const;
 
 const labelSizeClass = {
@@ -219,8 +219,13 @@ export function Button({
       {loading ? <ActivityIndicator size="small" color={visual.text} /> : null}
       {!loading && icon ? icon : null}
       <NativeText
-        className={cn(labelSizeClass[size], underline && 'underline')}
-        style={{ color: visual.text, fontFamily: FONT_FAMILIES.sansSemiBold }}
+        textBreakStrategy="simple"
+        className={cn('px-0.5', labelSizeClass[size], underline && 'underline')}
+        style={{
+          color: visual.text,
+          fontFamily: FONT_FAMILIES.sansSemiBold,
+          includeFontPadding: false,
+        }}
       >
         {label}
       </NativeText>

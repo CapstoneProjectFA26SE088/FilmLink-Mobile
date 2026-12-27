@@ -15,6 +15,14 @@ export const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 cssInterop(AnimatedPressable, { className: 'style' });
 
+export const ReanimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+const FLEX_CONTAINER_STYLE: ViewStyle = { flex: 1 };
+
+export function extractFlexContainerStyle(className?: string): ViewStyle | undefined {
+  return className && /\bflex-1\b/.test(className) ? FLEX_CONTAINER_STYLE : undefined;
+}
+
 export const PRESS_EASING = cubicBezier(0.23, 1, 0.32, 1);
 
 const PRESS_TIMING_EASING = Easing.bezier(0.23, 1, 0.32, 1);

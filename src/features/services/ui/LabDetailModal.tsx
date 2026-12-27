@@ -7,7 +7,7 @@ import type {
   PublicServicePackage,
 } from '@/shared/api';
 import { useDeferredMount } from '@/shared/hooks';
-import { formatVnd } from '@/shared/lib';
+import { formatVnd, type UserCoordinates } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
 import {
   Alert,
@@ -35,6 +35,9 @@ export type LabDetailModalProps = {
   readonly isLoading: boolean;
   readonly error: unknown;
   readonly selectedPackageId: number | null;
+  readonly userCoords?: UserCoordinates | null;
+  readonly locating?: boolean;
+  readonly onRequestCurrentLocation?: () => void;
   readonly onRetry: () => void;
   readonly onSelectPackage: (lab: PublicFilmLabResponse, pkg: PublicServicePackage) => void;
   readonly onClose: () => void;
@@ -83,6 +86,9 @@ function LabDetailBody({
   visible,
   labDetail,
   distanceKm,
+  userCoords,
+  locating,
+  onRequestCurrentLocation,
   selectedPackageId,
   onSelectPackage,
   onOpenAuthorProfile,
@@ -90,6 +96,9 @@ function LabDetailBody({
   readonly visible: boolean;
   readonly labDetail: PublicFilmLabResponse;
   readonly distanceKm: number | null;
+  readonly userCoords: UserCoordinates | null;
+  readonly locating: boolean;
+  readonly onRequestCurrentLocation?: () => void;
   readonly selectedPackageId: number | null;
   readonly onSelectPackage: (lab: PublicFilmLabResponse, pkg: PublicServicePackage) => void;
   readonly onOpenAuthorProfile: (accountId: number) => void;
@@ -118,7 +127,13 @@ function LabDetailBody({
         </Text>
       </Card>
 
-      <LabLocationSection labDetail={labDetail} distanceKm={distanceKm} />
+      <LabLocationSection
+        labDetail={labDetail}
+        distanceKm={distanceKm}
+        userCoords={userCoords}
+        locating={locating}
+        onRequestCurrentLocation={onRequestCurrentLocation}
+      />
 
       <VStack gap="xs">
         <Text variant="heading">Gói dịch vụ tráng & scan</Text>
@@ -195,6 +210,9 @@ function LabDetailModalContent({
   visible,
   labDetail,
   distanceKm,
+  userCoords,
+  locating,
+  onRequestCurrentLocation,
   isLoading,
   error,
   isDeferredReady,
@@ -206,6 +224,9 @@ function LabDetailModalContent({
   readonly visible: boolean;
   readonly labDetail: PublicFilmLabResponse | null;
   readonly distanceKm: number | null;
+  readonly userCoords: UserCoordinates | null;
+  readonly locating: boolean;
+  readonly onRequestCurrentLocation?: () => void;
   readonly isLoading: boolean;
   readonly error: unknown;
   readonly isDeferredReady: boolean;
@@ -258,6 +279,9 @@ function LabDetailModalContent({
       visible={visible}
       labDetail={labDetail}
       distanceKm={distanceKm}
+      userCoords={userCoords}
+      locating={locating}
+      onRequestCurrentLocation={onRequestCurrentLocation}
       selectedPackageId={selectedPackageId}
       onSelectPackage={onSelectPackage}
       onOpenAuthorProfile={onOpenAuthorProfile}
@@ -272,6 +296,9 @@ export function LabDetailModal({
   isLoading,
   error,
   selectedPackageId,
+  userCoords = null,
+  locating = false,
+  onRequestCurrentLocation,
   onRetry,
   onSelectPackage,
   onClose,
@@ -332,6 +359,9 @@ export function LabDetailModal({
               visible={visible}
               labDetail={labDetail}
               distanceKm={labSummary?.distanceKm ?? null}
+              userCoords={userCoords}
+              locating={locating}
+              onRequestCurrentLocation={onRequestCurrentLocation}
               isLoading={isLoading}
               error={error}
               isDeferredReady={isDeferredReady}

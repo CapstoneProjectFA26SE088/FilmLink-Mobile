@@ -13,7 +13,7 @@ import {
   type DirectoryFilterValues,
 } from '../model/directory-filters';
 
-export const SERVICES_LABS_PAGE_SIZE = 20;
+export const SERVICES_LABS_PAGE_SIZE = 100;
 
 export const INITIAL_LAB_SELECTION_DRAFT: LabSelectionDraft = {
   activeTab: 'directory',
@@ -46,6 +46,14 @@ export function extractFilterCoords(
     return { lat: filters.lat, lng: filters.lng };
   }
   return null;
+}
+
+export function shouldLoadAdvancedCatalog(
+  filterOpen: boolean,
+  activeTab: 'directory' | 'booking',
+  compareModalOpen: boolean,
+): boolean {
+  return filterOpen || activeTab === 'booking' || compareModalOpen;
 }
 
 export function useServicesCatalogQueries(options?: { readonly includeAdvanced?: boolean }) {

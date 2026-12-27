@@ -4,7 +4,7 @@ import { useTheme } from '@/shared/theme';
 import { Card } from './Card';
 import { type ImageLightboxItem, ImageLightboxModal } from './ImageLightboxModal';
 import { MediaImage } from './MediaImage';
-import { AnimatedPressable, usePressableMotionStyle } from './pressable-motion';
+import { ReanimatedPressable, usePressableMotionStyle } from './pressable-motion';
 import { VStack } from './Stack';
 import { Text } from './Text';
 
@@ -49,7 +49,7 @@ function PhotoThumbnail({
   });
 
   return (
-    <AnimatedPressable
+    <ReanimatedPressable
       testID={`${testIDPrefix}.thumb.${index}`}
       accessibilityRole="button"
       accessibilityLabel={`Xem ảnh ${index + 1}/${total}`}
@@ -60,24 +60,25 @@ function PhotoThumbnail({
       onHoverIn={motion.pressHandlers.onHoverIn}
       onHoverOut={motion.pressHandlers.onHoverOut}
       hitSlop={4}
-      className="h-16 w-16 overflow-hidden rounded-lg border-2"
-      style={[
-        {
+      style={motion.animatedStyle}
+    >
+      <View
+        className="h-16 w-16 overflow-hidden rounded-lg border-2"
+        style={{
           width: 64,
           height: 64,
           borderColor: isActive ? palette.brand : palette.border,
           opacity: isActive ? 1 : 0.72,
-        },
-        motion.animatedStyle,
-      ]}
-    >
-      <MediaImage
-        uri={item.uri}
-        accessibilityLabel={item.accessibilityLabel}
-        className="h-16 w-16 rounded-none"
-        onError={() => onImageError?.(item.uri)}
-      />
-    </AnimatedPressable>
+        }}
+      >
+        <MediaImage
+          uri={item.uri}
+          accessibilityLabel={item.accessibilityLabel}
+          className="h-16 w-16 rounded-none"
+          onError={() => onImageError?.(item.uri)}
+        />
+      </View>
+    </ReanimatedPressable>
   );
 }
 

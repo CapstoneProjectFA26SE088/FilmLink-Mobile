@@ -2,7 +2,11 @@ import type { ReactNode } from 'react';
 import { type AccessibilityState, View, type ViewStyle } from 'react-native';
 import { cn } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
-import { AnimatedPressable, usePressableMotionStyle } from './pressable-motion';
+import {
+  extractFlexContainerStyle,
+  ReanimatedPressable,
+  usePressableMotionStyle,
+} from './pressable-motion';
 
 export type CardTone =
   | 'default'
@@ -50,7 +54,7 @@ export function CardPressArea({
   });
 
   return (
-    <AnimatedPressable
+    <ReanimatedPressable
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
@@ -60,11 +64,10 @@ export function CardPressArea({
       onPressOut={motion.pressHandlers.onPressOut}
       onHoverIn={motion.pressHandlers.onHoverIn}
       onHoverOut={motion.pressHandlers.onHoverOut}
-      className={cn(className)}
-      style={motion.animatedStyle}
+      style={[extractFlexContainerStyle(className), motion.animatedStyle]}
     >
-      {children}
-    </AnimatedPressable>
+      <View className={cn(className)}>{children}</View>
+    </ReanimatedPressable>
   );
 }
 
@@ -74,6 +77,7 @@ function PressableCard({
   accessibilityLabel,
   accessibilityState,
   cardClassName,
+  containerClassName,
   heroStyle,
   testID,
 }: {
@@ -82,6 +86,7 @@ function PressableCard({
   readonly accessibilityLabel?: string;
   readonly accessibilityState?: AccessibilityState;
   readonly cardClassName: string;
+  readonly containerClassName?: string;
   readonly heroStyle: ViewStyle;
   readonly testID?: string;
 }) {
@@ -93,7 +98,7 @@ function PressableCard({
   });
 
   return (
-    <AnimatedPressable
+    <ReanimatedPressable
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
@@ -103,11 +108,12 @@ function PressableCard({
       onPressOut={motion.pressHandlers.onPressOut}
       onHoverIn={motion.pressHandlers.onHoverIn}
       onHoverOut={motion.pressHandlers.onHoverOut}
-      className={cardClassName}
-      style={[heroStyle, motion.animatedStyle]}
+      style={[extractFlexContainerStyle(containerClassName), motion.animatedStyle]}
     >
-      {children}
-    </AnimatedPressable>
+      <View className={cardClassName} style={heroStyle}>
+        {children}
+      </View>
+    </ReanimatedPressable>
   );
 }
 
@@ -159,6 +165,7 @@ export function Card({
         accessibilityState={accessibilityState}
         onPress={onPress}
         cardClassName={cardClassName}
+        containerClassName={className}
         heroStyle={heroStyle}
       >
         {children}

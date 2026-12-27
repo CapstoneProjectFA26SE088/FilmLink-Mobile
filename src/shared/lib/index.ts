@@ -73,7 +73,9 @@ export {
 export { triggerLightHaptic, triggerSelectionHaptic, triggerSuccessHaptic } from './haptics';
 export {
   buildGoogleMapsDirectionsUrl,
+  buildGoogleMapsSearchUrl,
   type CurrentLocationOutcome,
+  calculateDistanceKm,
   formatDistanceKm,
   getCurrentDeviceCoordinates,
   normalizeOsGeocodedAddress,

@@ -112,6 +112,8 @@ export { StepProgressBar, type StepProgressBarProps } from './StepProgressBar';
 export { Text, type TextProps, type TextTone, type TextVariant } from './Text';
 export { ToggleSwitch, type ToggleSwitchProps } from './ToggleSwitch';
 export {
+  type VirtualizedListItemGap,
+  type VirtualizedListRef,
   VirtualizedScreenList,
   type VirtualizedScreenListProps,
 } from './VirtualizedScreenList';

@@ -1,16 +1,24 @@
 import type { Tabs } from 'expo-router';
 import { type ComponentProps, useMemo } from 'react';
+import type { ViewStyle } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { triggerLightHaptic } from '@/shared/lib';
 import { FONT_FAMILIES, useTheme } from '@/shared/theme';
 import { Icon, type IconName } from './Icon';
-import { AnimatedPressable, usePressableMotionStyle } from './pressable-motion';
+import { ReanimatedPressable, usePressableMotionStyle } from './pressable-motion';
 
 export const TAB_BUTTON_PRESS_SCALE = 0.92;
 export const TAB_BUTTON_ACTIVE_OPACITY = 0.8;
 export const STACK_ANIMATION_DURATION_MS = 200;
 export const REDUCED_ANIMATION_DURATION_MS = 160;
 export const MODAL_ANIMATION_DURATION_MS = 220;
+
+const TAB_BUTTON_LAYOUT_STYLE: ViewStyle = {
+  alignItems: 'center',
+  justifyContent: 'center',
+  paddingHorizontal: 2,
+  paddingVertical: 4,
+};
 
 type ScreenOptions = Extract<
   NonNullable<ComponentProps<typeof Tabs.Screen>['options']>,
@@ -43,10 +51,10 @@ export function TabBarButton({
   });
 
   return (
-    <AnimatedPressable
-      {...(rest as Omit<ComponentProps<typeof AnimatedPressable>, 'style' | 'children'>)}
+    <ReanimatedPressable
+      {...(rest as Omit<ComponentProps<typeof ReanimatedPressable>, 'style' | 'children'>)}
       disabled={isDisabled}
-      style={[style, animatedStyle]}
+      style={[style, TAB_BUTTON_LAYOUT_STYLE, animatedStyle]}
       onPressIn={(event) => {
         if (!isDisabled) {
           pressHandlers.onPressIn();
@@ -68,7 +76,7 @@ export function TabBarButton({
       }}
     >
       {children}
-    </AnimatedPressable>
+    </ReanimatedPressable>
   );
 }
 
@@ -105,6 +113,8 @@ export function useTabScreenTheme(): TabsOptions {
         fontSize: 9,
         lineHeight: 11,
         letterSpacing: -0.2,
+        width: '100%',
+        textAlign: 'center',
       },
       tabBarStyle: {
         backgroundColor: palette.surface,

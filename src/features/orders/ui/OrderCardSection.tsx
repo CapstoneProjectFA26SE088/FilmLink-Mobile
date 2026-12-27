@@ -71,6 +71,7 @@ export const OrderCardSection = memo(function OrderCardSection({
   return (
     <Card
       testID={`orders.card.${order.id}`}
+      tone="elevated"
       accessibilityLabel={`Xem chi tiết đơn hàng ${order.orderCode}`}
       onPress={() => onPress(order.id)}
     >
