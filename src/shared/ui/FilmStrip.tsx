@@ -1,15 +1,18 @@
 import type { ReactNode } from 'react';
 import { Text as NativeText, View } from 'react-native';
-import { analogFilmPalette, FONT_FAMILIES, useTheme } from '@/shared/theme';
+import { analogFilmPalette, FONT_FAMILIES, type ThemePalette, useTheme } from '@/shared/theme';
 import { Icon, type IconName } from './Icon';
 
-export type FilmStripStepState = 'done' | 'current' | 'upcoming';
+export type FilmStripStepState = 'done' | 'current' | 'upcoming' | 'cancelled';
 
 export type FilmStripStep = {
   readonly key: string;
   readonly label: string;
   readonly state: FilmStripStepState;
   readonly at?: string | null;
+  readonly note?: string | null;
+  readonly overdue?: boolean;
+  readonly testID?: string;
 };
 
 export type MiniFilmStripProps = {
@@ -62,6 +65,9 @@ function SprocketRow({
 }
 
 function resolveMiniFrameColor(state: FilmStripStepState, halted: boolean): string {
+  if (state === 'cancelled') {
+    return analogFilmPalette.frameHalted;
+  }
   if (state === 'done') {
     return halted ? analogFilmPalette.frameHalted : analogFilmPalette.frameDone;
   }
@@ -142,6 +148,15 @@ const EXPANDED_FRAME_STYLES = {
     fontFamily: FONT_FAMILIES.sansBold,
     borderWidth: 1,
   },
+  cancelled: {
+    bg: analogFilmPalette.frameHalted,
+    text: analogFilmPalette.frameDoneText,
+    border: analogFilmPalette.frameHalted,
+    numberColor: analogFilmPalette.frameNumber,
+    iconName: 'close-circle' as IconName,
+    fontFamily: FONT_FAMILIES.sansSemiBold,
+    borderWidth: 1,
+  },
   upcoming: {
     bg: analogFilmPalette.frameUpcoming,
     text: analogFilmPalette.frameUpcomingText,
@@ -154,6 +169,9 @@ const EXPANDED_FRAME_STYLES = {
 } as const;
 
 function resolveExpandedFrameStyle(state: FilmStripStepState, halted: boolean) {
+  if (state === 'cancelled') {
+    return EXPANDED_FRAME_STYLES.cancelled;
+  }
   if (state === 'done') {
     return halted ? EXPANDED_FRAME_STYLES.doneHalted : EXPANDED_FRAME_STYLES.done;
   }
@@ -163,64 +181,120 @@ function resolveExpandedFrameStyle(state: FilmStripStepState, halted: boolean) {
   return EXPANDED_FRAME_STYLES.upcoming;
 }
 
+function resolveFilmStripFooterLabel(steps: readonly FilmStripStep[], halted: boolean): string {
+  if (steps.some((step) => step.state === 'cancelled')) {
+    return 'Đã hủy';
+  }
+  if (halted) {
+    return 'TẠM DỪNG';
+  }
+  const currentStep = steps.find((step) => step.state === 'current');
+  if (currentStep) {
+    return `Đang ở: ${currentStep.label}`;
+  }
+  if (steps.length > 0 && steps.every((step) => step.state === 'done')) {
+    return 'Hoàn tất';
+  }
+  return 'Đang cập nhật tiến độ';
+}
+
+const OVERDUE_LABEL = 'Quá hạn';
+
 function FilmStripStepRow({
   step,
   index,
   halted,
+  palette,
 }: {
   readonly step: FilmStripStep;
   readonly index: number;
   readonly halted: boolean;
+  readonly palette: ThemePalette;
 }) {
   const visual = resolveExpandedFrameStyle(step.state, halted);
   const frameNo = String(index + 1).padStart(2, '0');
 
   return (
     <View
-      className="flex-row items-center justify-between gap-2 rounded-md border px-2.5 py-2"
+      testID={step.testID}
+      className="gap-1.5 rounded-md border px-2.5 py-2"
       style={{
         backgroundColor: visual.bg,
         borderColor: visual.border,
         borderWidth: visual.borderWidth,
       }}
     >
-      <View className="min-w-0 flex-1 flex-row items-center gap-2">
-        <NativeText
-          style={{
-            color: visual.numberColor,
-            fontFamily: FONT_FAMILIES.mono,
-            fontSize: 11,
-            lineHeight: 14,
-            fontVariant: ['tabular-nums'],
-          }}
-        >
-          {frameNo}
-        </NativeText>
-        <Icon name={visual.iconName} size="xs" color={visual.text} />
-        <NativeText
-          numberOfLines={1}
-          className="min-w-0 flex-1"
-          style={{
-            color: visual.text,
-            fontFamily: visual.fontFamily,
-            fontSize: 12,
-            lineHeight: 16,
-          }}
-        >
-          {step.label}
-        </NativeText>
+      <View className="flex-row items-center justify-between gap-2">
+        <View className="min-w-0 flex-1 flex-row items-center gap-2">
+          <NativeText
+            style={{
+              color: visual.numberColor,
+              fontFamily: FONT_FAMILIES.mono,
+              fontSize: 11,
+              lineHeight: 14,
+              fontVariant: ['tabular-nums'],
+            }}
+          >
+            {frameNo}
+          </NativeText>
+          <Icon name={visual.iconName} size="xs" color={visual.text} />
+          <NativeText
+            numberOfLines={1}
+            className="min-w-0 flex-1"
+            style={{
+              color: visual.text,
+              fontFamily: visual.fontFamily,
+              fontSize: 12,
+              lineHeight: 16,
+            }}
+          >
+            {step.label}
+          </NativeText>
+        </View>
+        <View className="flex-row items-center gap-1.5">
+          {step.overdue ? (
+            <View
+              className="rounded-sm px-1.5 py-0.5"
+              style={{ backgroundColor: palette.status.errorBg }}
+            >
+              <NativeText
+                style={{
+                  color: palette.status.errorText,
+                  fontFamily: FONT_FAMILIES.sansSemiBold,
+                  fontSize: 10,
+                  lineHeight: 12,
+                }}
+              >
+                {OVERDUE_LABEL}
+              </NativeText>
+            </View>
+          ) : null}
+          {step.at ? (
+            <NativeText
+              style={{
+                color: visual.text,
+                fontFamily: FONT_FAMILIES.mono,
+                fontSize: 10,
+                lineHeight: 14,
+                fontVariant: ['tabular-nums'],
+              }}
+            >
+              {step.at}
+            </NativeText>
+          ) : null}
+        </View>
       </View>
-      {step.at ? (
+      {step.note ? (
         <NativeText
+          className="pl-6"
           style={{
             color: visual.text,
-            fontFamily: FONT_FAMILIES.mono,
-            fontSize: 10,
-            lineHeight: 14,
-            fontVariant: ['tabular-nums'],
+            fontFamily: FONT_FAMILIES.sans,
+            fontSize: 11,
+            lineHeight: 15,
           }}
         >
-          {step.at}
+          {step.note}
         </NativeText>
       ) : null}
     </View>
@@ -229,57 +303,42 @@ function FilmStripStepRow({
 
 export function FilmStrip({ steps, halted = false, testID, accessibilityLabel }: FilmStripProps) {
   const { palette } = useTheme();
-  const doneCount = steps.filter((s) => s.state === 'done').length;
-  const maxValue = Math.max(steps.length, 1);
+  const footerLabel = resolveFilmStripFooterLabel(steps, halted);
 
   return (
     <View
       testID={testID}
-      accessibilityRole="progressbar"
-      accessibilityValue={{ min: 0, max: maxValue, now: doneCount }}
-      accessibilityLabel={accessibilityLabel ?? `Hành trình đơn hàng ${doneCount}/${steps.length}`}
+      accessibilityLabel={accessibilityLabel ?? footerLabel}
       className="gap-2 rounded-xl px-2.5 py-2"
       style={{ backgroundColor: analogFilmPalette.base }}
     >
       <SprocketRow holeColor={palette.background} count={10} />
       <View className="gap-1.5">
         {steps.map((step, index) => (
-          <FilmStripStepRow key={step.key} step={step} index={index} halted={halted} />
+          <FilmStripStepRow
+            key={step.key}
+            step={step}
+            index={index}
+            halted={halted}
+            palette={palette}
+          />
         ))}
       </View>
       <SprocketRow holeColor={palette.background} count={10} />
-      <View className="flex-row items-center justify-between px-1">
+      <View className="flex-row items-center px-1">
         <NativeText
+          numberOfLines={1}
+          className="flex-1"
           style={{
             color: halted ? analogFilmPalette.frameHalted : analogFilmPalette.frameNumber,
             fontFamily: FONT_FAMILIES.mono,
-            fontSize: 10,
-            lineHeight: 12,
+            fontSize: 11,
+            lineHeight: 14,
             fontVariant: ['tabular-nums'],
           }}
         >
-          {halted ? 'TẠM DỪNG' : `${doneCount}/${steps.length}`}
+          {footerLabel}
         </NativeText>
-        <View
-          style={{
-            height: 2,
-            flex: 1,
-            marginLeft: 8,
-            backgroundColor: analogFilmPalette.miniUpcoming,
-            borderRadius: 1,
-          }}
-        >
-          <View
-            style={{
-              height: 2,
-              width: `${Math.round((doneCount / maxValue) * 100)}%`,
-              backgroundColor: halted
-                ? analogFilmPalette.frameHalted
-                : analogFilmPalette.frameNumber,
-              borderRadius: 1,
-            }}
-          />
-        </View>
       </View>
     </View>
   );

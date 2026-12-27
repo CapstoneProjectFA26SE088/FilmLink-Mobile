@@ -1,15 +1,19 @@
-import type { ServiceOrderDetailResponse } from '@/shared/api';
-import { formatDateVn } from '@/shared/lib';
-import { Alert, Badge, Button, Card, FilmStrip, HStack, Icon, Text, VStack } from '@/shared/ui';
+import { useQuery } from '@tanstack/react-query';
+import {
+  filmLinkApi,
+  filmLinkQueryKeys,
+  ORDER_STALE_TIME_MS,
+  type ServiceOrderDetailResponse,
+} from '@/shared/api';
+import { Alert, Badge, Button, Card, HStack, Text, VStack } from '@/shared/ui';
 import {
   buildOrderHeadline,
   buildOrderJourney,
-  buildOrderStageTimeline,
-  computeOrderProgressPct,
+  buildProgressFilmStripSteps,
+  extractAdminReversionStages,
   isOrderHalted,
   isSignedUrlExpiredError,
   mapOrderApiError,
-  type OrderStageTimelineItem,
 } from '../model/orders';
 import {
   OrderHandoversSection,
@@ -17,59 +21,8 @@ import {
   OrderRollsSection,
 } from './OrderMediaSections';
 import { OrderProgressTreeCard } from './OrderProgressTreeCard';
-import { OrderReviewSection } from './OrderReviewSection';
 
-function OrderTimelineRow({ step }: { readonly step: OrderStageTimelineItem }) {
-  const iconName = step.isDone
-    ? 'checkmark-circle'
-    : step.isCurrent
-      ? 'ellipse'
-      : 'ellipse-outline';
-  const tone = step.isCurrent ? 'brand' : step.isDone ? 'success' : 'muted';
-  return (
-    <HStack justify="between" align="center" gap="sm">
-      <HStack gap="xs" align="center" className="flex-1 min-w-0">
-        <Icon name={iconName} size="xs" tone={tone} />
-        <VStack gap="none" className="flex-1 min-w-0">
-          <Text variant="caption" tone={tone}>
-            {step.label}
-          </Text>
-          {step.adminReversion ? (
-            <Text variant="caption" tone="warning">
-              Admin đã điều chỉnh hoàn tác bước
-            </Text>
-          ) : null}
-          {step.note ? (
-            <Text variant="caption" tone="muted">
-              {step.note}
-            </Text>
-          ) : null}
-        </VStack>
-      </HStack>
-      {step.recordedAt ? (
-        <Text variant="caption" tone="muted">
-          {formatDateVn(step.recordedAt)}
-        </Text>
-      ) : null}
-    </HStack>
-  );
-}
-
-function OrderTimelineSection({
-  timeline,
-}: {
-  readonly timeline: readonly OrderStageTimelineItem[];
-}) {
-  return (
-    <VStack gap="xs">
-      {timeline.map((step) => (
-        <OrderTimelineRow key={step.stage} step={step} />
-      ))}
-    </VStack>
-  );
-}
-
-function OrderDetailContent({
+export function OrderDetailContent({
   orderId,
   detail,
   onRefreshSignedUrls,
@@ -78,16 +31,12 @@ function OrderDetailContent({
   readonly detail: ServiceOrderDetailResponse;
   readonly onRefreshSignedUrls: () => void;
 }) {
-  const timeline = buildOrderStageTimeline(detail.stages);
-  const progressPct = computeOrderProgressPct(detail.status, detail.stages);
-  const journey = buildOrderJourney({
-    status: detail.status,
-    paymentMethod: detail.paymentMethod,
-    stages: detail.stages,
-    createdAt: detail.createdAt,
-    acceptedAt: detail.acceptedAt,
-    deliveredAt: detail.deliveredAt,
+  const progressQuery = useQuery({
+    queryKey: filmLinkQueryKeys.orders.progress(orderId),
+    queryFn: () => filmLinkApi.fetchServiceOrderProgress(orderId),
+    staleTime: ORDER_STALE_TIME_MS,
   });
+
   const headline = buildOrderHeadline({
     status: detail.status,
     expectedReturnAt: detail.expectedReturnAt,
@@ -98,7 +47,21 @@ function OrderDetailContent({
     filmReturnPending: detail.filmReturnPending,
     stages: detail.stages,
   });
-  const halted = isOrderHalted(detail.status);
+  const adminReversionStages = extractAdminReversionStages(detail.stages);
+  const fallbackSteps = buildOrderJourney({
+    status: detail.status,
+    paymentMethod: detail.paymentMethod,
+    stages: detail.stages,
+    createdAt: detail.createdAt,
+    acceptedAt: detail.acceptedAt,
+    deliveredAt: detail.deliveredAt,
+  });
+  const progressData = progressQuery.data;
+  const filmStripSteps =
+    progressData && progressData.steps.length > 0
+      ? buildProgressFilmStripSteps(orderId, progressData.steps)
+      : fallbackSteps;
+  const halted = isOrderHalted(detail.status) || Boolean(progressData?.blocked);
 
   return (
     <VStack gap="sm">
@@ -119,16 +82,6 @@ function OrderDetailContent({
           </Text>
         </VStack>
       </Card>
-      <HStack justify="between" align="center" gap="xs" className="flex-wrap">
-        <Text variant="secondary" className="min-w-0 shrink">
-          Tiến độ xử lý
-        </Text>
-        <Badge
-          label={`${progressPct}%`}
-          tone={halted ? 'danger' : progressPct === 100 ? 'success' : 'info'}
-        />
-      </HStack>
-      <FilmStrip testID={`orders.film-strip.${orderId}`} steps={journey} halted={halted} />
       {detail.keepNegativesAtLab ? (
         <Alert
           testID={`orders.keep-negatives.${orderId}`}
@@ -150,9 +103,20 @@ function OrderDetailContent({
           message="Phim đang chờ Lab bàn giao trả lại cho bạn sau khi hủy đơn."
         />
       ) : null}
-      <OrderTimelineSection timeline={timeline} />
-      <OrderProgressTreeCard orderId={orderId} />
-      <OrderRollsSection rolls={detail.rolls} onRefreshSignedUrls={onRefreshSignedUrls} />
+      <OrderProgressTreeCard
+        orderId={orderId}
+        steps={filmStripSteps}
+        halted={halted}
+        blocked={progressData?.blocked ?? null}
+        adminReversionStages={adminReversionStages}
+        error={progressQuery.isError ? progressQuery.error : null}
+        onRetry={() => void progressQuery.refetch()}
+      />
+      <OrderRollsSection
+        rolls={detail.rolls}
+        progressRolls={progressData?.rolls}
+        onRefreshSignedUrls={onRefreshSignedUrls}
+      />
       <OrderPrintLinesSection
         printLines={detail.printLines}
         printSubtotalVnd={detail.printSubtotalVnd}
@@ -161,11 +125,6 @@ function OrderDetailContent({
         orderId={orderId}
         handovers={detail.handovers}
         onRefreshSignedUrls={onRefreshSignedUrls}
-      />
-      <OrderReviewSection
-        orderId={orderId}
-        orderStatus={detail.status}
-        labName={detail.lab?.labName ?? null}
       />
     </VStack>
   );

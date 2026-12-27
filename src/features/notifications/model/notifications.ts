@@ -101,6 +101,10 @@ function resolveRouteFromLinkPath(linkPath: string | null | undefined): Href | n
   if (archiveId) {
     return { pathname: '/archive/[archiveRollId]', params: { archiveRollId: archiveId } };
   }
+  const orderId = extractNumericSegment(path, '/orders/');
+  if (orderId) {
+    return { pathname: '/orders/[orderId]', params: { orderId } };
+  }
   const listingId = extractNumericSegment(path, '/marketplace/');
   if (listingId) {
     return { pathname: '/marketplace/[listingId]', params: { listingId } };
@@ -123,6 +127,11 @@ function resolveRouteFromTargetType(
   if (normalized === 'ARCHIVE_ROLL') {
     return targetId
       ? { pathname: '/archive/[archiveRollId]', params: { archiveRollId: String(targetId) } }
+      : '/(tabs)/orders';
+  }
+  if (normalized === 'SERVICE_ORDER' || normalized === 'ORDER') {
+    return targetId
+      ? { pathname: '/orders/[orderId]', params: { orderId: String(targetId) } }
       : '/(tabs)/orders';
   }
   if (normalized === 'CONSIGNMENT_LISTING') {

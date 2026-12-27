@@ -1,13 +1,13 @@
-import { memo, useState } from 'react';
+import { memo } from 'react';
 import type { ServiceOrderSummaryResponse } from '@/shared/api';
 import { SERVICE_ORDER_STATUS_LABELS, ServiceOrderStatus, ServiceOrderType } from '@/shared/domain';
 import { formatDateVn, formatVnd } from '@/shared/lib';
 import {
   Badge,
   type BadgeTone,
-  Button,
   Card,
   HStack,
+  Icon,
   MiniFilmStrip,
   Text,
   VStack,
@@ -15,24 +15,11 @@ import {
 import {
   buildOrderHeadline,
   buildOrderJourney,
-  canAnswerScheduleChangeOrder,
-  canCancelOrder,
-  canConfirmReceiptOrder,
-  canPayOrder,
   isOrderHalted,
-  resolvePayableAmountVnd,
+  resolveOrderActionHint,
 } from '../model/orders';
-import { useOrderDetailQuery } from '../queries/useOrderActionMutations';
-import { OrderCancelSection, OrderScheduleChangeSection } from './OrderCancelScheduleSections';
-import { OrderExpandedSection } from './OrderDetailContent';
-import {
-  OrderConfirmReceiptSection,
-  OrderLiveSyncBanner,
-  OrderPaymentSection,
-  OrderTopUpBanner,
-} from './OrderPaymentReceiptSections';
 
-function resolveStatusBadgeTone(status: ServiceOrderStatus): BadgeTone {
+export function resolveStatusBadgeTone(status: ServiceOrderStatus): BadgeTone {
   if (status === ServiceOrderStatus.DELIVERED || status === ServiceOrderStatus.CLOSED) {
     return 'success';
   }
@@ -48,7 +35,11 @@ function resolveStatusBadgeTone(status: ServiceOrderStatus): BadgeTone {
   return 'brand';
 }
 
-function formatOrderItemsSummary(order: ServiceOrderSummaryResponse): string {
+export function formatOrderItemsSummary(order: {
+  readonly orderType: ServiceOrderType;
+  readonly rollCount: number;
+  readonly printLineCount: number;
+}): string {
   if (order.orderType === ServiceOrderType.AI_PREVIEW_PRINT || order.rollCount === 0) {
     return order.printLineCount > 0
       ? `Đơn in ảnh từ Dương bản AI · ${order.printLineCount} hạng mục in`
@@ -59,61 +50,30 @@ function formatOrderItemsSummary(order: ServiceOrderSummaryResponse): string {
 
 export const OrderCardSection = memo(function OrderCardSection({
   order,
-  defaultExpanded,
-  isCancelOpen,
-  cancelReason,
-  onOpenCancel,
-  onCloseCancel,
-  onChangeCancelReason,
-  onCancelSuccess,
+  onPress,
 }: {
   readonly order: ServiceOrderSummaryResponse;
-  readonly defaultExpanded: boolean;
-  readonly isCancelOpen: boolean;
-  readonly cancelReason: string;
-  readonly onOpenCancel: (orderId: number) => void;
-  readonly onCloseCancel: () => void;
-  readonly onChangeCancelReason: (reason: string) => void;
-  readonly onCancelSuccess: () => void;
+  readonly onPress: (orderId: number) => void;
 }) {
-  const [expanded, setExpanded] = useState(defaultExpanded);
-  const [settlementStartedAtMs, setSettlementStartedAtMs] = useState<number | null>(null);
-  const [paymentNotice, setPaymentNotice] = useState<{
-    readonly isSuccess: boolean;
-    readonly message: string;
-  } | null>(null);
-
-  const detailQuery = useOrderDetailQuery({
-    orderId: order.id,
-    fallbackStatus: order.status,
-    enabled: expanded || order.status === ServiceOrderStatus.AWAITING_TOP_UP,
-    settlementStartedAtMs,
-  });
-
-  const liveStatus = detailQuery.data?.status ?? order.status;
   const displayAmount = order.finalTotalVnd ?? order.estimatedTotalVnd;
-  const outstandingVnd = detailQuery.data?.outstandingVnd ?? null;
-  const payableAmount = resolvePayableAmountVnd(displayAmount, liveStatus, detailQuery.data);
   const returnAt = order.promisedReturnAt ?? order.expectedReturnAt;
   const summaryJourney = buildOrderJourney({
-    status: liveStatus,
-    paymentMethod: detailQuery.data?.paymentMethod,
-    stages: detailQuery.data?.stages,
+    status: order.status,
     createdAt: order.createdAt,
   });
   const summaryHeadline = buildOrderHeadline({
-    status: liveStatus,
+    status: order.status,
     expectedReturnAt: order.expectedReturnAt,
     promisedReturnAt: order.promisedReturnAt,
-    filmHandoverMethod: detailQuery.data?.filmHandoverMethod,
-    outstandingVnd,
-    keepNegativesAtLab: detailQuery.data?.keepNegativesAtLab,
-    filmReturnPending: detailQuery.data?.filmReturnPending,
-    stages: detailQuery.data?.stages,
   });
+  const actionHint = resolveOrderActionHint(order.status);
 
   return (
-    <Card>
+    <Card
+      testID={`orders.card.${order.id}`}
+      accessibilityLabel={`Xem chi tiết đơn hàng ${order.orderCode}`}
+      onPress={() => onPress(order.id)}
+    >
       <VStack gap="sm">
         <HStack justify="between" align="center" gap="sm">
           <VStack gap="none" className="flex-1 min-w-0">
@@ -125,8 +85,8 @@ export const OrderCardSection = memo(function OrderCardSection({
             </Text>
           </VStack>
           <Badge
-            label={SERVICE_ORDER_STATUS_LABELS[liveStatus]}
-            tone={resolveStatusBadgeTone(liveStatus)}
+            label={SERVICE_ORDER_STATUS_LABELS[order.status]}
+            tone={resolveStatusBadgeTone(order.status)}
           />
         </HStack>
 
@@ -142,7 +102,7 @@ export const OrderCardSection = memo(function OrderCardSection({
         <MiniFilmStrip
           testID={`orders.mini-strip.${order.id}`}
           steps={summaryJourney}
-          halted={isOrderHalted(liveStatus)}
+          halted={isOrderHalted(order.status)}
         />
 
         <HStack justify="between" align="center" gap="xs" className="flex-wrap">
@@ -154,70 +114,21 @@ export const OrderCardSection = memo(function OrderCardSection({
           </Text>
         </HStack>
 
-        <OrderLiveSyncBanner
-          liveStatus={liveStatus}
-          isFetching={detailQuery.isFetching}
-          expanded={expanded}
-          dataUpdatedAt={detailQuery.dataUpdatedAt}
-        />
-
-        <OrderTopUpBanner
-          orderId={order.id}
-          liveStatus={liveStatus}
-          outstandingVnd={outstandingVnd}
-        />
-
-        {canPayOrder(liveStatus) ? (
-          <OrderPaymentSection
-            orderId={order.id}
-            orderCode={order.orderCode}
-            amountVnd={payableAmount}
-            isTopUp={liveStatus === ServiceOrderStatus.AWAITING_TOP_UP}
-            orderDetail={detailQuery.data}
-            paymentNotice={paymentNotice}
-            onResetNotice={() => setPaymentNotice(null)}
-            onPaymentNotice={setPaymentNotice}
-            onStartSettlementPoll={() => setSettlementStartedAtMs(Date.now())}
-          />
-        ) : null}
-
-        {canConfirmReceiptOrder(liveStatus) ? (
-          <OrderConfirmReceiptSection orderId={order.id} />
-        ) : null}
-
-        {canAnswerScheduleChangeOrder(liveStatus) ? (
-          <OrderScheduleChangeSection orderId={order.id} />
-        ) : null}
-
-        {canCancelOrder(liveStatus) ? (
-          <OrderCancelSection
-            orderId={order.id}
-            isOpen={isCancelOpen}
-            reason={cancelReason}
-            onOpen={() => onOpenCancel(order.id)}
-            onClose={onCloseCancel}
-            onChangeReason={onChangeCancelReason}
-            onSuccess={onCancelSuccess}
-          />
-        ) : null}
-
-        <Button
-          testID={`orders.toggle.${order.id}`}
-          label={expanded ? 'Thu gọn chi tiết' : 'Xem tiến độ & Ảnh bàn giao'}
-          size="sm"
-          variant="outline"
-          onPress={() => setExpanded((prev) => !prev)}
-        />
-
-        {expanded ? (
-          <OrderExpandedSection
-            orderId={order.id}
-            isLoading={detailQuery.isLoading}
-            error={detailQuery.error}
-            detail={detailQuery.data}
-            onRetry={() => void detailQuery.refetch()}
-          />
-        ) : null}
+        <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+          {actionHint ? (
+            <Badge
+              testID={`orders.action-hint.${order.id}`}
+              label={actionHint.label}
+              tone={actionHint.tone}
+            />
+          ) : null}
+          <HStack gap="xs" align="center" className="ml-auto">
+            <Text variant="caption" tone="muted">
+              Xem chi tiết
+            </Text>
+            <Icon name="chevron-forward" size="xs" tone="muted" />
+          </HStack>
+        </HStack>
       </VStack>
     </Card>
   );

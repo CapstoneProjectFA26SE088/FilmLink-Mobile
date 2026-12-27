@@ -1,6 +1,11 @@
 import { router } from 'expo-router';
 import { useRef } from 'react';
-import type { AnyOrderPrintLine, FilmRollResponse, OrderHandoverResponse } from '@/shared/api';
+import type {
+  AnyOrderPrintLine,
+  FilmRollResponse,
+  OrderHandoverResponse,
+  PhotographerOrderProgressRollResponse,
+} from '@/shared/api';
 import {
   FILM_ROLL_STATUS_LABELS,
   HANDOVER_POINT_LABELS,
@@ -10,12 +15,15 @@ import {
 } from '@/shared/domain';
 import { formatDateTimeVn, formatVnd } from '@/shared/lib';
 import { Alert, Badge, Button, Card, HStack, MediaImage, Text, VStack } from '@/shared/ui';
+import { resolveRollPreviewCount } from '../model/orders';
 
 function OrderRollRowItem({
   roll,
+  previewCount = 0,
   onRefreshSignedUrls,
 }: {
   readonly roll: FilmRollResponse;
+  readonly previewCount?: number;
   readonly onRefreshSignedUrls: () => void;
 }) {
   const stockLabel = roll.filmStockNameText ?? `Danh mục #${roll.filmStockId ?? '-'}`;
@@ -45,6 +53,11 @@ function OrderRollRowItem({
             {roll.exposureCount} kiểu · ISO {roll.shootingIso ?? 'Mặc định'} · Push/Pull{' '}
             {stopsLabel}
           </Text>
+          {previewCount > 0 ? (
+            <Text variant="caption" tone="secondary">
+              {`${previewCount} ảnh xem trước`}
+            </Text>
+          ) : null}
           {roll.scanProfile ? (
             <Text variant="caption" tone="secondary">
               Profile Scan ({scanSourceLabel}): Nhiệt {roll.scanProfile.temperature} · Tint{' '}
@@ -108,9 +121,11 @@ function OrderRollRowItem({
 
 export function OrderRollsSection({
   rolls,
+  progressRolls,
   onRefreshSignedUrls,
 }: {
   readonly rolls: readonly FilmRollResponse[];
+  readonly progressRolls?: readonly PhotographerOrderProgressRollResponse[];
   readonly onRefreshSignedUrls: () => void;
 }) {
   if (rolls.length === 0) {
@@ -120,8 +135,13 @@ export function OrderRollsSection({
     <Card tone="muted">
       <VStack gap="xs">
         <Text variant="secondary">Chi tiết cuộn phim ({rolls.length})</Text>
-        {rolls.map((roll) => (
-          <OrderRollRowItem key={roll.id} roll={roll} onRefreshSignedUrls={onRefreshSignedUrls} />
+        {rolls.map((roll, index) => (
+          <OrderRollRowItem
+            key={roll.id}
+            roll={roll}
+            previewCount={resolveRollPreviewCount(index, progressRolls)}
+            onRefreshSignedUrls={onRefreshSignedUrls}
+          />
         ))}
       </VStack>
     </Card>

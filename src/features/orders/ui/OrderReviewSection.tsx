@@ -2,7 +2,11 @@ import { useState } from 'react';
 import type { CommunityPhotoResponse, LabReviewResponse } from '@/shared/api';
 import { ServiceOrderStatus } from '@/shared/domain';
 import { usePermissionPrompt } from '@/shared/hooks';
-import { type PickedNegativeAsset, pickReviewPhotoFromLibrary } from '@/shared/lib';
+import {
+  captureReviewPhotoFromCamera,
+  type PickedNegativeAsset,
+  pickReviewPhotoFromLibrary,
+} from '@/shared/lib';
 import { Alert, Button, Card, Icon, PermissionRationaleModal, Text, VStack } from '@/shared/ui';
 import {
   formatReviewNotEligibleReason,
@@ -90,6 +94,35 @@ export function OrderReviewSection({ orderId, orderStatus, labName }: OrderRevie
       (blocked) => {
         if (!blocked) {
           setFormError('Cần cấp quyền thư viện ảnh để đính kèm ảnh đánh giá.');
+        }
+      },
+    );
+  };
+
+  const handleCapturePhoto = () => {
+    if (existingPhotos.length + newPhotos.length >= MAX_LAB_REVIEW_PHOTOS) {
+      setFormError(`Tổng số ảnh đính kèm tối đa ${MAX_LAB_REVIEW_PHOTOS} ảnh.`);
+      return;
+    }
+    void ensurePermission(
+      'camera',
+      () => {
+        void (async () => {
+          const outcome = await captureReviewPhotoFromCamera();
+          if (outcome.kind === 'cancelled') {
+            return;
+          }
+          if (outcome.kind !== 'picked') {
+            setFormError(outcome.message);
+            return;
+          }
+          setFormError(null);
+          setNewPhotos((prev) => [...prev, outcome.asset]);
+        })();
+      },
+      (blocked) => {
+        if (!blocked) {
+          setFormError('Cần cấp quyền máy ảnh để chụp ảnh đánh giá.');
         }
       },
     );
@@ -202,6 +235,7 @@ export function OrderReviewSection({ orderId, orderStatus, labName }: OrderRevie
             setFormError(null);
           }
         }}
+        onCapturePhoto={() => void handleCapturePhoto()}
         onPickPhoto={() => void handlePickPhoto()}
         onRemoveExistingPhoto={(photoId) =>
           setExistingPhotos((prev) => prev.filter((item) => item.id !== photoId))

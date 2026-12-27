@@ -61,11 +61,13 @@ export function useOrderDetailQuery({
   fallbackStatus,
   enabled,
   settlementStartedAtMs,
+  isFocused = true,
 }: {
   readonly orderId: number;
   readonly fallbackStatus: ServiceOrderStatus;
   readonly enabled: boolean;
   readonly settlementStartedAtMs: number | null;
+  readonly isFocused?: boolean;
 }) {
   return useQuery({
     queryKey: filmLinkQueryKeys.orders.detail(orderId),
@@ -73,10 +75,12 @@ export function useOrderDetailQuery({
     enabled,
     staleTime: ORDER_STALE_TIME_MS,
     refetchInterval: (query) =>
-      resolveOrderDetailPollInterval({
-        status: query.state.data?.status ?? fallbackStatus,
-        settlementStartedAtMs,
-      }),
+      isFocused
+        ? resolveOrderDetailPollInterval({
+            status: query.state.data?.status ?? fallbackStatus,
+            settlementStartedAtMs,
+          })
+        : false,
     refetchIntervalInBackground: false,
   });
 }

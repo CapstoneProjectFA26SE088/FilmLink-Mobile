@@ -64,6 +64,7 @@ function ReviewPhotoEditor({
   existingPhotos,
   newPhotos,
   disabled,
+  onCapturePhoto,
   onPickPhoto,
   onRemoveExisting,
   onRemoveNew,
@@ -71,6 +72,7 @@ function ReviewPhotoEditor({
   readonly existingPhotos: readonly CommunityPhotoResponse[];
   readonly newPhotos: readonly PickedNegativeAsset[];
   readonly disabled: boolean;
+  readonly onCapturePhoto: () => void;
   readonly onPickPhoto: () => void;
   readonly onRemoveExisting: (photoId: number) => void;
   readonly onRemoveNew: (uri: string) => void;
@@ -78,19 +80,30 @@ function ReviewPhotoEditor({
   const totalCount = existingPhotos.length + newPhotos.length;
   return (
     <VStack gap="xs">
-      <HStack justify="between" align="center" gap="sm">
+      <HStack justify="between" align="center" gap="sm" className="flex-wrap">
         <Text variant="secondary" className="font-semibold">
           Ảnh đính kèm ({totalCount}/{MAX_LAB_REVIEW_PHOTOS})
         </Text>
-        <Button
-          testID="orders.review.pick-photo"
-          label="Chọn ảnh"
-          size="sm"
-          variant="outline"
-          disabled={disabled || totalCount >= MAX_LAB_REVIEW_PHOTOS}
-          icon={<Icon name="images-outline" size="xs" tone="brand" />}
-          onPress={onPickPhoto}
-        />
+        <HStack gap="xs" align="center" className="flex-wrap">
+          <Button
+            testID="orders.review.capture-photo"
+            label="Chụp ảnh"
+            size="sm"
+            variant="outline"
+            disabled={disabled || totalCount >= MAX_LAB_REVIEW_PHOTOS}
+            icon={<Icon name="camera-outline" size="xs" tone="brand" />}
+            onPress={onCapturePhoto}
+          />
+          <Button
+            testID="orders.review.pick-photo"
+            label="Chọn ảnh"
+            size="sm"
+            variant="outline"
+            disabled={disabled || totalCount >= MAX_LAB_REVIEW_PHOTOS}
+            icon={<Icon name="images-outline" size="xs" tone="brand" />}
+            onPress={onPickPhoto}
+          />
+        </HStack>
       </HStack>
 
       {existingPhotos.length > 0 ? (
@@ -171,6 +184,7 @@ export function ReviewComposerModal({
   isPending,
   onChangeRating,
   onChangeContent,
+  onCapturePhoto,
   onPickPhoto,
   onRemoveExistingPhoto,
   onRemoveNewPhoto,
@@ -188,6 +202,7 @@ export function ReviewComposerModal({
   readonly isPending: boolean;
   readonly onChangeRating: (rating: number) => void;
   readonly onChangeContent: (content: string) => void;
+  readonly onCapturePhoto: () => void;
   readonly onPickPhoto: () => void;
   readonly onRemoveExistingPhoto: (photoId: number) => void;
   readonly onRemoveNewPhoto: (uri: string) => void;
@@ -251,6 +266,7 @@ export function ReviewComposerModal({
               existingPhotos={existingPhotos}
               newPhotos={newPhotos}
               disabled={isPending}
+              onCapturePhoto={onCapturePhoto}
               onPickPhoto={onPickPhoto}
               onRemoveExisting={onRemoveExistingPhoto}
               onRemoveNew={onRemoveNewPhoto}

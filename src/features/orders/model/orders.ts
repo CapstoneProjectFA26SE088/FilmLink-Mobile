@@ -1,8 +1,10 @@
 import {
   type CancellationQuoteResponse,
   isSignedUrlExpiredError,
+  type OrderProgressStepResponse,
   type OrderStageRecord,
   type PageResponse,
+  type PhotographerOrderProgressRollResponse,
   type ServiceOrderDetailResponse,
 } from '@/shared/api';
 
@@ -10,6 +12,8 @@ export { isSignedUrlExpiredError };
 
 import {
   ErrorCode,
+  OrderProgressState,
+  OrderProgressStepCode,
   PROCESSING_STAGE_LABELS,
   PROCESSING_STAGE_ORDER,
   type ProcessingStage,
@@ -18,6 +22,7 @@ import {
   ServiceOrderStatus,
 } from '@/shared/domain';
 import {
+  formatDateTimeVn,
   formatFileSize,
   formatVnd,
   getErrorMessage,
@@ -288,6 +293,136 @@ export function resolvePayableAmountVnd(
     return detail.outstandingVnd;
   }
   return detail?.finalTotalVnd ?? detail?.estimatedTotalVnd ?? summaryAmountVnd;
+}
+
+export function filterVisibleProgressSteps(
+  steps: readonly OrderProgressStepResponse[],
+): readonly OrderProgressStepResponse[] {
+  return steps.filter((step) => {
+    if (step.state === OrderProgressState.SKIPPED) {
+      return false;
+    }
+    if (step.code === OrderProgressStepCode.TOP_UP) {
+      return (
+        step.state === OrderProgressState.CURRENT ||
+        step.state === OrderProgressState.DONE ||
+        step.state === OrderProgressState.CANCELLED
+      );
+    }
+    return true;
+  });
+}
+
+export function extractAdminReversionStages(
+  stages: readonly OrderStageRecord[],
+): readonly OrderStageRecord[] {
+  return stages.filter((stage) => stage.adminReversion === true);
+}
+
+export type IndexedProgressRoll = PhotographerOrderProgressRollResponse & {
+  readonly rollNumber: number;
+  readonly rowKey: string;
+};
+
+export type ProgressFilmStripStepState = 'done' | 'current' | 'upcoming' | 'cancelled';
+
+export type ProgressFilmStripStep = {
+  readonly key: string;
+  readonly label: string;
+  readonly state: ProgressFilmStripStepState;
+  readonly at: string | null;
+  readonly note: string | null;
+  readonly overdue: boolean;
+  readonly testID: string;
+};
+
+function mapProgressStateToFilmStripState(state: OrderProgressState): ProgressFilmStripStepState {
+  switch (state) {
+    case OrderProgressState.DONE:
+      return 'done';
+    case OrderProgressState.CURRENT:
+      return 'current';
+    case OrderProgressState.CANCELLED:
+      return 'cancelled';
+    default:
+      return 'upcoming';
+  }
+}
+
+function formatProgressStepAt(step: OrderProgressStepResponse): string | null {
+  if (step.state === OrderProgressState.DONE && step.at) {
+    return formatDateTimeVn(step.at);
+  }
+  if (step.dueAt) {
+    return `Hạn ${formatDateTimeVn(step.dueAt)}`;
+  }
+  return null;
+}
+
+export function buildProgressFilmStripSteps(
+  orderId: number,
+  steps: readonly OrderProgressStepResponse[],
+): readonly ProgressFilmStripStep[] {
+  return filterVisibleProgressSteps(steps).map((step) => ({
+    key: step.code,
+    label: step.label,
+    state: mapProgressStateToFilmStripState(step.state),
+    at: formatProgressStepAt(step),
+    note: step.note,
+    overdue: step.overdue,
+    testID: `orders.progress.step.${orderId}.${step.code}`,
+  }));
+}
+
+export function resolveRollPreviewCount(
+  rollIndex: number,
+  progressRolls?: readonly PhotographerOrderProgressRollResponse[],
+): number {
+  return progressRolls?.[rollIndex]?.previewCount ?? 0;
+}
+
+export function indexProgressRolls(
+  orderId: number,
+  rolls: readonly PhotographerOrderProgressRollResponse[],
+): readonly IndexedProgressRoll[] {
+  return rolls.map((roll, idx) => {
+    const rollNumber = idx + 1;
+    return {
+      ...roll,
+      rollNumber,
+      rowKey: `${orderId}-roll-${rollNumber}-${roll.displayName}`,
+    };
+  });
+}
+
+export function parseOrderIdParam(raw: string | undefined): number | null {
+  if (!raw) {
+    return null;
+  }
+  const parsed = Number(raw);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+export type OrderActionHint = {
+  readonly label: string;
+  readonly tone: 'warning' | 'brand' | 'info';
+};
+
+export function resolveOrderActionHint(status: ServiceOrderStatus): OrderActionHint | null {
+  switch (status) {
+    case ServiceOrderStatus.AWAITING_PAYMENT:
+      return { label: 'Cần thanh toán', tone: 'warning' };
+    case ServiceOrderStatus.AWAITING_TOP_UP:
+      return { label: 'Cần thanh toán thêm', tone: 'warning' };
+    case ServiceOrderStatus.DELIVERED:
+      return { label: 'Xác nhận đã nhận', tone: 'brand' };
+    case ServiceOrderStatus.CLOSED:
+      return { label: 'Đánh giá Lab', tone: 'info' };
+    case ServiceOrderStatus.SUSPENDED:
+      return { label: 'Đơn đang tạm dừng', tone: 'warning' };
+    default:
+      return null;
+  }
 }
 
 export function formatFileSizeLabel(bytes: number | null | undefined): string {

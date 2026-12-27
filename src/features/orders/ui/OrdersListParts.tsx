@@ -3,7 +3,6 @@ import {
   Alert,
   Button,
   Card,
-  DraftRecoveryBanner,
   EmptyState,
   HStack,
   Icon,
@@ -107,13 +106,8 @@ export function OrdersListHeader({
   filterTab,
   onChangeTab,
   onOpenMyReviews,
+  onOpenMyComplaints,
   isArchiveTab,
-  hasRecoverableDraft,
-  pendingRetry,
-  lastErrorDetail,
-  lastSavedAt,
-  onRestoreDraft,
-  onDiscardDraft,
   isLoading,
   error,
   onRetry,
@@ -122,34 +116,38 @@ export function OrdersListHeader({
   readonly filterTab: OrderFilterTab;
   readonly onChangeTab: (tab: OrderFilterTab) => void;
   readonly onOpenMyReviews: () => void;
+  readonly onOpenMyComplaints: () => void;
   readonly isArchiveTab: boolean;
-  readonly hasRecoverableDraft: boolean;
-  readonly pendingRetry: boolean;
-  readonly lastErrorDetail: string | null;
-  readonly lastSavedAt: string | null;
-  readonly onRestoreDraft: () => void;
-  readonly onDiscardDraft: () => void;
   readonly isLoading: boolean;
   readonly error: unknown;
   readonly onRetry: () => void;
 }) {
   return (
     <VStack gap="md" className="pb-3">
-      <HStack justify="between" align="center" gap="sm" className="pt-2">
-        <VStack gap="none" className="min-w-0 flex-1">
+      <VStack gap="xs" className="pt-2">
+        <VStack gap="none">
           <Text variant="title">Đơn hàng & Lưu trữ số</Text>
           <Text variant="caption" tone="muted">
-            Theo dõi tiến độ tráng scan 6 bước & Lưu trữ ảnh số
+            Theo dõi tiến trình đơn hàng & Lưu trữ ảnh số
           </Text>
         </VStack>
-        <Button
-          testID="orders.my-reviews.open"
-          label="Đánh giá của tôi"
-          size="sm"
-          variant="outline"
-          onPress={onOpenMyReviews}
-        />
-      </HStack>
+        <HStack gap="xs" align="center" className="flex-wrap">
+          <Button
+            testID="orders.my-reviews.open"
+            label="Đánh giá của tôi"
+            size="sm"
+            variant="outline"
+            onPress={onOpenMyReviews}
+          />
+          <Button
+            testID="orders.my-complaints.open"
+            label="Khiếu nại của tôi"
+            size="sm"
+            variant="outline"
+            onPress={onOpenMyComplaints}
+          />
+        </HStack>
+      </VStack>
 
       <SegmentedControl
         testIDPrefix="orders.filter"
@@ -161,18 +159,6 @@ export function OrdersListHeader({
         value={filterTab}
         onChange={onChangeTab}
       />
-
-      {!isArchiveTab ? (
-        <DraftRecoveryBanner
-          testID="orders.action.draft-recovery"
-          visible={hasRecoverableDraft}
-          pendingRetry={pendingRetry}
-          lastErrorDetail={lastErrorDetail}
-          lastSavedAt={lastSavedAt}
-          onRestore={onRestoreDraft}
-          onDiscard={onDiscardDraft}
-        />
-      ) : null}
 
       <OrdersTabStatus
         isArchiveTab={isArchiveTab}

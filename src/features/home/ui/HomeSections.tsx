@@ -246,7 +246,9 @@ export function HomeActiveOrderCard({ order }: { readonly order: ServiceOrderSum
           label="Theo dõi tiến độ"
           variant="outline"
           size="sm"
-          onPress={() => router.push('/(tabs)/orders')}
+          onPress={() =>
+            router.push({ pathname: '/orders/[orderId]', params: { orderId: String(order.id) } })
+          }
         />
       </VStack>
     </Card>
