@@ -30,6 +30,7 @@ export function ProfileHeroCard({
   avatarError,
   onAvatarError,
   onUploadAvatar,
+  onCaptureAvatar,
   onRemoveAvatar,
 }: {
   readonly displayName: string;
@@ -44,6 +45,7 @@ export function ProfileHeroCard({
   readonly avatarError: string | null;
   readonly onAvatarError: (uri: string) => void;
   readonly onUploadAvatar: () => void;
+  readonly onCaptureAvatar: () => void;
   readonly onRemoveAvatar: () => void;
 }) {
   const { palette } = useTheme();
@@ -88,6 +90,15 @@ export function ProfileHeroCard({
           </VStack>
         </HStack>
         <HStack gap="xs" align="center" className="flex-wrap">
+          <Button
+            testID="profile.avatar.capture"
+            label="Chụp ảnh"
+            size="sm"
+            variant="outline"
+            icon={<Icon name="camera-outline" size="xs" tone="brand" />}
+            disabled={!isAuthenticated || avatarBusy}
+            onPress={onCaptureAvatar}
+          />
           <Button
             testID="profile.avatar.upload"
             label={avatarBusy ? 'Đang xử lý...' : 'Tải ảnh đại diện'}

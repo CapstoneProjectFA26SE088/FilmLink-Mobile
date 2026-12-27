@@ -108,6 +108,7 @@ export function PhotoPickerSection({
   pickedAssets,
   isPending,
   errorMessage,
+  onCapturePhoto,
   onPickPhoto,
   onRemovePhoto,
 }: {
@@ -115,6 +116,7 @@ export function PhotoPickerSection({
   readonly pickedAssets: readonly PickedNegativeAsset[];
   readonly isPending: boolean;
   readonly errorMessage: string | null;
+  readonly onCapturePhoto: () => void;
   readonly onPickPhoto: () => void;
   readonly onRemovePhoto: (uri: string) => void;
 }) {
@@ -131,19 +133,30 @@ export function PhotoPickerSection({
   return (
     <Card tone="muted" className="p-3">
       <VStack gap="xs">
-        <HStack justify="between" align="center" gap="sm">
+        <HStack justify="between" align="center" gap="sm" className="flex-wrap">
           <Text variant="secondary" className="font-semibold">
             Ảnh đính kèm ({pickedAssets.length}/{MAX_FEED_IMAGES})
           </Text>
-          <Button
-            testID="community.composer.add-photo"
-            label="Thêm ảnh"
-            size="sm"
-            variant="outline"
-            icon={<Icon name="images-outline" size="xs" tone="brand" />}
-            disabled={pickedAssets.length >= MAX_FEED_IMAGES || isPending}
-            onPress={onPickPhoto}
-          />
+          <HStack gap="xs" align="center" className="flex-wrap">
+            <Button
+              testID="community.composer.capture-photo"
+              label="Chụp ảnh"
+              size="sm"
+              variant="outline"
+              icon={<Icon name="camera-outline" size="xs" tone="brand" />}
+              disabled={pickedAssets.length >= MAX_FEED_IMAGES || isPending}
+              onPress={onCapturePhoto}
+            />
+            <Button
+              testID="community.composer.add-photo"
+              label="Thêm ảnh"
+              size="sm"
+              variant="outline"
+              icon={<Icon name="images-outline" size="xs" tone="brand" />}
+              disabled={pickedAssets.length >= MAX_FEED_IMAGES || isPending}
+              onPress={onPickPhoto}
+            />
+          </HStack>
         </HStack>
         {pickedAssets.length > 0 ? (
           <HStack gap="xs" className="flex-wrap">

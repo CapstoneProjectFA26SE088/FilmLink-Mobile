@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { FeedPostResponse } from '@/shared/api';
 import { useDebouncedValue, usePermissionPrompt } from '@/shared/hooks';
 import {
+  captureFeedPhotoFromCamera,
   type PickedNegativeAsset,
   pickFeedPhotoFromLibrary,
   removeDraftMediaFile,
@@ -128,6 +129,43 @@ function FeedPostComposerBody({
     );
   };
 
+  const handleCapturePhoto = () => {
+    if (pickedAssets.length >= MAX_FEED_IMAGES) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        images: `Chỉ được chọn tối đa ${MAX_FEED_IMAGES} ảnh cho mỗi bài đăng.`,
+      }));
+      return;
+    }
+    void ensurePermission(
+      'camera',
+      () => {
+        void (async () => {
+          const outcome = await captureFeedPhotoFromCamera();
+          if (outcome.kind === 'picked') {
+            setPickedAssets((prev) =>
+              prev.some((item) => item.uri === outcome.asset.uri) ? prev : [...prev, outcome.asset],
+            );
+            setFieldErrors((prev) => ({ ...prev, images: null }));
+            setFormError(null);
+            return;
+          }
+          if (outcome.kind === 'denied' || outcome.kind === 'invalid') {
+            setFieldErrors((prev) => ({ ...prev, images: outcome.message }));
+          }
+        })();
+      },
+      (blocked) => {
+        if (!blocked) {
+          setFieldErrors((prev) => ({
+            ...prev,
+            images: 'Cần cấp quyền máy ảnh để chụp ảnh đăng bảng tin.',
+          }));
+        }
+      },
+    );
+  };
+
   const handleRemovePhoto = (uri: string) => {
     removeDraftMediaFile(uri);
     setPickedAssets((prev) => prev.filter((item) => item.uri !== uri));
@@ -190,6 +228,7 @@ function FeedPostComposerBody({
             pickedAssets={pickedAssets}
             isPending={isPending}
             errorMessage={fieldErrors.images ?? null}
+            onCapturePhoto={() => void handleCapturePhoto()}
             onPickPhoto={() => void handlePickPhoto()}
             onRemovePhoto={handleRemovePhoto}
           />

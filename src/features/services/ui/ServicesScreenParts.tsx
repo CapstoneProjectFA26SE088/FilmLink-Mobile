@@ -21,6 +21,7 @@ import {
 } from '@/shared/ui';
 import { MAX_COMPARE_LABS, MIN_COMPARE_LABS, toggleCompareLab } from '../model/lab-compare';
 import { mapServiceApiError } from '../model/services';
+import { LabRatingBadge } from './LabRatingBadge';
 
 export function resolveSelectedPackage(
   labDetail: PublicFilmLabResponse | null,
@@ -204,6 +205,11 @@ export const LabSummaryCard = memo(function LabSummaryCard({
           <Text variant="caption" tone="muted" numberOfLines={2}>
             {lab.district}, {lab.province}
           </Text>
+          <LabRatingBadge
+            labId={lab.id}
+            testID={`services.lab.${lab.id}.rating`}
+            variant="compact"
+          />
           {distanceLabel ? (
             <Badge testID={`services.lab.${lab.id}.distance`} label={distanceLabel} tone="info" />
           ) : null}

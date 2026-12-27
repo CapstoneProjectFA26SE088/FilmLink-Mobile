@@ -8,7 +8,12 @@ import {
   useRefreshOnFocus,
   useUnreadNotificationsCount,
 } from '@/shared/hooks';
-import { pickAvatarFromLibrary, purgeAccountLocalData, useStore } from '@/shared/lib';
+import {
+  captureAvatarFromCamera,
+  pickAvatarFromLibrary,
+  purgeAccountLocalData,
+  useStore,
+} from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
 import {
   Badge,
@@ -22,7 +27,7 @@ import {
   Text,
   VStack,
 } from '@/shared/ui';
-import { MyReportsModal, MyReviewsModal } from '@/shared/widgets';
+import { MyComplaintsModal, MyReportsModal, MyReviewsModal } from '@/shared/widgets';
 import { extractProfileInitials } from '../model/profile';
 import { type ProfileUpdateValues, useProfileQueries } from '../queries/useProfileQueries';
 import { ChangePasswordCard } from './ChangePasswordCard';
@@ -40,6 +45,7 @@ export function ProfileScreen() {
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [myReviewsOpen, setMyReviewsOpen] = useState(false);
   const [myReportsOpen, setMyReportsOpen] = useState(false);
+  const [myComplaintsOpen, setMyComplaintsOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
@@ -124,6 +130,36 @@ export function ProfileScreen() {
     );
   };
 
+  const handleCaptureAvatar = () => {
+    setAvatarError(null);
+    void ensurePermission(
+      'camera',
+      () => {
+        void (async () => {
+          const picked = await captureAvatarFromCamera();
+          if (picked.kind === 'cancelled') {
+            return;
+          }
+          if (picked.kind === 'denied' || picked.kind === 'invalid') {
+            setAvatarError(picked.message);
+            return;
+          }
+          uploadAvatarMutation.mutate({
+            uri: picked.asset.uri,
+            name: picked.asset.name,
+            type: picked.asset.mimeType,
+            ...(picked.asset.blob ? { blob: picked.asset.blob } : {}),
+          });
+        })();
+      },
+      (blocked) => {
+        if (!blocked) {
+          setAvatarError('Cần cấp quyền máy ảnh để chụp ảnh đại diện.');
+        }
+      },
+    );
+  };
+
   const handleAvatarLoadError = (uri: string) => {
     setFailedAvatarUri(uri);
     if (isAuthenticated && refetchedAvatarUri !== uri) {
@@ -198,6 +234,7 @@ export function ProfileScreen() {
           avatarError={avatarError}
           onAvatarError={handleAvatarLoadError}
           onUploadAvatar={() => void handleUploadAvatar()}
+          onCaptureAvatar={() => void handleCaptureAvatar()}
           onRemoveAvatar={() => {
             setAvatarError(null);
             removeAvatarMutation.mutate();
@@ -253,6 +290,14 @@ export function ProfileScreen() {
                   variant="outline"
                   icon={<Icon name="flag-outline" size="xs" tone="brand" />}
                   onPress={() => setMyReportsOpen(true)}
+                />
+                <Button
+                  testID="profile.my-complaints.open"
+                  label="Khiếu nại của tôi"
+                  size="sm"
+                  variant="outline"
+                  icon={<Icon name="alert-circle-outline" size="xs" tone="brand" />}
+                  onPress={() => setMyComplaintsOpen(true)}
                 />
               </HStack>
             </VStack>
@@ -318,6 +363,7 @@ export function ProfileScreen() {
       </VStack>
       <MyReviewsModal visible={myReviewsOpen} onClose={() => setMyReviewsOpen(false)} />
       <MyReportsModal visible={myReportsOpen} onClose={() => setMyReportsOpen(false)} />
+      <MyComplaintsModal visible={myComplaintsOpen} onClose={() => setMyComplaintsOpen(false)} />
       <PermissionRationaleModal {...permissionModalProps} />
     </Screen>
   );

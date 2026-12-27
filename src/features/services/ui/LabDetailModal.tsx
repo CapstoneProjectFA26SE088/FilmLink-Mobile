@@ -24,6 +24,7 @@ import {
 import { formatOpeningHoursSummary, mapServiceApiError } from '../model/services';
 import { LabLocationSection } from './LabLocationSection';
 import { LabPostsPanel } from './LabPostsPanel';
+import { LabRatingBadge } from './LabRatingBadge';
 import { LabReviewsPanel } from './LabReviewsPanel';
 import { LabSamplesStrip } from './LabSamplesStrip';
 
@@ -279,6 +280,7 @@ export function LabDetailModal({
   const insets = useSafeAreaInsets();
   const isDeferredReady = useDeferredMount(visible);
   const { title, address } = resolveLabHeaderMeta(labDetail, labSummary);
+  const activeLabId = labDetail?.id ?? labSummary?.id ?? 0;
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
@@ -304,6 +306,13 @@ export function LabDetailModal({
                   {address}
                 </Text>
               ) : null}
+              <HStack gap="xs" align="center" className="pt-1">
+                <LabRatingBadge
+                  labId={activeLabId}
+                  testID="services.lab-detail.rating"
+                  variant="detail"
+                />
+              </HStack>
             </VStack>
             <IconButton
               testID="services.lab-detail.close"
