@@ -4,9 +4,9 @@ import { filmLinkApi, sessionManager } from '@/shared/api';
 import { authStore, checkRoleCapabilities, draftStore, Role, setAuthUser } from '@/shared/domain';
 import {
   raceTimeout,
+  useDeferredMount,
   usePermissionPrompt,
   useRefreshOnFocus,
-  useUnreadNotificationsCount,
 } from '@/shared/hooks';
 import {
   captureAvatarFromCamera,
@@ -21,25 +21,52 @@ import {
   Card,
   HStack,
   Icon,
-  IconButton,
   PermissionRationaleModal,
   Screen,
   Text,
   VStack,
 } from '@/shared/ui';
-import { MyComplaintsModal, MyReportsModal, MyReviewsModal } from '@/shared/widgets';
+import {
+  MyComplaintsModal,
+  MyReportsModal,
+  MyReviewsModal,
+  NotificationBellButton,
+} from '@/shared/widgets';
 import { extractProfileInitials } from '../model/profile';
 import { type ProfileUpdateValues, useProfileQueries } from '../queries/useProfileQueries';
-import { ChangePasswordCard } from './ChangePasswordCard';
-import { NotificationPreferencesCard } from './NotificationPreferencesCard';
-import { PersonalInfoFormCard, ProfileAccordionSection, ProfileHeroCard } from './ProfileSections';
+import { ProfileSecondarySections } from './ProfileSecondarySections';
+import { ProfileHeroCard } from './ProfileSections';
 import { ProfileThemeSelector } from './ProfileThemeSelector';
+
+function ProfileActivityModals({
+  myReviewsOpen,
+  myReportsOpen,
+  myComplaintsOpen,
+  onCloseReviews,
+  onCloseReports,
+  onCloseComplaints,
+}: {
+  readonly myReviewsOpen: boolean;
+  readonly myReportsOpen: boolean;
+  readonly myComplaintsOpen: boolean;
+  readonly onCloseReviews: () => void;
+  readonly onCloseReports: () => void;
+  readonly onCloseComplaints: () => void;
+}) {
+  return (
+    <>
+      {myReviewsOpen ? <MyReviewsModal visible onClose={onCloseReviews} /> : null}
+      {myReportsOpen ? <MyReportsModal visible onClose={onCloseReports} /> : null}
+      {myComplaintsOpen ? <MyComplaintsModal visible onClose={onCloseComplaints} /> : null}
+    </>
+  );
+}
 
 export function ProfileScreen() {
   const { preference, resolvedTheme, setPreference } = useTheme();
   const user = useStore(authStore, (state) => state.user);
   const isAuthenticated = useStore(authStore, (state) => state.isAuthenticated);
-  const { unreadCount } = useUnreadNotificationsCount();
+  const isSecondaryReady = useDeferredMount(true);
 
   const [personalInfoOpen, setPersonalInfoOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
@@ -210,15 +237,7 @@ export function ProfileScreen() {
               Quản lý tài khoản, giao diện & bảo mật thiết bị
             </Text>
           </VStack>
-          <IconButton
-            testID="profile.open-notifications"
-            icon="notifications-outline"
-            badgeCount={unreadCount}
-            accessibilityLabel={
-              unreadCount > 0 ? `Mở thông báo, ${unreadCount} chưa đọc` : 'Mở thông báo'
-            }
-            onPress={() => router.push('/notifications')}
-          />
+          <NotificationBellButton testID="profile.open-notifications" />
         </HStack>
 
         <ProfileHeroCard
@@ -304,54 +323,34 @@ export function ProfileScreen() {
           </Card>
         ) : null}
 
-        <NotificationPreferencesCard
+        <ProfileSecondarySections
+          ready={isSecondaryReady}
           displayName={displayName}
           displayPhone={displayPhone}
           initialInApp={accountProfile?.inAppNotificationEnabled}
           initialEmail={accountProfile?.emailNotificationEnabled}
           initialPush={accountProfile?.pushNotificationEnabled}
           isAuthenticated={isAuthenticated}
+          personalInfoSubtitle={personalInfoSubtitle}
+          personalInfoOpen={personalInfoOpen}
+          onTogglePersonalInfo={() => setPersonalInfoOpen((prev) => !prev)}
+          initialFullName={accountProfile?.fullName ?? user?.fullName ?? ''}
+          initialBio={user?.bio ?? ''}
+          isSaving={updateAccountMutation.isPending}
+          saveError={saveError}
+          savedNotice={savedNotice}
+          onClearFeedback={() => {
+            if (saveError) {
+              setSaveError(null);
+            }
+            if (savedNotice) {
+              setSavedNotice(false);
+            }
+          }}
+          onSaveProfile={handleSaveProfile}
+          passwordOpen={passwordOpen}
+          onTogglePassword={() => setPasswordOpen((prev) => !prev)}
         />
-
-        <ProfileAccordionSection
-          testID="profile.personal-info.toggle"
-          title="Thông tin cá nhân"
-          subtitle={personalInfoSubtitle}
-          iconName="person-circle-outline"
-          iconTone="brand"
-          expanded={personalInfoOpen}
-          onToggle={() => setPersonalInfoOpen((prev) => !prev)}
-        >
-          <PersonalInfoFormCard
-            initialFullName={accountProfile?.fullName ?? user?.fullName ?? ''}
-            initialPhoneNumber={displayPhone}
-            initialBio={user?.bio ?? ''}
-            isSaving={updateAccountMutation.isPending}
-            saveError={saveError}
-            savedNotice={savedNotice}
-            onClearFeedback={() => {
-              if (saveError) {
-                setSaveError(null);
-              }
-              if (savedNotice) {
-                setSavedNotice(false);
-              }
-            }}
-            onSaveProfile={handleSaveProfile}
-          />
-        </ProfileAccordionSection>
-
-        <ProfileAccordionSection
-          testID="profile.password.toggle"
-          title="Bảo mật & Đổi mật khẩu"
-          subtitle="Cập nhật mật khẩu định kỳ để bảo vệ tài khoản"
-          iconName="shield-checkmark-outline"
-          iconTone="secondary"
-          expanded={passwordOpen}
-          onToggle={() => setPasswordOpen((prev) => !prev)}
-        >
-          <ChangePasswordCard />
-        </ProfileAccordionSection>
 
         <Button
           testID="profile.logout"
@@ -361,9 +360,14 @@ export function ProfileScreen() {
           onPress={() => void handleLogout()}
         />
       </VStack>
-      <MyReviewsModal visible={myReviewsOpen} onClose={() => setMyReviewsOpen(false)} />
-      <MyReportsModal visible={myReportsOpen} onClose={() => setMyReportsOpen(false)} />
-      <MyComplaintsModal visible={myComplaintsOpen} onClose={() => setMyComplaintsOpen(false)} />
+      <ProfileActivityModals
+        myReviewsOpen={myReviewsOpen}
+        myReportsOpen={myReportsOpen}
+        myComplaintsOpen={myComplaintsOpen}
+        onCloseReviews={() => setMyReviewsOpen(false)}
+        onCloseReports={() => setMyReportsOpen(false)}
+        onCloseComplaints={() => setMyComplaintsOpen(false)}
+      />
       <PermissionRationaleModal {...permissionModalProps} />
     </Screen>
   );

@@ -16,6 +16,7 @@ import {
   EmptyState,
   HStack,
   Icon,
+  SkeletonListPlaceholder,
   Text,
   VStack,
 } from '@/shared/ui';
@@ -255,11 +256,7 @@ export function ServicesStatusBanner({
       ) : null}
 
       {isLoading ? (
-        <Card testID="services.loading" tone="muted">
-          <Text variant="secondary" tone="muted">
-            Đang tải danh bạ Phòng Lab và gói dịch vụ...
-          </Text>
-        </Card>
+        <SkeletonListPlaceholder testID="services.loading" variant="grid" count={4} />
       ) : null}
     </>
   );

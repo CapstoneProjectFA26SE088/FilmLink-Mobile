@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { View } from 'react-native';
 import type { FeedPostResponse } from '@/shared/api';
 import { formatDateVn } from '@/shared/lib';
@@ -172,7 +172,7 @@ function PostActionRow({
   );
 }
 
-export function FeedPostCard({
+export const FeedPostCard = memo(function FeedPostCard({
   post,
   showStatus = false,
   isLikePending = false,
@@ -263,4 +263,4 @@ export function FeedPostCard({
       </VStack>
     </Card>
   );
-}
+});

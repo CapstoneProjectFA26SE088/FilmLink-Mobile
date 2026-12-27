@@ -6,20 +6,22 @@ import {
   searchPublicFilmLabs,
 } from '@/shared/api';
 
-export const CATALOG_PAGE_SIZE = 20;
+export const CATALOG_PAGE_SIZE = 10;
 export const CATALOG_LAB_FILTER_PAGE_SIZE = 30;
 
 export function useMarketplaceCatalogQueries({
   activeTab,
   serverFilterParams,
+  includeLabFilter = true,
 }: {
   readonly activeTab: 'catalog' | 'consign' | 'mine';
   readonly serverFilterParams: Record<string, unknown>;
+  readonly includeLabFilter?: boolean;
 }) {
   const labsQuery = useQuery({
     queryKey: filmLinkQueryKeys.labs.list({ page: 0, size: CATALOG_LAB_FILTER_PAGE_SIZE }),
     queryFn: () => searchPublicFilmLabs({ page: 0, size: CATALOG_LAB_FILTER_PAGE_SIZE }),
-    enabled: activeTab === 'catalog',
+    enabled: activeTab === 'catalog' && includeLabFilter,
     staleTime: SIGNED_URL_STALE_TIME_MS,
   });
 

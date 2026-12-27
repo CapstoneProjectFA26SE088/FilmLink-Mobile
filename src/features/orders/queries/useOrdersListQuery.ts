@@ -11,7 +11,11 @@ import { flattenPages } from '../model/orders';
 
 export const ORDERS_PAGE_SIZE = ORDERS_LIST_PAGE_SIZE;
 
-export function useOrdersListQuery(isAuthenticated: boolean, isFocused = true) {
+export function useOrdersListQuery(
+  isAuthenticated: boolean,
+  isFocused = true,
+  archiveEnabled = true,
+) {
   const ordersQuery = useInfiniteQuery({
     queryKey: filmLinkQueryKeys.orders.infinite({ size: ORDERS_PAGE_SIZE }),
     initialPageParam: 0,
@@ -31,7 +35,7 @@ export function useOrdersListQuery(isAuthenticated: boolean, isFocused = true) {
     queryFn: ({ pageParam }) =>
       filmLinkApi.fetchFilmArchive({ page: pageParam, size: ORDERS_PAGE_SIZE }),
     getNextPageParam: (lastPage) => (lastPage.hasNext ? lastPage.page + 1 : undefined),
-    enabled: isAuthenticated,
+    enabled: isAuthenticated && archiveEnabled,
     staleTime: SIGNED_URL_STALE_TIME_MS,
   });
 

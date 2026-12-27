@@ -266,43 +266,49 @@ export function ServicesModalsFooter({
           onClearCompare={onClearCompare}
         />
       ) : null}
-      <LabDetailModal
-        visible={detailModalOpen && activeTab === 'directory'}
-        labSummary={inspectedLabSummary}
-        labDetail={matchingLabDetail}
-        isLoading={isDetailLoading}
-        error={detailError}
-        selectedPackageId={selectedPackageId}
-        onRetry={onRetryDetail}
-        onSelectPackage={onSelectPackage}
-        onClose={onCloseDetail}
-      />
-      <LabCompareModal
-        visible={compareModalOpen}
-        labs={comparedLabs}
-        initialContext={{
-          serviceTypeId: appliedFilters.serviceTypeId,
-          processId: appliedFilters.processId,
-          formatId: appliedFilters.formatId,
-        }}
-        coords={extractFilterCoords(appliedFilters)}
-        serviceTypes={serviceTypes}
-        processes={processes}
-        formats={formats}
-        onRemoveLab={onRemoveCompareLab}
-        onSelectPackage={onSelectPackageFromCompare}
-        onClose={onCloseCompare}
-      />
-      <LabRecommendationsModal
-        visible={recommendationsOpen}
-        filmFormatId={appliedFilters.formatId}
-        filmProcessId={appliedFilters.processId}
-        lat={appliedFilters.lat}
-        lng={appliedFilters.lng}
-        radiusKm={appliedFilters.radiusKm}
-        onInspectLab={onInspectLab}
-        onClose={onCloseRecommendations}
-      />
+      {detailModalOpen && activeTab === 'directory' ? (
+        <LabDetailModal
+          visible
+          labSummary={inspectedLabSummary}
+          labDetail={matchingLabDetail}
+          isLoading={isDetailLoading}
+          error={detailError}
+          selectedPackageId={selectedPackageId}
+          onRetry={onRetryDetail}
+          onSelectPackage={onSelectPackage}
+          onClose={onCloseDetail}
+        />
+      ) : null}
+      {compareModalOpen ? (
+        <LabCompareModal
+          visible
+          labs={comparedLabs}
+          initialContext={{
+            serviceTypeId: appliedFilters.serviceTypeId,
+            processId: appliedFilters.processId,
+            formatId: appliedFilters.formatId,
+          }}
+          coords={extractFilterCoords(appliedFilters)}
+          serviceTypes={serviceTypes}
+          processes={processes}
+          formats={formats}
+          onRemoveLab={onRemoveCompareLab}
+          onSelectPackage={onSelectPackageFromCompare}
+          onClose={onCloseCompare}
+        />
+      ) : null}
+      {recommendationsOpen ? (
+        <LabRecommendationsModal
+          visible
+          filmFormatId={appliedFilters.formatId}
+          filmProcessId={appliedFilters.processId}
+          lat={appliedFilters.lat}
+          lng={appliedFilters.lng}
+          radiusKm={appliedFilters.radiusKm}
+          onInspectLab={onInspectLab}
+          onClose={onCloseRecommendations}
+        />
+      ) : null}
     </>
   );
 }

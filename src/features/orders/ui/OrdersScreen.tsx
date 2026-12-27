@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   type FilmArchiveRollSummaryResponse,
   ORDER_STALE_TIME_MS,
@@ -32,11 +32,17 @@ type OrdersListRow =
 export function OrdersScreen() {
   const isAuthenticated = useStore(authStore, (state) => state.isAuthenticated);
   const [filterTab, setFilterTab] = useState<OrderFilterTab>('active');
+  const [hasOpenedArchive, setHasOpenedArchive] = useState(false);
   const [myReviewsOpen, setMyReviewsOpen] = useState(false);
   const [myComplaintsOpen, setMyComplaintsOpen] = useState(false);
 
   const isFocused = useScreenIsFocused();
-  const { ordersQuery, archiveQuery } = useOrdersListQuery(isAuthenticated, isFocused);
+  const archiveEnabled = filterTab === 'archive' || hasOpenedArchive;
+  const { ordersQuery, archiveQuery } = useOrdersListQuery(
+    isAuthenticated,
+    isFocused,
+    archiveEnabled,
+  );
 
   useRefreshOnFocus(
     () => {
@@ -46,12 +52,19 @@ export function OrdersScreen() {
       if (ordersQuery.isStale) {
         void ordersQuery.refetch();
       }
-      if (archiveQuery.isStale) {
+      if (hasOpenedArchive && archiveQuery.isStale) {
         void archiveQuery.refetch();
       }
     },
     { minIntervalMs: ORDER_STALE_TIME_MS },
   );
+
+  const handleChangeTab = useCallback((nextTab: OrderFilterTab) => {
+    setFilterTab(nextTab);
+    if (nextTab === 'archive') {
+      setHasOpenedArchive(true);
+    }
+  }, []);
 
   const handleRefresh = () => {
     if (!isAuthenticated) {
@@ -64,9 +77,9 @@ export function OrdersScreen() {
     void ordersQuery.refetch();
   };
 
-  const handleOpenOrder = (orderId: number) => {
+  const handleOpenOrder = useCallback((orderId: number) => {
     router.push({ pathname: '/orders/[orderId]', params: { orderId: String(orderId) } });
-  };
+  }, []);
 
   const orders = flattenPages(ordersQuery.data?.pages);
   const archiveRolls = flattenPages(archiveQuery.data?.pages);
@@ -110,7 +123,7 @@ export function OrdersScreen() {
           <OrdersListHeader
             counts={counts}
             filterTab={filterTab}
-            onChangeTab={setFilterTab}
+            onChangeTab={handleChangeTab}
             onOpenMyReviews={() => setMyReviewsOpen(true)}
             onOpenMyComplaints={() => setMyComplaintsOpen(true)}
             isArchiveTab={isArchiveTab}
@@ -145,8 +158,10 @@ export function OrdersScreen() {
           return <OrderCardSection order={row.order} onPress={handleOpenOrder} />;
         }}
       />
-      <MyReviewsModal visible={myReviewsOpen} onClose={() => setMyReviewsOpen(false)} />
-      <MyComplaintsModal visible={myComplaintsOpen} onClose={() => setMyComplaintsOpen(false)} />
+      {myReviewsOpen ? <MyReviewsModal visible onClose={() => setMyReviewsOpen(false)} /> : null}
+      {myComplaintsOpen ? (
+        <MyComplaintsModal visible onClose={() => setMyComplaintsOpen(false)} />
+      ) : null}
     </>
   );
 }

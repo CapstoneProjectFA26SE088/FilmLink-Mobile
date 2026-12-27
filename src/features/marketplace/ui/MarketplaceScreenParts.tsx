@@ -1,7 +1,16 @@
 import { router } from 'expo-router';
 import type { ConsignmentItemType } from '@/shared/domain';
 import type { useConsignmentHistory } from '@/shared/hooks';
-import { Alert, Button, Card, EmptyState, SegmentedControl, Text, VStack } from '@/shared/ui';
+import {
+  Alert,
+  Button,
+  Card,
+  EmptyState,
+  SegmentedControl,
+  SkeletonListPlaceholder,
+  Text,
+  VStack,
+} from '@/shared/ui';
 import {
   type ConsignmentSortOption,
   type MarketplaceFilterValues,
@@ -137,11 +146,7 @@ export function MarketplaceCatalogHeader({
         onQuickChangeItemType={onQuickChangeItemType}
       />
       {showLoading ? (
-        <Card testID="marketplace.loading">
-          <Text variant="secondary" tone="muted">
-            Đang tải thiết bị ký gửi đang mở bán...
-          </Text>
-        </Card>
+        <SkeletonListPlaceholder testID="marketplace.loading" variant="grid" count={4} />
       ) : null}
       {showError ? (
         <VStack gap="sm">

@@ -56,6 +56,7 @@ export function MarketplaceScreen() {
   const { labsQuery, listingsQuery } = useMarketplaceCatalogQueries({
     activeTab,
     serverFilterParams,
+    includeLabFilter: filterOpen,
   });
 
   const labFilterOptions = useMemo<{ readonly value: string; readonly label: string }[]>(

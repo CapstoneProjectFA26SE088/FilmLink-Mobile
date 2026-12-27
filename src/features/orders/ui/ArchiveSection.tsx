@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { memo } from 'react';
 import type { FilmArchiveRollSummaryResponse } from '@/shared/api';
 import { formatDateVn } from '@/shared/lib';
 import {
@@ -10,12 +11,13 @@ import {
   HStack,
   Icon,
   MediaImage,
+  SkeletonListPlaceholder,
   Text,
   VStack,
 } from '@/shared/ui';
 import { mapOrderApiError } from '../model/orders';
 
-export function ArchiveRollSummaryCard({
+export const ArchiveRollSummaryCard = memo(function ArchiveRollSummaryCard({
   roll,
 }: {
   readonly roll: FilmArchiveRollSummaryResponse;
@@ -63,7 +65,7 @@ export function ArchiveRollSummaryCard({
       </VStack>
     </Card>
   );
-}
+});
 
 export function ArchiveSection({
   rolls,
@@ -87,11 +89,7 @@ export function ArchiveSection({
   return (
     <VStack gap="md">
       {isLoading ? (
-        <Card testID="orders.archive.loading" tone="muted">
-          <Text variant="secondary" tone="muted">
-            Đang tải Lưu trữ số cuộn phim...
-          </Text>
-        </Card>
+        <SkeletonListPlaceholder testID="orders.archive.loading" variant="card" count={2} />
       ) : null}
 
       {error ? (

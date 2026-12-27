@@ -46,6 +46,14 @@ import {
 } from './ServicesScreenParts';
 import { useServicesLocationControls } from './useServicesLocationControls';
 
+function shouldLoadAdvancedCatalog(
+  filterOpen: boolean,
+  activeTab: 'directory' | 'booking',
+  compareModalOpen: boolean,
+): boolean {
+  return filterOpen || activeTab === 'booking' || compareModalOpen;
+}
+
 export function ServicesScreen() {
   const params = useLocalSearchParams<{ tab?: RawRouteParam; labId?: RawRouteParam }>();
   const paramLabId = parsePositiveLabParam(firstRouteParam(params.labId));
@@ -84,7 +92,9 @@ export function ServicesScreen() {
 
   const activeTab = tabOverride ?? resolveDirectoryInitialTab(paramTab);
   const activeLabId = selectedLabIdOverride ?? paramLabId;
-  const { processesQuery, formatsQuery, serviceTypesQuery } = useServicesCatalogQueries();
+  const { processesQuery, formatsQuery, serviceTypesQuery } = useServicesCatalogQueries({
+    includeAdvanced: shouldLoadAdvancedCatalog(filterOpen, activeTab, tray.compareModalOpen),
+  });
   const { labsQuery, labDetailQuery } = useServicesDirectoryQueries({
     appliedFilters,
     activeLabId,

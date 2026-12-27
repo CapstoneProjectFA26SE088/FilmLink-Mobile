@@ -1,17 +1,22 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { type FeedPostResponse, filmLinkApi, filmLinkQueryKeys } from '@/shared/api';
+import {
+  type FeedPostResponse,
+  filmLinkApi,
+  filmLinkQueryKeys,
+  SIGNED_URL_STALE_TIME_MS,
+} from '@/shared/api';
 import { authStore, type ReportableContentType } from '@/shared/domain';
 import { useStore } from '@/shared/lib';
 import {
   Alert,
   Button,
-  Card,
   EmptyState,
   FilterChipGroup,
   HStack,
   Icon,
+  SkeletonListPlaceholder,
   Text,
   VStack,
 } from '@/shared/ui';
@@ -74,13 +79,7 @@ function FeedListBody({
   readonly onNextPage: () => void;
 }) {
   if (isLoading) {
-    return (
-      <Card testID="community.feed.loading" tone="muted">
-        <Text variant="secondary" tone="muted">
-          Đang tải bảng tin ảnh cộng đồng...
-        </Text>
-      </Card>
-    );
+    return <SkeletonListPlaceholder testID="community.feed.loading" variant="feed" count={2} />;
   }
   if (!hasError && posts.length === 0) {
     return (
@@ -201,12 +200,14 @@ export function FeedSection() {
         size: FEED_PAGE_SIZE,
       }),
     enabled: !isMineMode,
+    staleTime: SIGNED_URL_STALE_TIME_MS,
   });
 
   const myFeedQuery = useQuery({
     queryKey: filmLinkQueryKeys.community.myFeed({ page, size: FEED_PAGE_SIZE }),
     queryFn: () => filmLinkApi.fetchMyFeedPosts({ page, size: FEED_PAGE_SIZE }),
     enabled: isMineMode,
+    staleTime: SIGNED_URL_STALE_TIME_MS,
   });
 
   const activeQuery = isMineMode ? myFeedQuery : publicFeedQuery;
@@ -307,26 +308,32 @@ export function FeedSection() {
         onNextPage={() => setPage((prev) => prev + 1)}
       />
 
-      <FeedPostComposerModal
-        visible={composerState.visible}
-        editingPost={composerState.editingPost}
-        onClose={() => setComposerState({ visible: false, editingPost: null })}
-      />
+      {composerState.visible ? (
+        <FeedPostComposerModal
+          visible
+          editingPost={composerState.editingPost}
+          onClose={() => setComposerState({ visible: false, editingPost: null })}
+        />
+      ) : null}
 
-      <FeedPostDetailModal
-        visible={detailTarget !== null}
-        postId={detailTarget?.id ?? null}
-        initialPost={detailTarget}
-        onClose={() => setDetailTarget(null)}
-      />
+      {detailTarget !== null ? (
+        <FeedPostDetailModal
+          visible
+          postId={detailTarget.id}
+          initialPost={detailTarget}
+          onClose={() => setDetailTarget(null)}
+        />
+      ) : null}
 
-      <ReportContentModal
-        visible={reportTarget !== null}
-        targetType={reportTarget?.targetType ?? null}
-        targetId={reportTarget?.targetId ?? null}
-        targetSummary={reportTarget?.summary ?? null}
-        onClose={() => setReportTarget(null)}
-      />
+      {reportTarget !== null ? (
+        <ReportContentModal
+          visible
+          targetType={reportTarget.targetType}
+          targetId={reportTarget.targetId}
+          targetSummary={reportTarget.summary}
+          onClose={() => setReportTarget(null)}
+        />
+      ) : null}
     </VStack>
   );
 }

@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { memo } from 'react';
 import type { PublicFilmLabSummaryResponse, ServiceOrderSummaryResponse } from '@/shared/api';
 import {
   buildOrderHeadline,
@@ -16,12 +17,12 @@ import {
   Card,
   HStack,
   Icon,
-  IconButton,
   MiniFilmStrip,
   ProcessChip,
   Text,
   VStack,
 } from '@/shared/ui';
+import { NotificationBellButton } from '@/shared/widgets';
 
 const POPULAR_PROCESS_CHIPS = [
   { key: 'C41', label: 'C-41', color: filmProcessColors.C41 },
@@ -33,13 +34,9 @@ const POPULAR_PROCESS_CHIPS = [
 export function HomeHeroCard({
   firstName,
   isExpert,
-  unreadCount,
-  onOpenNotifications,
 }: {
   readonly firstName: string;
   readonly isExpert: boolean;
-  readonly unreadCount: number;
-  readonly onOpenNotifications: () => void;
 }) {
   return (
     <Card tone="hero" testID="home.hero">
@@ -56,15 +53,7 @@ export function HomeHeroCard({
               </Text>
             </VStack>
           </HStack>
-          <IconButton
-            testID="home.open-notifications"
-            icon="notifications-outline"
-            badgeCount={unreadCount}
-            accessibilityLabel={
-              unreadCount > 0 ? `Mở thông báo, ${unreadCount} chưa đọc` : 'Mở thông báo'
-            }
-            onPress={onOpenNotifications}
-          />
+          <NotificationBellButton testID="home.open-notifications" />
         </HStack>
 
         <HStack justify="between" align="center" gap="xs" className="flex-wrap">
@@ -196,7 +185,11 @@ function formatActiveOrderSummary(order: ServiceOrderSummaryResponse): string {
   return `${order.rollCount} cuộn phim`;
 }
 
-export function HomeActiveOrderCard({ order }: { readonly order: ServiceOrderSummaryResponse }) {
+export const HomeActiveOrderCard = memo(function HomeActiveOrderCard({
+  order,
+}: {
+  readonly order: ServiceOrderSummaryResponse;
+}) {
   const displayAmount = order.finalTotalVnd ?? order.estimatedTotalVnd;
   const journey = buildOrderJourney({ status: order.status, createdAt: order.createdAt });
   const headline = buildOrderHeadline({
@@ -253,9 +246,9 @@ export function HomeActiveOrderCard({ order }: { readonly order: ServiceOrderSum
       </VStack>
     </Card>
   );
-}
+});
 
-export function HomeFeaturedLabCard({
+export const HomeFeaturedLabCard = memo(function HomeFeaturedLabCard({
   lab,
   onQuickBook,
 }: {
@@ -294,4 +287,4 @@ export function HomeFeaturedLabCard({
       </VStack>
     </Card>
   );
-}
+});

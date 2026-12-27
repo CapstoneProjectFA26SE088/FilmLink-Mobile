@@ -1,7 +1,17 @@
 import { useState } from 'react';
 import { authStore } from '@/shared/domain';
+import { useDeferredMount } from '@/shared/hooks';
 import { useStore } from '@/shared/lib';
-import { Button, HStack, Icon, Screen, SegmentedControl, Text, VStack } from '@/shared/ui';
+import {
+  Button,
+  HStack,
+  Icon,
+  Screen,
+  SegmentedControl,
+  SkeletonListPlaceholder,
+  Text,
+  VStack,
+} from '@/shared/ui';
 import { MyReportsModal } from '@/shared/widgets';
 import type { CommunitySection } from '../model/community';
 import type { ForumScopeFilter, ForumTopicFilter } from '../model/forum';
@@ -11,6 +21,7 @@ import { PublicArticlesSection } from './PublicArticlesSection';
 
 export function CommunityScreen() {
   const isAuthenticated = useStore(authStore, (state) => state.isAuthenticated);
+  const isBodyReady = useDeferredMount(true);
   const [section, setSection] = useState<CommunitySection>('feed');
   const [myReportsOpen, setMyReportsOpen] = useState(false);
   const [forumScope, setForumScope] = useState<ForumScopeFilter>('public');
@@ -53,7 +64,9 @@ export function CommunityScreen() {
             onChange={setSection}
           />
 
-          {section === 'feed' ? (
+          {!isBodyReady ? (
+            <SkeletonListPlaceholder variant="feed" count={2} />
+          ) : section === 'feed' ? (
             <FeedSection />
           ) : section === 'forum' ? (
             <ForumSection
@@ -73,7 +86,7 @@ export function CommunityScreen() {
           )}
         </VStack>
       </Screen>
-      <MyReportsModal visible={myReportsOpen} onClose={() => setMyReportsOpen(false)} />
+      {myReportsOpen ? <MyReportsModal visible onClose={() => setMyReportsOpen(false)} /> : null}
     </>
   );
 }

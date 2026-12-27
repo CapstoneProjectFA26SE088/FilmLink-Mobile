@@ -48,7 +48,9 @@ export function extractFilterCoords(
   return null;
 }
 
-export function useServicesCatalogQueries() {
+export function useServicesCatalogQueries(options?: { readonly includeAdvanced?: boolean }) {
+  const includeAdvanced = options?.includeAdvanced ?? true;
+
   const processesQuery = useQuery({
     queryKey: filmLinkQueryKeys.catalogs.processes(),
     queryFn: filmLinkApi.fetchFilmProcesses,
@@ -58,12 +60,14 @@ export function useServicesCatalogQueries() {
   const formatsQuery = useQuery({
     queryKey: filmLinkQueryKeys.catalogs.formats(),
     queryFn: filmLinkApi.fetchFilmFormats,
+    enabled: includeAdvanced,
     staleTime: CATALOG_STALE_TIME_MS,
   });
 
   const serviceTypesQuery = useQuery({
     queryKey: filmLinkQueryKeys.catalogs.serviceTypes(),
     queryFn: filmLinkApi.fetchServiceTypes,
+    enabled: includeAdvanced,
     staleTime: CATALOG_STALE_TIME_MS,
   });
 

@@ -1,9 +1,22 @@
 import { router } from 'expo-router';
-import { ORDER_STALE_TIME_MS } from '@/shared/api';
+import {
+  ORDER_STALE_TIME_MS,
+  type PublicFilmLabSummaryResponse,
+  type ServiceOrderSummaryResponse,
+} from '@/shared/api';
 import { authStore, checkRoleCapabilities, Role } from '@/shared/domain';
-import { useRefreshOnFocus, useScreenIsFocused, useUnreadNotificationsCount } from '@/shared/hooks';
+import { useRefreshOnFocus, useScreenIsFocused } from '@/shared/hooks';
 import { useStore } from '@/shared/lib';
-import { Alert, Button, Card, HStack, Screen, Text, VStack } from '@/shared/ui';
+import {
+  Alert,
+  Button,
+  Card,
+  HStack,
+  Screen,
+  SkeletonListPlaceholder,
+  Text,
+  VStack,
+} from '@/shared/ui';
 import { extractFirstName, mapHomeApiError, summarizeDashboardOrders } from '../model/home';
 import { useHomeDashboardQueries } from '../queries/useHomeDashboardQueries';
 import {
@@ -14,12 +27,67 @@ import {
   HomeProcessChipsRow,
 } from './HomeSections';
 
+function HomeOrderSlot({
+  isOrdersLoading,
+  isLabsLoading,
+  primaryActiveOrder,
+}: {
+  readonly isOrdersLoading: boolean;
+  readonly isLabsLoading: boolean;
+  readonly primaryActiveOrder: ServiceOrderSummaryResponse | null;
+}) {
+  if (isOrdersLoading) {
+    return (
+      <SkeletonListPlaceholder
+        testID={!isLabsLoading ? 'home.loading' : undefined}
+        variant="card"
+        count={1}
+      />
+    );
+  }
+  if (primaryActiveOrder) {
+    return <HomeActiveOrderCard order={primaryActiveOrder} />;
+  }
+  return null;
+}
+
+function HomeLabsSection({
+  labs,
+  isLoading,
+  isError,
+  onQuickBook,
+}: {
+  readonly labs: readonly PublicFilmLabSummaryResponse[];
+  readonly isLoading: boolean;
+  readonly isError: boolean;
+  readonly onQuickBook: (labId: number) => void;
+}) {
+  if (isLoading) {
+    return <SkeletonListPlaceholder testID="home.loading" variant="card" count={2} />;
+  }
+  if (!isError && labs.length === 0) {
+    return (
+      <Card tone="muted">
+        <Text variant="secondary" tone="muted">
+          Hiện chưa có Phòng Lab đối tác khả dụng.
+        </Text>
+      </Card>
+    );
+  }
+  return (
+    <>
+      {labs.map((lab) => (
+        <HomeFeaturedLabCard key={lab.id} lab={lab} onQuickBook={onQuickBook} />
+      ))}
+    </>
+  );
+}
+
 export function HomeScreen() {
   const user = useStore(authStore, (state) => state.user);
   const isAuthenticated = useStore(authStore, (state) => state.isAuthenticated);
   const isFocused = useScreenIsFocused();
   const { labsQuery, ordersQuery } = useHomeDashboardQueries(isAuthenticated, isFocused);
-  const { unreadCount } = useUnreadNotificationsCount();
 
   const handleRefresh = () => {
     void labsQuery.refetch();
@@ -47,7 +115,8 @@ export function HomeScreen() {
   const { activeOrdersCount, completedOrdersCount, primaryActiveOrder } =
     summarizeDashboardOrders(orders);
 
-  const isLoading = labsQuery.isLoading || (isAuthenticated && ordersQuery.isLoading);
+  const isOrdersLoading = isAuthenticated && ordersQuery.isLoading;
+  const isLabsLoading = labsQuery.isLoading;
   const activeError = labsQuery.error ?? ordersQuery.error;
 
   const handleQuickBookLab = (labId: number) => {
@@ -72,12 +141,7 @@ export function HomeScreen() {
       onRefresh={handleRefresh}
     >
       <VStack gap="md" className="pt-2">
-        <HomeHeroCard
-          firstName={firstName}
-          isExpert={isExpert}
-          unreadCount={unreadCount}
-          onOpenNotifications={() => router.push('/notifications')}
-        />
+        <HomeHeroCard firstName={firstName} isExpert={isExpert} />
         <HomeProcessChipsRow />
         <HomeOrderMetricsRow
           activeOrdersCount={activeOrdersCount}
@@ -97,15 +161,11 @@ export function HomeScreen() {
           </VStack>
         ) : null}
 
-        {isLoading ? (
-          <Card testID="home.loading" tone="muted">
-            <Text variant="secondary" tone="muted">
-              Đang tải Phòng Lab và đơn hàng mới nhất...
-            </Text>
-          </Card>
-        ) : null}
-
-        {primaryActiveOrder ? <HomeActiveOrderCard order={primaryActiveOrder} /> : null}
+        <HomeOrderSlot
+          isOrdersLoading={isOrdersLoading}
+          isLabsLoading={isLabsLoading}
+          primaryActiveOrder={primaryActiveOrder}
+        />
 
         <HStack justify="between" align="center" gap="xs" className="flex-wrap pt-1">
           <Text variant="section" className="min-w-0 shrink">
@@ -120,17 +180,12 @@ export function HomeScreen() {
           />
         </HStack>
 
-        {!isLoading && !labsQuery.isError && labs.length === 0 ? (
-          <Card tone="muted">
-            <Text variant="secondary" tone="muted">
-              Hiện chưa có Phòng Lab đối tác khả dụng.
-            </Text>
-          </Card>
-        ) : null}
-
-        {labs.map((lab) => (
-          <HomeFeaturedLabCard key={lab.id} lab={lab} onQuickBook={handleQuickBookLab} />
-        ))}
+        <HomeLabsSection
+          labs={labs}
+          isLoading={isLabsLoading}
+          isError={labsQuery.isError}
+          onQuickBook={handleQuickBookLab}
+        />
       </VStack>
     </Screen>
   );

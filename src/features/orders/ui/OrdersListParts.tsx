@@ -2,11 +2,11 @@ import { router } from 'expo-router';
 import {
   Alert,
   Button,
-  Card,
   EmptyState,
   HStack,
   Icon,
   SegmentedControl,
+  SkeletonListPlaceholder,
   Text,
   VStack,
 } from '@/shared/ui';
@@ -52,11 +52,7 @@ export function OrdersTabStatus({
     return (
       <>
         {isLoading ? (
-          <Card testID="orders.archive.loading" tone="muted">
-            <Text variant="secondary" tone="muted">
-              Đang tải Lưu trữ số cuộn phim...
-            </Text>
-          </Card>
+          <SkeletonListPlaceholder testID="orders.archive.loading" variant="card" count={2} />
         ) : null}
 
         {error ? (
@@ -78,11 +74,7 @@ export function OrdersTabStatus({
   return (
     <>
       {isLoading ? (
-        <Card testID="orders.loading" tone="muted">
-          <Text variant="secondary" tone="muted">
-            Đang tải danh sách đơn hàng...
-          </Text>
-        </Card>
+        <SkeletonListPlaceholder testID="orders.loading" variant="card" count={2} />
       ) : null}
 
       {error ? (
