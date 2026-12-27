@@ -8,6 +8,7 @@ export const LabSelectionDraftSchema = z.object({
   formatId: z.union([z.literal('ALL'), z.number().int().positive()]),
   serviceTypeId: z.union([z.literal('ALL'), z.number().int().positive()]).default('ALL'),
   sort: z.enum(['default', 'price', 'distance']).default('default'),
+  provinceCode: z.string().nullable().optional(),
   lat: z.number().min(-90).max(90).nullable().optional(),
   lng: z.number().min(-180).max(180).nullable().optional(),
   radiusKm: z.number().min(1).max(50).nullable().optional(),

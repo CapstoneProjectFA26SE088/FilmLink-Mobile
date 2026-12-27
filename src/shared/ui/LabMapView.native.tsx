@@ -39,6 +39,12 @@ export function LabMapView({
     }
   };
 
+  const mapKey = `${center.latitude.toFixed(5)}:${center.longitude.toFixed(5)}:${
+    userLocation
+      ? `${userLocation.latitude.toFixed(4)},${userLocation.longitude.toFixed(4)}`
+      : 'none'
+  }:${markers.length}`;
+
   return (
     <View
       testID={testID}
@@ -47,6 +53,7 @@ export function LabMapView({
       style={{ borderColor: palette.border, backgroundColor: palette.surfaceMuted, height }}
     >
       <MapView
+        key={mapKey}
         ref={mapRef}
         provider={PROVIDER_GOOGLE}
         style={{ width: '100%', height: '100%' }}
@@ -56,16 +63,6 @@ export function LabMapView({
           latitudeDelta: zoomDelta,
           longitudeDelta: zoomDelta,
         }}
-        region={
-          markers.length <= 1
-            ? {
-                latitude: center.latitude,
-                longitude: center.longitude,
-                latitudeDelta: zoomDelta,
-                longitudeDelta: zoomDelta,
-              }
-            : undefined
-        }
         showsUserLocation={userLocation !== null}
         showsMyLocationButton={false}
         onMapReady={handleMapReady}

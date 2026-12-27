@@ -12,7 +12,8 @@ export type IconTone =
   | 'inverse'
   | 'success'
   | 'warning'
-  | 'danger';
+  | 'danger'
+  | 'info';
 
 const sizeMap: Record<IconSize, number> = {
   xs: 14,
@@ -42,6 +43,7 @@ export function Icon({ name, size = 'md', tone = 'default', color, testID }: Ico
     success: palette.status.successText,
     warning: palette.status.warningText,
     danger: palette.status.errorText,
+    info: palette.status.infoText,
   };
 
   const resolvedSize = typeof size === 'number' ? size : sizeMap[size];

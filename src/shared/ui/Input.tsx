@@ -19,6 +19,7 @@ export type InputProps = {
   readonly prefixLabel?: string;
   readonly value: string;
   readonly onChangeText: (text: string) => void;
+  readonly onFocus?: () => void;
   readonly placeholder?: string;
   readonly error?: string | null;
   readonly disabled?: boolean;
@@ -213,6 +214,7 @@ export function Input({
   prefixLabel,
   value,
   onChangeText,
+  onFocus,
   placeholder,
   error,
   disabled = false,
@@ -261,9 +263,12 @@ export function Input({
           multiline={multiline}
           keyboardType={keyboardType}
           autoCapitalize={autoCapitalize}
-          onFocus={() => setIsFocused(true)}
+          onFocus={() => {
+            setIsFocused(true);
+            onFocus?.();
+          }}
           onBlur={() => setIsFocused(false)}
-          className="flex-1 min-w-0"
+          className="flex-1 min-w-0 outline-none"
           style={buildTextInputStyle(visual.text, multiline)}
         />
         {isPassword ? (

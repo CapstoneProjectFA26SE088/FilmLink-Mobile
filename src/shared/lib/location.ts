@@ -49,6 +49,26 @@ export function formatDistanceKm(distanceKm: number | null | undefined): string 
   return `${distanceKm.toFixed(1)} km`;
 }
 
+export function calculateDistanceKm(from: UserCoordinates, to: UserCoordinates): number {
+  if (from.latitude === to.latitude && from.longitude === to.longitude) {
+    return 0;
+  }
+  const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
+  const deltaLat = toRadians(to.latitude - from.latitude);
+  const deltaLng = toRadians(to.longitude - from.longitude);
+  const lat1 = toRadians(from.latitude);
+  const lat2 = toRadians(to.latitude);
+  const sinHalfLat = Math.sin(deltaLat / 2);
+  const sinHalfLng = Math.sin(deltaLng / 2);
+  const a = sinHalfLat * sinHalfLat + Math.cos(lat1) * Math.cos(lat2) * sinHalfLng * sinHalfLng;
+  const clamped = Math.min(1, Math.max(0, a));
+  return 2 * 6371 * Math.atan2(Math.sqrt(clamped), Math.sqrt(1 - clamped));
+}
+
+export function buildGoogleMapsSearchUrl(query: string): string {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query.trim())}`;
+}
+
 export function buildGoogleMapsDirectionsUrl({
   lat,
   lng,

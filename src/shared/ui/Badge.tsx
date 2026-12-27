@@ -3,6 +3,8 @@ import { Text as NativeText, Pressable, View } from 'react-native';
 import { cn } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
 
+const SELF_ALIGN_PATTERN = /\bself-(auto|start|end|center|stretch|baseline)\b/;
+
 export type BadgeTone = 'neutral' | 'brand' | 'surface' | 'success' | 'warning' | 'danger' | 'info';
 
 export type BadgeProps = {
@@ -74,8 +76,10 @@ export function Badge({
   };
 
   const visual = toneMap[tone];
+  const hasExplicitSelfAlign = className ? SELF_ALIGN_PATTERN.test(className) : false;
   const containerClass = cn(
-    'self-start max-w-full flex-row items-center gap-1.5 rounded-full border px-2.5 py-0.5',
+    !hasExplicitSelfAlign && 'self-start',
+    'max-w-full flex-row items-center gap-1.5 rounded-full border px-2.5 py-0.5',
     onPress && 'active:opacity-80',
     className,
   );
