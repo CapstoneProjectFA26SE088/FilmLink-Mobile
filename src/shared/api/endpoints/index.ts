@@ -3,6 +3,7 @@ import { type AiChatbotApi, createAiChatbotApi } from './ai-chatbot';
 import { type AuthAccountsApi, createAuthAccountsApi } from './auth-accounts';
 import { type CatalogsLabsApi, createCatalogsLabsApi } from './catalogs-labs';
 import { type CommunityApi, createCommunityApi } from './community';
+import { type ComplaintsApi, createComplaintsApi } from './complaints';
 import { type ConsignmentApi, createConsignmentApi } from './consignment';
 import { createExpertApi, type ExpertApi } from './expert';
 import {
@@ -24,6 +25,7 @@ export type FilmLinkApi = AuthAccountsApi &
   ConsignmentApi &
   ExpertApi &
   CommunityApi &
+  ComplaintsApi &
   ReviewsModerationApi;
 
 export function createFilmLinkApi(client: HttpClient): FilmLinkApi {
@@ -38,6 +40,7 @@ export function createFilmLinkApi(client: HttpClient): FilmLinkApi {
     ...createConsignmentApi(client),
     ...createExpertApi(client),
     ...createCommunityApi(client),
+    ...createComplaintsApi(client),
     ...createReviewsModerationApi(client),
   };
 }

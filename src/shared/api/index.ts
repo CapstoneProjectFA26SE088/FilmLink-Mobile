@@ -220,4 +220,9 @@ export const {
   fetchPublicLabReviewSummary,
   createContentReport,
   fetchMyContentReports,
+  submitOrderComplaint,
+  fetchMyComplaints,
+  fetchComplaintDetail,
+  addComplaintStatement,
+  addComplaintEvidence,
 } = filmLinkApi;

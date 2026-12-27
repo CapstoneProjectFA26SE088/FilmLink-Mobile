@@ -7,6 +7,7 @@ export const PRIVATE_QUERY_ROOTS = [
   filmLinkQueryKeys.ai.all,
   filmLinkQueryKeys.expert.all,
   filmLinkQueryKeys.moderation.all,
+  filmLinkQueryKeys.complaints.all,
   filmLinkQueryKeys.orders.all,
   filmLinkQueryKeys.archive.all,
   filmLinkQueryKeys.chatbot.all,

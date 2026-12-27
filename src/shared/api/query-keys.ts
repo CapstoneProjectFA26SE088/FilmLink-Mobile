@@ -180,4 +180,9 @@ export const filmLinkQueryKeys = {
     all: ['moderation'] as const,
     myReports: (params?: PaginationParams) => ['moderation', 'my-reports', params ?? {}] as const,
   },
+  complaints: {
+    all: ['complaints'] as const,
+    mine: (params?: PaginationParams) => ['complaints', 'mine', params ?? {}] as const,
+    detail: (complaintId: number) => ['complaints', 'detail', complaintId] as const,
+  },
 } as const;

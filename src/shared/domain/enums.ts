@@ -346,6 +346,11 @@ export const ErrorCode = {
   PAYOUT_NOT_FOUND: 'PAYOUT_NOT_FOUND',
   PAYOUT_INVALID_STATE: 'PAYOUT_INVALID_STATE',
   PAYOUT_RECEIPT_REQUIRED: 'PAYOUT_RECEIPT_REQUIRED',
+  COMPLAINT_NOT_FOUND: 'COMPLAINT_NOT_FOUND',
+  COMPLAINT_WINDOW_EXPIRED: 'COMPLAINT_WINDOW_EXPIRED',
+  COMPLAINT_STATUS_INVALID: 'COMPLAINT_STATUS_INVALID',
+  COMPLAINT_EVIDENCE_INVALID: 'COMPLAINT_EVIDENCE_INVALID',
+  COMPLAINT_REFUND_EXCEEDS_PAID: 'COMPLAINT_REFUND_EXCEEDS_PAID',
 } as const;
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 
@@ -675,3 +680,78 @@ export const OrderProgressState = {
   CANCELLED: 'CANCELLED',
 } as const;
 export type OrderProgressState = (typeof OrderProgressState)[keyof typeof OrderProgressState];
+
+export const ComplaintType = {
+  REFUND_REQUEST: 'REFUND_REQUEST',
+  DAMAGED_FILM: 'DAMAGED_FILM',
+  PAYMENT_DISPUTE: 'PAYMENT_DISPUTE',
+  ROLL_COUNT_DISPUTE: 'ROLL_COUNT_DISPUTE',
+  SCAN_QUALITY: 'SCAN_QUALITY',
+  LOST_IN_TRANSIT: 'LOST_IN_TRANSIT',
+  ITEM_CONDITION: 'ITEM_CONDITION',
+  ITEM_LOST_OR_DAMAGED: 'ITEM_LOST_OR_DAMAGED',
+  COMMISSION_STATEMENT: 'COMMISSION_STATEMENT',
+  OTHER: 'OTHER',
+} as const;
+export type ComplaintType = (typeof ComplaintType)[keyof typeof ComplaintType];
+
+export const SERVICE_ORDER_COMPLAINT_TYPES = [
+  ComplaintType.REFUND_REQUEST,
+  ComplaintType.DAMAGED_FILM,
+  ComplaintType.PAYMENT_DISPUTE,
+  ComplaintType.ROLL_COUNT_DISPUTE,
+  ComplaintType.SCAN_QUALITY,
+  ComplaintType.LOST_IN_TRANSIT,
+  ComplaintType.OTHER,
+] as const;
+export type ServiceOrderComplaintType = (typeof SERVICE_ORDER_COMPLAINT_TYPES)[number];
+
+export const COMPLAINT_TYPE_LABELS: Readonly<Record<ComplaintType, string>> = {
+  [ComplaintType.REFUND_REQUEST]: 'Yêu cầu hoàn tiền',
+  [ComplaintType.DAMAGED_FILM]: 'Phim bị hư hỏng',
+  [ComplaintType.PAYMENT_DISPUTE]: 'Tranh chấp thanh toán',
+  [ComplaintType.ROLL_COUNT_DISPUTE]: 'Sai lệch số lượng cuộn phim',
+  [ComplaintType.SCAN_QUALITY]: 'Chất lượng ảnh scan',
+  [ComplaintType.LOST_IN_TRANSIT]: 'Thất lạc khi vận chuyển',
+  [ComplaintType.ITEM_CONDITION]: 'Tình trạng thiết bị ký gửi',
+  [ComplaintType.ITEM_LOST_OR_DAMAGED]: 'Mất hoặc hỏng thiết bị ký gửi',
+  [ComplaintType.COMMISSION_STATEMENT]: 'Đối soát hoa hồng',
+  [ComplaintType.OTHER]: 'Lý do khác',
+};
+
+export const ComplaintStatus = {
+  OPEN: 'OPEN',
+  AWAITING_INFORMATION: 'AWAITING_INFORMATION',
+  RESOLVED: 'RESOLVED',
+} as const;
+export type ComplaintStatus = (typeof ComplaintStatus)[keyof typeof ComplaintStatus];
+
+export const COMPLAINT_STATUS_LABELS: Readonly<Record<ComplaintStatus, string>> = {
+  [ComplaintStatus.OPEN]: 'Đang xử lý',
+  [ComplaintStatus.AWAITING_INFORMATION]: 'Cần bổ sung thông tin',
+  [ComplaintStatus.RESOLVED]: 'Đã giải quyết',
+};
+
+export const ComplaintConclusion = {
+  FULLY_UPHELD: 'FULLY_UPHELD',
+  PARTIALLY_UPHELD: 'PARTIALLY_UPHELD',
+  DISMISSED: 'DISMISSED',
+} as const;
+export type ComplaintConclusion = (typeof ComplaintConclusion)[keyof typeof ComplaintConclusion];
+
+export const COMPLAINT_CONCLUSION_LABELS: Readonly<Record<ComplaintConclusion, string>> = {
+  [ComplaintConclusion.FULLY_UPHELD]: 'Chấp nhận toàn bộ',
+  [ComplaintConclusion.PARTIALLY_UPHELD]: 'Chấp nhận một phần',
+  [ComplaintConclusion.DISMISSED]: 'Bác bỏ khiếu nại',
+};
+
+export const ComplaintParty = {
+  PHOTOGRAPHER: 'PHOTOGRAPHER',
+  FILM_LAB: 'FILM_LAB',
+} as const;
+export type ComplaintParty = (typeof ComplaintParty)[keyof typeof ComplaintParty];
+
+export const COMPLAINT_PARTY_LABELS: Readonly<Record<ComplaintParty, string>> = {
+  [ComplaintParty.PHOTOGRAPHER]: 'Nhiếp ảnh gia',
+  [ComplaintParty.FILM_LAB]: 'Phòng Lab',
+};
