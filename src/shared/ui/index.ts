@@ -66,8 +66,15 @@ export {
 } from './LabMapView';
 export { MediaImage, type MediaImageProps } from './MediaImage';
 export {
+  MODAL_ANIMATION_DURATION_MS,
   MODAL_SCREEN_OPTIONS,
+  REDUCED_ANIMATION_DURATION_MS,
+  STACK_ANIMATION_DURATION_MS,
+  TAB_BUTTON_ACTIVE_OPACITY,
+  TAB_BUTTON_PRESS_SCALE,
+  TabBarButton,
   tabScreenOptions,
+  useModalScreenOptions,
   useRootStackOptions,
   useTabScreenTheme,
 } from './navigation';
@@ -93,7 +100,13 @@ export {
   type SegmentedControlProps,
   type SegmentedOption,
 } from './SegmentedControl';
-export { Skeleton, type SkeletonProps } from './Skeleton';
+export {
+  Skeleton,
+  SkeletonListPlaceholder,
+  type SkeletonListPlaceholderProps,
+  type SkeletonListVariant,
+  type SkeletonProps,
+} from './Skeleton';
 export { HStack, type StackProps, VStack } from './Stack';
 export { StepProgressBar, type StepProgressBarProps } from './StepProgressBar';
 export { Text, type TextProps, type TextTone, type TextVariant } from './Text';

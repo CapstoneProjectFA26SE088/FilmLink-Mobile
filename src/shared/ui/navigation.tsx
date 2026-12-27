@@ -1,7 +1,16 @@
 import type { Tabs } from 'expo-router';
-import type { ComponentProps } from 'react';
+import { type ComponentProps, useMemo } from 'react';
+import { useReducedMotion } from 'react-native-reanimated';
+import { triggerLightHaptic } from '@/shared/lib';
 import { FONT_FAMILIES, useTheme } from '@/shared/theme';
 import { Icon, type IconName } from './Icon';
+import { AnimatedPressable, usePressableMotionStyle } from './pressable-motion';
+
+export const TAB_BUTTON_PRESS_SCALE = 0.92;
+export const TAB_BUTTON_ACTIVE_OPACITY = 0.8;
+export const STACK_ANIMATION_DURATION_MS = 200;
+export const REDUCED_ANIMATION_DURATION_MS = 160;
+export const MODAL_ANIMATION_DURATION_MS = 220;
 
 type ScreenOptions = Extract<
   NonNullable<ComponentProps<typeof Tabs.Screen>['options']>,
@@ -11,6 +20,61 @@ type TabsOptions = Extract<
   NonNullable<ComponentProps<typeof Tabs>['screenOptions']>,
   Record<string, unknown>
 >;
+type TabBarButtonProps = Parameters<NonNullable<TabsOptions['tabBarButton']>>[0];
+
+export function TabBarButton({
+  children,
+  style,
+  disabled,
+  pressOpacity: _pressOpacity,
+  hoverEffect: _hoverEffect,
+  onPressIn,
+  onPressOut,
+  onHoverIn,
+  onHoverOut,
+  ...rest
+}: TabBarButtonProps) {
+  const isDisabled = Boolean(disabled);
+  const { animatedStyle, pressHandlers } = usePressableMotionStyle({
+    disabled: isDisabled,
+    pressScale: TAB_BUTTON_PRESS_SCALE,
+    hoverScale: 1.02,
+    activeOpacity: TAB_BUTTON_ACTIVE_OPACITY,
+  });
+
+  return (
+    <AnimatedPressable
+      {...(rest as Omit<ComponentProps<typeof AnimatedPressable>, 'style' | 'children'>)}
+      disabled={isDisabled}
+      style={[style, animatedStyle]}
+      onPressIn={(event) => {
+        if (!isDisabled) {
+          pressHandlers.onPressIn();
+          triggerLightHaptic();
+        }
+        onPressIn?.(event);
+      }}
+      onPressOut={(event) => {
+        pressHandlers.onPressOut();
+        onPressOut?.(event);
+      }}
+      onHoverIn={(event) => {
+        pressHandlers.onHoverIn();
+        onHoverIn?.(event);
+      }}
+      onHoverOut={(event) => {
+        pressHandlers.onHoverOut();
+        onHoverOut?.(event);
+      }}
+    >
+      {children}
+    </AnimatedPressable>
+  );
+}
+
+function renderTabBarButton(props: TabBarButtonProps) {
+  return <TabBarButton {...props} />;
+}
 
 export function tabScreenOptions(title: string, icon: IconName, href?: null): ScreenOptions {
   return {
@@ -24,44 +88,70 @@ export function tabScreenOptions(title: string, icon: IconName, href?: null): Sc
 
 export function useTabScreenTheme(): TabsOptions {
   const { palette } = useTheme();
-  return {
-    headerShown: false,
-    lazy: true,
-    freezeOnBlur: true,
-    animation: 'none',
-    tabBarShowLabel: true,
-    tabBarActiveTintColor: palette.brand,
-    tabBarInactiveTintColor: palette.textMuted,
-    tabBarItemStyle: {
-      paddingHorizontal: 0,
-    },
-    tabBarLabelStyle: {
-      fontFamily: FONT_FAMILIES.sansSemiBold,
-      fontSize: 9,
-      lineHeight: 11,
-      letterSpacing: -0.2,
-    },
-    tabBarStyle: {
-      backgroundColor: palette.surface,
-      borderTopColor: palette.border,
-      borderTopWidth: 1,
-      height: 60,
-      paddingTop: 4,
-      paddingBottom: 6,
-    },
-  };
+  return useMemo<TabsOptions>(
+    () => ({
+      headerShown: false,
+      lazy: true,
+      animation: 'none',
+      tabBarButton: renderTabBarButton,
+      tabBarShowLabel: true,
+      tabBarActiveTintColor: palette.brand,
+      tabBarInactiveTintColor: palette.textMuted,
+      tabBarItemStyle: {
+        paddingHorizontal: 0,
+      },
+      tabBarLabelStyle: {
+        fontFamily: FONT_FAMILIES.sansSemiBold,
+        fontSize: 9,
+        lineHeight: 11,
+        letterSpacing: -0.2,
+      },
+      tabBarStyle: {
+        backgroundColor: palette.surface,
+        borderTopColor: palette.border,
+        borderTopWidth: 1,
+        height: 60,
+        paddingTop: 4,
+        paddingBottom: 6,
+      },
+    }),
+    [palette.brand, palette.textMuted, palette.surface, palette.border],
+  );
 }
 
 export const MODAL_SCREEN_OPTIONS = {
   presentation: 'modal',
   animation: 'slide_from_bottom',
+  animationDuration: MODAL_ANIMATION_DURATION_MS,
 } as const;
+
+export function useModalScreenOptions() {
+  const reducedMotion = useReducedMotion();
+  return useMemo(
+    () => ({
+      presentation: 'modal' as const,
+      animation: reducedMotion ? ('fade' as const) : ('slide_from_bottom' as const),
+      animationDuration: reducedMotion
+        ? REDUCED_ANIMATION_DURATION_MS
+        : MODAL_ANIMATION_DURATION_MS,
+    }),
+    [reducedMotion],
+  );
+}
 
 export function useRootStackOptions() {
   const { palette } = useTheme();
-  return {
-    headerShown: false,
-    freezeOnBlur: true,
-    contentStyle: { backgroundColor: palette.background },
-  } as const;
+  const reducedMotion = useReducedMotion();
+  return useMemo(
+    () => ({
+      headerShown: false,
+      freezeOnBlur: false,
+      animation: reducedMotion ? ('fade' as const) : ('slide_from_right' as const),
+      animationDuration: reducedMotion
+        ? REDUCED_ANIMATION_DURATION_MS
+        : STACK_ANIMATION_DURATION_MS,
+      contentStyle: { backgroundColor: palette.background },
+    }),
+    [palette.background, reducedMotion],
+  );
 }

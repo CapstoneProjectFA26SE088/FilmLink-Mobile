@@ -1,12 +1,8 @@
 import type { ReactNode } from 'react';
-import { type AccessibilityState, View } from 'react-native';
+import { type AccessibilityState, View, type ViewStyle } from 'react-native';
 import { cn } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
-import {
-  AnimatedPressable,
-  buildInteractiveMotionStyle,
-  useInteractivePressState,
-} from './pressable-motion';
+import { AnimatedPressable, usePressableMotionStyle } from './pressable-motion';
 
 export type CardTone =
   | 'default'
@@ -46,12 +42,8 @@ export function CardPressArea({
   className,
   testID,
 }: CardPressAreaProps) {
-  const motion = useInteractivePressState(false);
-  const motionStyle = buildInteractiveMotionStyle({
-    isPressed: motion.isPressed,
-    isHovered: motion.isHovered,
+  const motion = usePressableMotionStyle({
     disabled: false,
-    reducedMotion: motion.reducedMotion,
     pressScale: 0.985,
     hoverScale: 1.01,
     activeOpacity: 0.92,
@@ -69,7 +61,50 @@ export function CardPressArea({
       onHoverIn={motion.pressHandlers.onHoverIn}
       onHoverOut={motion.pressHandlers.onHoverOut}
       className={cn(className)}
-      style={motionStyle}
+      style={motion.animatedStyle}
+    >
+      {children}
+    </AnimatedPressable>
+  );
+}
+
+function PressableCard({
+  children,
+  onPress,
+  accessibilityLabel,
+  accessibilityState,
+  cardClassName,
+  heroStyle,
+  testID,
+}: {
+  readonly children: ReactNode;
+  readonly onPress: () => void;
+  readonly accessibilityLabel?: string;
+  readonly accessibilityState?: AccessibilityState;
+  readonly cardClassName: string;
+  readonly heroStyle: ViewStyle;
+  readonly testID?: string;
+}) {
+  const motion = usePressableMotionStyle({
+    disabled: false,
+    pressScale: 0.985,
+    hoverScale: 1.01,
+    activeOpacity: 0.92,
+  });
+
+  return (
+    <AnimatedPressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={accessibilityState}
+      onPress={onPress}
+      onPressIn={motion.pressHandlers.onPressIn}
+      onPressOut={motion.pressHandlers.onPressOut}
+      onHoverIn={motion.pressHandlers.onHoverIn}
+      onHoverOut={motion.pressHandlers.onHoverOut}
+      className={cardClassName}
+      style={[heroStyle, motion.animatedStyle]}
     >
       {children}
     </AnimatedPressable>
@@ -86,7 +121,6 @@ export function Card({
   testID,
 }: CardProps) {
   const { isDark, palette } = useTheme();
-  const motion = useInteractivePressState(!onPress);
 
   const toneMap: Record<CardTone, { readonly bg: string; readonly border: string }> = {
     default: { bg: palette.surface, border: palette.border },
@@ -103,7 +137,7 @@ export function Card({
   const visual = toneMap[tone];
   const isHero = tone === 'hero';
   const cardClassName = cn('rounded-2xl border p-4', className);
-  const heroStyle = isHero
+  const heroStyle: ViewStyle = isHero
     ? {
         borderWidth: 1.5,
         borderBottomWidth: 4,
@@ -118,33 +152,17 @@ export function Card({
     : { backgroundColor: visual.bg, borderColor: visual.border };
 
   if (onPress) {
-    const motionStyle = buildInteractiveMotionStyle({
-      isPressed: motion.isPressed,
-      isHovered: motion.isHovered,
-      disabled: false,
-      reducedMotion: motion.reducedMotion,
-      pressScale: 0.985,
-      hoverScale: 1.01,
-      activeOpacity: 0.92,
-    });
-    const borderColor = motion.isHovered || motion.isPressed ? palette.borderStrong : visual.border;
-
     return (
-      <AnimatedPressable
+      <PressableCard
         testID={testID}
-        accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
         accessibilityState={accessibilityState}
         onPress={onPress}
-        onPressIn={motion.pressHandlers.onPressIn}
-        onPressOut={motion.pressHandlers.onPressOut}
-        onHoverIn={motion.pressHandlers.onHoverIn}
-        onHoverOut={motion.pressHandlers.onHoverOut}
-        className={cardClassName}
-        style={[heroStyle, { borderColor }, motionStyle]}
+        cardClassName={cardClassName}
+        heroStyle={heroStyle}
       >
         {children}
-      </AnimatedPressable>
+      </PressableCard>
     );
   }
 

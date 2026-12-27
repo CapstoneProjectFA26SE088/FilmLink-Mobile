@@ -1,10 +1,19 @@
-import { useFocusEffect as rawUseFocusEffect } from 'expo-router';
+import { useFocusEffect as rawUseFocusEffect, useIsFocused as rawUseIsFocused } from 'expo-router';
 import { useCallback, useState } from 'react';
 
+const hasNativeIsFocused = typeof rawUseIsFocused === 'function';
 const useSafeFocusEffect: typeof rawUseFocusEffect =
   typeof rawUseFocusEffect === 'function' ? rawUseFocusEffect : () => undefined;
 
-export function useScreenIsFocused(): boolean {
+function useNativeFocusSafe(): boolean {
+  try {
+    return rawUseIsFocused();
+  } catch {
+    return false;
+  }
+}
+
+function useFocusEffectFallback(): boolean {
   const [focused, setFocused] = useState(false);
 
   const handleFocus = useCallback(() => {
@@ -18,3 +27,7 @@ export function useScreenIsFocused(): boolean {
 
   return focused;
 }
+
+export const useScreenIsFocused: () => boolean = hasNativeIsFocused
+  ? useNativeFocusSafe
+  : useFocusEffectFallback;

@@ -4,11 +4,7 @@ import { useTheme } from '@/shared/theme';
 import { Card } from './Card';
 import { type ImageLightboxItem, ImageLightboxModal } from './ImageLightboxModal';
 import { MediaImage } from './MediaImage';
-import {
-  AnimatedPressable,
-  buildInteractiveMotionStyle,
-  useInteractivePressState,
-} from './pressable-motion';
+import { AnimatedPressable, usePressableMotionStyle } from './pressable-motion';
 import { VStack } from './Stack';
 import { Text } from './Text';
 
@@ -45,12 +41,8 @@ function PhotoThumbnail({
   readonly onImageError?: (uri: string) => void;
 }) {
   const { palette } = useTheme();
-  const motion = useInteractivePressState(false);
-  const motionStyle = buildInteractiveMotionStyle({
-    isPressed: motion.isPressed,
-    isHovered: motion.isHovered,
+  const motion = usePressableMotionStyle({
     disabled: false,
-    reducedMotion: motion.reducedMotion,
     pressScale: 0.94,
     hoverScale: 1.04,
     activeOpacity: isActive ? 0.95 : 0.85,
@@ -76,7 +68,7 @@ function PhotoThumbnail({
           borderColor: isActive ? palette.brand : palette.border,
           opacity: isActive ? 1 : 0.72,
         },
-        motionStyle,
+        motion.animatedStyle,
       ]}
     >
       <MediaImage
