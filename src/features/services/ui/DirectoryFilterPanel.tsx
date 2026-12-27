@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { CatalogItemResponse } from '@/shared/api';
+import type { UserCoordinates } from '@/shared/lib';
 import {
-  Badge,
   Button,
   Card,
   FilterChipGroup,
@@ -10,6 +10,7 @@ import {
   Icon,
   Input,
   QuickSortBar,
+  Text,
   VStack,
 } from '@/shared/ui';
 import {
@@ -17,8 +18,9 @@ import {
   DEFAULT_DIRECTORY_FILTERS,
   type DirectoryFilterValues,
 } from '../model/directory-filters';
-import { AddressAutocompleteField } from './AddressAutocompleteField';
+import { clearUserLocationFromFilters } from '../model/location';
 import { buildCatalogFilterOptions, CatalogFilterBar } from './CatalogFilterBar';
+import { ProvinceAutocompleteField } from './ProvinceAutocompleteField';
 
 export type DirectoryFilterPanelProps = {
   readonly search: string;
@@ -28,9 +30,9 @@ export type DirectoryFilterPanelProps = {
   readonly serviceTypes: readonly CatalogItemResponse[];
   readonly processes: readonly CatalogItemResponse[];
   readonly formats: readonly CatalogItemResponse[];
+  readonly labCountsByProvince: ReadonlyMap<string, number>;
   readonly locating: boolean;
-  readonly onRequestCurrentLocation: () => void;
-  readonly onClearLocation: () => void;
+  readonly onRequestCurrentLocation: (onResolved?: (coords: UserCoordinates) => void) => void;
   readonly onToggle: () => void;
   readonly onApply: (filters: DirectoryFilterValues) => void;
   readonly onQuickChangeSort: (sort: DirectoryFilterValues['sort']) => void;
@@ -62,21 +64,45 @@ function buildFilterToggleLabel(expanded: boolean, activeCount: number): string 
   return 'Mở bộ lọc Phòng Lab';
 }
 
+function hasCoords(filters: DirectoryFilterValues): boolean {
+  return typeof filters.lat === 'number' && typeof filters.lng === 'number';
+}
+
 function StagedFilterCard({
   appliedFilters,
   serviceTypes,
   processes,
   formats,
+  labCountsByProvince,
+  locating,
+  onRequestCurrentLocation,
   onApply,
 }: {
   readonly appliedFilters: DirectoryFilterValues;
   readonly serviceTypes: readonly CatalogItemResponse[];
   readonly processes: readonly CatalogItemResponse[];
   readonly formats: readonly CatalogItemResponse[];
+  readonly labCountsByProvince: ReadonlyMap<string, number>;
+  readonly locating: boolean;
+  readonly onRequestCurrentLocation: (onResolved?: (coords: UserCoordinates) => void) => void;
   readonly onApply: (filters: DirectoryFilterValues) => void;
 }) {
   const [stagedFilters, setStagedFilters] = useState<DirectoryFilterValues>(appliedFilters);
   const stagedCount = countActiveDirectoryFilters(stagedFilters);
+  const hasStagedLocation = hasCoords(stagedFilters);
+  const hasSelectedProvince = Boolean(stagedFilters.provinceCode);
+
+  const handleUseLocation = () => {
+    onRequestCurrentLocation((coords) => {
+      setStagedFilters((prev) => ({
+        ...prev,
+        lat: coords.latitude,
+        lng: coords.longitude,
+        radiusKm: prev.provinceCode ? null : (prev.radiusKm ?? null),
+        sort: 'distance',
+      }));
+    });
+  };
 
   return (
     <Card testID="services.filter.panel" tone="muted">
@@ -96,26 +122,52 @@ function StagedFilterCard({
           onChangeFormatId={(formatId) => setStagedFilters((prev) => ({ ...prev, formatId }))}
         />
 
-        <AddressAutocompleteField
-          testIDPrefix="services.geocoding.directory"
-          label="Tìm gần địa chỉ của bạn"
-          biasCoords={
-            typeof stagedFilters.lat === 'number' && typeof stagedFilters.lng === 'number'
-              ? { lat: stagedFilters.lat, lng: stagedFilters.lng }
-              : null
-          }
-          onSelectAddress={(applied) =>
+        <ProvinceAutocompleteField
+          selectedProvinceCode={stagedFilters.provinceCode ?? null}
+          labCountsByProvince={labCountsByProvince}
+          onSelectProvince={(provinceCode) =>
             setStagedFilters((prev) => ({
               ...prev,
-              lat: applied.latitude,
-              lng: applied.longitude,
-              radiusKm: prev.radiusKm ?? 10,
-              sort: 'distance',
+              provinceCode,
+              radiusKm: provinceCode ? null : prev.radiusKm,
             }))
           }
         />
 
-        {typeof stagedFilters.lat === 'number' && typeof stagedFilters.lng === 'number' ? (
+        <VStack gap="xs">
+          <Text variant="secondary" className="font-semibold">
+            Vị trí hiện tại (GPS)
+          </Text>
+          <HStack gap="sm" align="center" className="flex-wrap">
+            <Button
+              testID="services.location.use-current"
+              label={hasStagedLocation ? 'Cập nhật vị trí' : 'Lấy vị trí hiện tại'}
+              size="sm"
+              variant={hasStagedLocation ? 'secondary' : 'outline'}
+              loading={locating}
+              icon={<Icon name="locate-outline" size="xs" tone="brand" />}
+              onPress={handleUseLocation}
+            />
+            {hasStagedLocation ? (
+              <Button
+                testID="services.location.clear"
+                label="Xóa vị trí"
+                size="sm"
+                variant="ghost"
+                onPress={() => setStagedFilters((prev) => clearUserLocationFromFilters(prev))}
+              />
+            ) : null}
+          </HStack>
+
+          {hasStagedLocation && hasSelectedProvince ? (
+            <Text variant="caption" tone="muted">
+              Đang lọc theo tỉnh/thành kết hợp GPS — khoảng cách được tính từ vị trí của bạn, không
+              giới hạn bán kính.
+            </Text>
+          ) : null}
+        </VStack>
+
+        {hasStagedLocation && !hasSelectedProvince ? (
           <FilterChipGroup
             testIDPrefix="services.radius"
             label="Bán kính tìm kiếm"
@@ -129,7 +181,7 @@ function StagedFilterCard({
           testIDPrefix="services.sort"
           label="Sắp xếp kết quả"
           options={
-            typeof stagedFilters.lat === 'number' && typeof stagedFilters.lng === 'number'
+            hasStagedLocation
               ? [...QUICK_SORT_OPTIONS, { value: 'distance' as const, label: 'Gần nhất' }]
               : QUICK_SORT_OPTIONS
           }
@@ -173,9 +225,9 @@ export function DirectoryFilterPanel({
   serviceTypes,
   processes,
   formats,
+  labCountsByProvince,
   locating,
   onRequestCurrentLocation,
-  onClearLocation,
   onToggle,
   onApply,
   onQuickChangeSort,
@@ -183,9 +235,7 @@ export function DirectoryFilterPanel({
 }: DirectoryFilterPanelProps) {
   const activeCount = countActiveDirectoryFilters(appliedFilters);
   const quickProcessOptions = buildCatalogFilterOptions('Tất cả', processes);
-  const hasLocation =
-    typeof appliedFilters.lat === 'number' && typeof appliedFilters.lng === 'number';
-  const quickSortOptions = hasLocation
+  const quickSortOptions = hasCoords(appliedFilters)
     ? [...QUICK_SORT_OPTIONS, { value: 'distance' as const, label: 'Gần nhất' }]
     : QUICK_SORT_OPTIONS;
 
@@ -207,38 +257,6 @@ export function DirectoryFilterPanel({
           accessibilityLabel={buildFilterToggleLabel(expanded, activeCount)}
           onPress={onToggle}
         />
-      </HStack>
-
-      <HStack gap="xs" align="center" className="flex-wrap">
-        <Button
-          testID="services.location.use-current"
-          label={hasLocation ? 'Cập nhật vị trí' : 'Lab gần tôi'}
-          size="sm"
-          variant={hasLocation ? 'secondary' : 'outline'}
-          loading={locating}
-          icon={<Icon name="locate-outline" size="xs" tone="brand" />}
-          onPress={onRequestCurrentLocation}
-        />
-        {hasLocation ? (
-          <>
-            <Badge
-              testID="services.location.active-badge"
-              label={
-                appliedFilters.radiusKm
-                  ? `Trong ${appliedFilters.radiusKm} km`
-                  : 'Theo vị trí hiện tại'
-              }
-              tone="info"
-            />
-            <Button
-              testID="services.location.clear"
-              label="Xóa vị trí"
-              size="sm"
-              variant="ghost"
-              onPress={onClearLocation}
-            />
-          </>
-        ) : null}
       </HStack>
 
       <QuickSortBar
@@ -265,6 +283,9 @@ export function DirectoryFilterPanel({
           serviceTypes={serviceTypes}
           processes={processes}
           formats={formats}
+          labCountsByProvince={labCountsByProvince}
+          locating={locating}
+          onRequestCurrentLocation={onRequestCurrentLocation}
           onApply={onApply}
         />
       ) : null}

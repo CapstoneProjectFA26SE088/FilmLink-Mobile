@@ -14,13 +14,14 @@ import {
   areDirectoryFiltersEqual,
   DEFAULT_DIRECTORY_FILTERS,
   type DirectoryFilterValues,
-  filterPublicLabSummaries,
+  resolveDirectoryLabs,
 } from '../model/directory-filters';
-import { useLabMapDetailsQueries } from '../queries/useLabMapDetailsQueries';
+import { countLabsByProvince } from '../model/vietnam-provinces';
 import {
   INITIAL_LAB_SELECTION_DRAFT,
   isLabSelectionDraftEmpty,
   parsePositiveLabParam,
+  shouldLoadAdvancedCatalog,
   useServicesCatalogQueries,
   useServicesDirectoryQueries,
 } from '../queries/useServicesQueries';
@@ -45,14 +46,6 @@ import {
   useLabComparisonTray,
 } from './ServicesScreenParts';
 import { useServicesLocationControls } from './useServicesLocationControls';
-
-function shouldLoadAdvancedCatalog(
-  filterOpen: boolean,
-  activeTab: 'directory' | 'booking',
-  compareModalOpen: boolean,
-): boolean {
-  return filterOpen || activeTab === 'booking' || compareModalOpen;
-}
 
 export function ServicesScreen() {
   const params = useLocalSearchParams<{ tab?: RawRouteParam; labId?: RawRouteParam }>();
@@ -80,15 +73,12 @@ export function ServicesScreen() {
   });
   const { updateDraft, restoreDraft, clearDraft } = draftState;
   const {
-    viewMode,
     locating,
     locationError,
     permissionModalProps,
     clearLocationError,
     requestCurrentLocation: handleRequestCurrentLocation,
-    clearLocation: handleClearLocation,
-    changeViewMode: handleChangeViewMode,
-  } = useServicesLocationControls({ appliedFilters, setAppliedFilters, updateDraft });
+  } = useServicesLocationControls({ setAppliedFilters, updateDraft });
 
   const activeTab = tabOverride ?? resolveDirectoryInitialTab(paramTab);
   const activeLabId = selectedLabIdOverride ?? paramLabId;
@@ -109,14 +99,11 @@ export function ServicesScreen() {
   useRefreshOnFocus(handleRefresh);
 
   const labContent = labsQuery.data?.content ?? [];
-  const filteredLabs = useMemo(
-    () => filterPublicLabSummaries(labContent, search),
-    [labContent, search],
+  const labCountsByProvince = useMemo(() => countLabsByProvince(labContent), [labContent]);
+  const resolvedDirectory = useMemo(
+    () => resolveDirectoryLabs(labContent, search, appliedFilters),
+    [appliedFilters, labContent, search],
   );
-  const { detailsById: mapDetailsById, isLoading: isMapDetailsLoading } = useLabMapDetailsQueries({
-    labs: filteredLabs,
-    enabled: activeTab === 'directory' && viewMode === 'map',
-  });
   const resolvedLab = labDetailQuery.data ?? null;
   const resolvedPackage = resolveSelectedPackage(resolvedLab, selectedPackage);
   const activeError = resolveActiveServiceError(
@@ -254,38 +241,54 @@ export function ServicesScreen() {
   }, [clearDraft]);
 
   const keyExtractor = useCallback((lab: PublicFilmLabSummaryResponse) => String(lab.id), []);
+  const listExtraData = useMemo(
+    () => ({
+      compared: tray.comparedLabIds,
+      mode: resolvedDirectory.distanceMode,
+      est: resolvedDirectory.estimatedDistanceByLabId,
+    }),
+    [
+      resolvedDirectory.distanceMode,
+      resolvedDirectory.estimatedDistanceByLabId,
+      tray.comparedLabIds,
+    ],
+  );
   const renderDirectoryItem = useCallback(
     ({ item: lab }: { readonly item: PublicFilmLabSummaryResponse }) => (
       <LabSummaryCard
         lab={lab}
         isCompared={tray.comparedLabIds.has(lab.id)}
+        distanceMode={resolvedDirectory.distanceMode}
+        estimatedDistanceKm={resolvedDirectory.estimatedDistanceByLabId.get(lab.id) ?? null}
         onInspectLab={handleInspectLab}
         onToggleCompare={tray.handleToggleCompare}
       />
     ),
-    [handleInspectLab, tray.comparedLabIds, tray.handleToggleCompare],
+    [
+      handleInspectLab,
+      resolvedDirectory.distanceMode,
+      resolvedDirectory.estimatedDistanceByLabId,
+      tray.comparedLabIds,
+      tray.handleToggleCompare,
+    ],
   );
 
   const inspectedLabSummary = findLabSummaryById(labContent, activeLabId);
-  const showEmptyDirectory = !labsQuery.isLoading && !activeError && viewMode === 'list';
+  const showEmptyDirectory = !labsQuery.isLoading && !activeError;
 
   const footerContent = (
     <>
       <ServicesModalsFooter
         activeTab={activeTab}
-        comparedLabs={tray.comparedLabs}
-        compareNotice={tray.compareNotice}
-        compareModalOpen={tray.compareModalOpen}
-        onOpenCompare={tray.openCompareModal}
-        onClearCompare={tray.handleClearCompare}
-        onRemoveCompareLab={tray.handleRemoveCompareLab}
-        onCloseCompare={tray.closeCompareModal}
+        tray={tray}
         detailModalOpen={detailModalOpen}
         inspectedLabSummary={inspectedLabSummary}
         matchingLabDetail={resolveMatchingLabDetail(resolvedLab, activeLabId)}
         isDetailLoading={labDetailQuery.isLoading}
         detailError={labDetailQuery.error}
         selectedPackageId={resolvedPackage?.id ?? null}
+        locating={locating}
+        onRequestCurrentLocation={() => handleRequestCurrentLocation()}
         onRetryDetail={() => void labDetailQuery.refetch()}
         onSelectPackage={handleSelectPackage}
         onSelectPackageFromCompare={(lab, pkg) => {
@@ -320,21 +323,18 @@ export function ServicesScreen() {
         footer={footerContent}
         refreshing={refreshing}
         onRefresh={handleRefresh}
-        data={filteredLabs}
-        extraData={tray.comparedLabIds}
+        data={resolvedDirectory.labs}
+        extraData={listExtraData}
         keyExtractor={keyExtractor}
         ListHeaderComponent={
           <ServicesDirectoryHeader
-            filteredCount={filteredLabs.length}
+            directory={resolvedDirectory}
             activeTab={activeTab}
             activeError={activeError}
             isLoading={isTopLoading}
             onTabChange={handleTabChange}
             onRetry={handleRetry}
-            hasRecoverableDraft={draftState.hasRecoverableDraft}
-            pendingRetry={draftState.pendingRetry}
-            lastErrorDetail={draftState.lastErrorDetail}
-            lastSavedAt={draftState.lastSavedAt}
+            draft={draftState}
             onRestoreDraft={handleRestoreDirectoryDraft}
             onDiscardDraft={() => void clearDraft()}
             search={search}
@@ -344,21 +344,15 @@ export function ServicesScreen() {
             serviceTypes={serviceTypesQuery.data ?? []}
             processes={processesQuery.data ?? []}
             formats={formatsQuery.data ?? []}
-            viewMode={viewMode}
-            onChangeViewMode={handleChangeViewMode}
-            labs={filteredLabs}
-            mapDetailsById={mapDetailsById}
-            isMapDetailsLoading={isMapDetailsLoading}
+            labCountsByProvince={labCountsByProvince}
             locating={locating}
             locationError={locationError}
             onRequestCurrentLocation={handleRequestCurrentLocation}
-            onClearLocation={handleClearLocation}
             onToggleFilter={handleToggleFilterPanel}
             onApplyFilters={handleApplyFilters}
             onQuickChangeSort={handleQuickChangeSort}
             onQuickChangeProcessId={handleQuickChangeProcessId}
             onOpenRecommendations={() => setRecommendationsOpen(true)}
-            onInspectLab={handleInspectLab}
           />
         }
         ListEmptyComponent={
@@ -380,7 +374,7 @@ export function ServicesScreen() {
     >
       <VStack gap="md">
         <ServicesTopHeader
-          filteredCount={filteredLabs.length}
+          filteredCount={resolvedDirectory.labs.length}
           activeTab={activeTab}
           activeError={activeError}
           isLoading={isTopLoading}

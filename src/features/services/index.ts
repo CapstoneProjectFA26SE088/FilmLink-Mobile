@@ -1,10 +1,13 @@
 export {
   buildPublicLabSearchParams,
   type CompareFilterContext,
+  type DirectoryDistanceMode,
   filterLabs,
   filterPublicLabSummaries,
   type LabFilterCriteria,
   type PublicLabSearchInput,
+  type ResolvedDirectoryLabsResult,
+  resolveDirectoryLabs,
 } from './model/directory-filters';
 export {
   type AppliedGeocodeAddress,
@@ -100,4 +103,14 @@ export {
   updateBookingPrintLine,
   updateBookingRoll,
 } from './model/services';
+export {
+  countLabsByProvince,
+  findVietnamProvinceByCode,
+  matchesVietnamProvince,
+  normalizeVietnameseText,
+  resolveVietnamProvinceFromText,
+  searchVietnamProvinces,
+  VIETNAM_PROVINCES_34,
+  type VietnamProvince,
+} from './model/vietnam-provinces';
 export { ServicesScreen } from './ui/ServicesScreen';

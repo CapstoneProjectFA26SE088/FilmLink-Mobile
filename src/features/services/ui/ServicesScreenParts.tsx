@@ -20,6 +20,7 @@ import {
   Text,
   VStack,
 } from '@/shared/ui';
+import type { DirectoryDistanceMode } from '../model/directory-filters';
 import { MAX_COMPARE_LABS, MIN_COMPARE_LABS, toggleCompareLab } from '../model/lab-compare';
 import { mapServiceApiError } from '../model/services';
 import { LabRatingBadge } from './LabRatingBadge';
@@ -103,6 +104,7 @@ export function restoreDirectoryFilterValues(restored: {
   readonly processId: number | 'ALL';
   readonly formatId: number | 'ALL';
   readonly sort: 'default' | 'price' | 'distance';
+  readonly provinceCode?: string | null;
   readonly lat?: number | null;
   readonly lng?: number | null;
   readonly radiusKm?: number | null;
@@ -112,6 +114,7 @@ export function restoreDirectoryFilterValues(restored: {
     processId: restored.processId,
     formatId: restored.formatId,
     sort: restored.sort,
+    provinceCode: restored.provinceCode ?? null,
     lat: restored.lat ?? null,
     lng: restored.lng ?? null,
     radiusKm: restored.radiusKm ?? null,
@@ -176,18 +179,37 @@ export function ServicesCompareTray({
   );
 }
 
+function formatLabCardDistance(
+  distanceMode: DirectoryDistanceMode,
+  labDistanceKm: number | null | undefined,
+  estimatedDistanceKm: number | null | undefined,
+): string | null {
+  if (distanceMode === 'none') {
+    return null;
+  }
+  if (distanceMode === 'estimated') {
+    const formatted = formatDistanceKm(estimatedDistanceKm);
+    return formatted ? `~${formatted}` : null;
+  }
+  return formatDistanceKm(labDistanceKm);
+}
+
 export const LabSummaryCard = memo(function LabSummaryCard({
   lab,
   isCompared,
+  distanceMode = 'gps',
+  estimatedDistanceKm = null,
   onInspectLab,
   onToggleCompare,
 }: {
   readonly lab: PublicFilmLabSummaryResponse;
   readonly isCompared: boolean;
+  readonly distanceMode?: DirectoryDistanceMode;
+  readonly estimatedDistanceKm?: number | null;
   readonly onInspectLab: (labId: number) => void;
   readonly onToggleCompare: (lab: PublicFilmLabSummaryResponse) => void;
 }) {
-  const distanceLabel = formatDistanceKm(lab.distanceKm);
+  const distanceLabel = formatLabCardDistance(distanceMode, lab.distanceKm, estimatedDistanceKm);
   return (
     <Card className="flex-1 justify-between p-2.5">
       <CardPressArea

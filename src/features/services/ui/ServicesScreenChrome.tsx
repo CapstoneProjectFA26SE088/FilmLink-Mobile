@@ -4,6 +4,7 @@ import type {
   PublicFilmLabSummaryResponse,
   PublicServicePackage,
 } from '@/shared/api';
+import type { UserCoordinates } from '@/shared/lib';
 import {
   Alert,
   Button,
@@ -13,10 +14,12 @@ import {
   Text,
   VStack,
 } from '@/shared/ui';
-import type { DirectoryFilterValues } from '../model/directory-filters';
+import type {
+  DirectoryFilterValues,
+  ResolvedDirectoryLabsResult,
+} from '../model/directory-filters';
 import { extractFilterCoords } from '../queries/useServicesQueries';
 import { DirectoryFilterPanel } from './DirectoryFilterPanel';
-import { DirectoryMapSection } from './DirectoryMapSection';
 import { LabCompareModal } from './LabCompareModal';
 import { LabDetailModal } from './LabDetailModal';
 import { LabRecommendationsModal } from './LabRecommendationsModal';
@@ -60,16 +63,13 @@ export function ServicesTopHeader({
 }
 
 export function ServicesDirectoryHeader({
-  filteredCount,
+  directory,
   activeTab,
   activeError,
   isLoading,
   onTabChange,
   onRetry,
-  hasRecoverableDraft,
-  pendingRetry,
-  lastErrorDetail,
-  lastSavedAt,
+  draft,
   onRestoreDraft,
   onDiscardDraft,
   search,
@@ -79,32 +79,28 @@ export function ServicesDirectoryHeader({
   serviceTypes,
   processes,
   formats,
-  viewMode,
-  onChangeViewMode,
-  labs,
-  mapDetailsById,
-  isMapDetailsLoading,
+  labCountsByProvince,
   locating,
   locationError,
   onRequestCurrentLocation,
-  onClearLocation,
   onToggleFilter,
   onApplyFilters,
   onQuickChangeSort,
   onQuickChangeProcessId,
   onOpenRecommendations,
-  onInspectLab,
 }: {
-  readonly filteredCount: number;
+  readonly directory: ResolvedDirectoryLabsResult;
   readonly activeTab: 'directory' | 'booking';
   readonly activeError: unknown;
   readonly isLoading: boolean;
   readonly onTabChange: (tab: 'directory' | 'booking') => void;
   readonly onRetry: () => void;
-  readonly hasRecoverableDraft: boolean;
-  readonly pendingRetry: boolean;
-  readonly lastErrorDetail: string | null;
-  readonly lastSavedAt: string | null;
+  readonly draft: {
+    readonly hasRecoverableDraft: boolean;
+    readonly pendingRetry: boolean;
+    readonly lastErrorDetail: string | null;
+    readonly lastSavedAt: string | null;
+  };
   readonly onRestoreDraft: () => void;
   readonly onDiscardDraft: () => void;
   readonly search: string;
@@ -114,26 +110,21 @@ export function ServicesDirectoryHeader({
   readonly serviceTypes: readonly CatalogItemResponse[];
   readonly processes: readonly CatalogItemResponse[];
   readonly formats: readonly CatalogItemResponse[];
-  readonly viewMode: 'list' | 'map';
-  readonly onChangeViewMode: (mode: 'list' | 'map') => void;
-  readonly labs: readonly PublicFilmLabSummaryResponse[];
-  readonly mapDetailsById: ReadonlyMap<number, PublicFilmLabResponse>;
-  readonly isMapDetailsLoading: boolean;
+  readonly labCountsByProvince: ReadonlyMap<string, number>;
   readonly locating: boolean;
   readonly locationError: string | null;
-  readonly onRequestCurrentLocation: () => void;
-  readonly onClearLocation: () => void;
+  readonly onRequestCurrentLocation: (onResolved?: (coords: UserCoordinates) => void) => void;
   readonly onToggleFilter: () => void;
   readonly onApplyFilters: (next: DirectoryFilterValues) => void;
   readonly onQuickChangeSort: (sort: DirectoryFilterValues['sort']) => void;
   readonly onQuickChangeProcessId: (processId: number | 'ALL') => void;
   readonly onOpenRecommendations: () => void;
-  readonly onInspectLab: (labId: number) => void;
 }) {
+  const fallbackProvinceName = directory.selectedProvince?.name ?? null;
   return (
     <VStack gap="md" className="pb-3">
       <ServicesTopHeader
-        filteredCount={filteredCount}
+        filteredCount={directory.labs.length}
         activeTab={activeTab}
         activeError={activeError}
         isLoading={isLoading}
@@ -142,10 +133,10 @@ export function ServicesDirectoryHeader({
       />
       <DraftRecoveryBanner
         testID="services.directory.draft-recovery"
-        visible={hasRecoverableDraft}
-        pendingRetry={pendingRetry}
-        lastErrorDetail={lastErrorDetail}
-        lastSavedAt={lastSavedAt}
+        visible={draft.hasRecoverableDraft}
+        pendingRetry={draft.pendingRetry}
+        lastErrorDetail={draft.lastErrorDetail}
+        lastSavedAt={draft.lastSavedAt}
         onRestore={onRestoreDraft}
         onDiscard={onDiscardDraft}
       />
@@ -157,9 +148,9 @@ export function ServicesDirectoryHeader({
         serviceTypes={serviceTypes}
         processes={processes}
         formats={formats}
+        labCountsByProvince={labCountsByProvince}
         locating={locating}
         onRequestCurrentLocation={onRequestCurrentLocation}
-        onClearLocation={onClearLocation}
         onToggle={onToggleFilter}
         onApply={onApplyFilters}
         onQuickChangeSort={onQuickChangeSort}
@@ -168,24 +159,11 @@ export function ServicesDirectoryHeader({
       {locationError ? (
         <Alert testID="services.location.error" tone="warning" message={locationError} />
       ) : null}
-      <SegmentedControl
-        testIDPrefix="services.view-mode"
-        options={[
-          { value: 'list', label: 'Danh sách', count: filteredCount },
-          { value: 'map', label: 'Bản đồ' },
-        ]}
-        value={viewMode}
-        onChange={onChangeViewMode}
-      />
-      {viewMode === 'map' ? (
-        <DirectoryMapSection
-          labs={labs}
-          detailsById={mapDetailsById}
-          isLoadingDetails={isMapDetailsLoading}
-          userCoords={extractFilterCoords(appliedFilters)}
-          locating={locating}
-          onRequestLocation={onRequestCurrentLocation}
-          onInspectLab={onInspectLab}
+      {directory.isProvinceFallback && fallbackProvinceName ? (
+        <Alert
+          testID="services.province.fallback"
+          tone="info"
+          message={`Chưa có Phòng Lab tại ${fallbackProvinceName}. Đang hiển thị các Phòng Lab gần nhất theo khoảng cách ước tính.`}
         />
       ) : null}
       <Button
@@ -202,19 +180,15 @@ export function ServicesDirectoryHeader({
 
 export function ServicesModalsFooter({
   activeTab,
-  comparedLabs,
-  compareNotice,
-  compareModalOpen,
-  onOpenCompare,
-  onClearCompare,
-  onRemoveCompareLab,
-  onCloseCompare,
+  tray,
   detailModalOpen,
   inspectedLabSummary,
   matchingLabDetail,
   isDetailLoading,
   detailError,
   selectedPackageId,
+  locating,
+  onRequestCurrentLocation,
   onRetryDetail,
   onSelectPackage,
   onSelectPackageFromCompare,
@@ -228,19 +202,23 @@ export function ServicesModalsFooter({
   onCloseRecommendations,
 }: {
   readonly activeTab: 'directory' | 'booking';
-  readonly comparedLabs: readonly PublicFilmLabSummaryResponse[];
-  readonly compareNotice: string | null;
-  readonly compareModalOpen: boolean;
-  readonly onOpenCompare: () => void;
-  readonly onClearCompare: () => void;
-  readonly onRemoveCompareLab: (labId: number) => void;
-  readonly onCloseCompare: () => void;
+  readonly tray: {
+    readonly comparedLabs: readonly PublicFilmLabSummaryResponse[];
+    readonly compareNotice: string | null;
+    readonly compareModalOpen: boolean;
+    readonly openCompareModal: () => void;
+    readonly handleClearCompare: () => void;
+    readonly handleRemoveCompareLab: (labId: number) => void;
+    readonly closeCompareModal: () => void;
+  };
   readonly detailModalOpen: boolean;
   readonly inspectedLabSummary: PublicFilmLabSummaryResponse | null;
   readonly matchingLabDetail: PublicFilmLabResponse | null;
   readonly isDetailLoading: boolean;
   readonly detailError: unknown;
   readonly selectedPackageId: number | null;
+  readonly locating: boolean;
+  readonly onRequestCurrentLocation: () => void;
   readonly onRetryDetail: () => void;
   readonly onSelectPackage: (lab: PublicFilmLabResponse, pkg: PublicServicePackage) => void;
   readonly onSelectPackageFromCompare: (
@@ -256,14 +234,19 @@ export function ServicesModalsFooter({
   readonly onInspectLab: (labId: number) => void;
   readonly onCloseRecommendations: () => void;
 }) {
+  const filterCoords = extractFilterCoords(appliedFilters);
+  const userCoords: UserCoordinates | null = filterCoords
+    ? { latitude: filterCoords.lat, longitude: filterCoords.lng }
+    : null;
+
   return (
     <>
-      {activeTab === 'directory' && comparedLabs.length > 0 ? (
+      {activeTab === 'directory' && tray.comparedLabs.length > 0 ? (
         <ServicesCompareTray
-          comparedLabs={comparedLabs}
-          compareNotice={compareNotice}
-          onOpenCompare={onOpenCompare}
-          onClearCompare={onClearCompare}
+          comparedLabs={tray.comparedLabs}
+          compareNotice={tray.compareNotice}
+          onOpenCompare={tray.openCompareModal}
+          onClearCompare={tray.handleClearCompare}
         />
       ) : null}
       {detailModalOpen && activeTab === 'directory' ? (
@@ -274,27 +257,30 @@ export function ServicesModalsFooter({
           isLoading={isDetailLoading}
           error={detailError}
           selectedPackageId={selectedPackageId}
+          userCoords={userCoords}
+          locating={locating}
+          onRequestCurrentLocation={onRequestCurrentLocation}
           onRetry={onRetryDetail}
           onSelectPackage={onSelectPackage}
           onClose={onCloseDetail}
         />
       ) : null}
-      {compareModalOpen ? (
+      {tray.compareModalOpen ? (
         <LabCompareModal
           visible
-          labs={comparedLabs}
+          labs={tray.comparedLabs}
           initialContext={{
             serviceTypeId: appliedFilters.serviceTypeId,
             processId: appliedFilters.processId,
             formatId: appliedFilters.formatId,
           }}
-          coords={extractFilterCoords(appliedFilters)}
+          coords={filterCoords}
           serviceTypes={serviceTypes}
           processes={processes}
           formats={formats}
-          onRemoveLab={onRemoveCompareLab}
+          onRemoveLab={tray.handleRemoveCompareLab}
           onSelectPackage={onSelectPackageFromCompare}
-          onClose={onCloseCompare}
+          onClose={tray.closeCompareModal}
         />
       ) : null}
       {recommendationsOpen ? (
