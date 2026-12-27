@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   type FilmArchiveRollSummaryResponse,
   ORDER_STALE_TIME_MS,
@@ -8,7 +8,7 @@ import {
 import { authStore } from '@/shared/domain';
 import { useRefreshOnFocus, useScreenIsFocused } from '@/shared/hooks';
 import { useStore } from '@/shared/lib';
-import { VirtualizedScreenList } from '@/shared/ui';
+import { type VirtualizedListRef, VirtualizedScreenList } from '@/shared/ui';
 import { MyComplaintsModal, MyReviewsModal } from '@/shared/widgets';
 import {
   countOrdersByTab,
@@ -37,6 +37,7 @@ export function OrdersScreen() {
   const [myComplaintsOpen, setMyComplaintsOpen] = useState(false);
 
   const isFocused = useScreenIsFocused();
+  const listRef = useRef<VirtualizedListRef<OrdersListRow> | null>(null);
   const archiveEnabled = filterTab === 'archive' || hasOpenedArchive;
   const { ordersQuery, archiveQuery } = useOrdersListQuery(
     isAuthenticated,
@@ -61,6 +62,7 @@ export function OrdersScreen() {
 
   const handleChangeTab = useCallback((nextTab: OrderFilterTab) => {
     setFilterTab(nextTab);
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
     if (nextTab === 'archive') {
       setHasOpenedArchive(true);
     }
@@ -113,7 +115,9 @@ export function OrdersScreen() {
     <>
       <VirtualizedScreenList
         testID="orders.screen"
+        listRef={listRef}
         edges="top"
+        itemGap="lg"
         data={listData}
         extraData={{ filterTab }}
         keyExtractor={(row) => row.key}
