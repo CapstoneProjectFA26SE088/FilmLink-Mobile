@@ -2,11 +2,14 @@ import type { Tabs } from 'expo-router';
 import { type ComponentProps, useMemo } from 'react';
 import type { ViewStyle } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { triggerLightHaptic } from '@/shared/lib';
 import { FONT_FAMILIES, useTheme } from '@/shared/theme';
 import { Icon, type IconName } from './Icon';
 import { ReanimatedPressable, usePressableMotionStyle } from './pressable-motion';
 
+export const TAB_BAR_BASE_HEIGHT = 60;
+export const TAB_BAR_BASE_PADDING_BOTTOM = 6;
 export const TAB_BUTTON_PRESS_SCALE = 0.92;
 export const TAB_BUTTON_ACTIVE_OPACITY = 0.8;
 export const STACK_ANIMATION_DURATION_MS = 200;
@@ -96,6 +99,8 @@ export function tabScreenOptions(title: string, icon: IconName, href?: null): Sc
 
 export function useTabScreenTheme(): TabsOptions {
   const { palette } = useTheme();
+  const insets = useSafeAreaInsets();
+  const bottomInset = Math.max(0, insets.bottom);
   return useMemo<TabsOptions>(
     () => ({
       headerShown: false,
@@ -120,12 +125,12 @@ export function useTabScreenTheme(): TabsOptions {
         backgroundColor: palette.surface,
         borderTopColor: palette.border,
         borderTopWidth: 1,
-        height: 60,
+        height: TAB_BAR_BASE_HEIGHT + bottomInset,
         paddingTop: 4,
-        paddingBottom: 6,
+        paddingBottom: TAB_BAR_BASE_PADDING_BOTTOM + bottomInset,
       },
     }),
-    [palette.brand, palette.textMuted, palette.surface, palette.border],
+    [palette.brand, palette.textMuted, palette.surface, palette.border, bottomInset],
   );
 }
 

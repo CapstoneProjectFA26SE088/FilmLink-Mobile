@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Text as NativeText, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Text as NativeText, Platform, type ViewStyle } from 'react-native';
 import { cn, triggerLightHaptic } from '@/shared/lib';
 import { FONT_FAMILIES, type ThemePalette, useTheme } from '@/shared/theme';
 import {
@@ -122,6 +122,7 @@ function buildButtonStyle({
   elevated,
   isPressed,
   isDisabled,
+  loading,
   isDark,
   palette,
 }: {
@@ -130,10 +131,16 @@ function buildButtonStyle({
   readonly elevated: boolean;
   readonly isPressed: boolean;
   readonly isDisabled: boolean;
+  readonly loading: boolean;
   readonly isDark: boolean;
   readonly palette: ThemePalette;
 }): ViewStyle {
-  const base: ViewStyle = { backgroundColor: visual.bg, borderColor: visual.border };
+  const opacityStyle: ViewStyle = loading ? { opacity: 0.9 } : isDisabled ? { opacity: 0.5 } : {};
+  const base: ViewStyle = {
+    backgroundColor: visual.bg,
+    borderColor: visual.border,
+    ...opacityStyle,
+  };
   if (!elevated && variant !== 'primary') {
     return base;
   }
@@ -142,6 +149,16 @@ function buildButtonStyle({
     minHeight: elevated ? 50 : undefined,
     ...buildAnalogElevationStyle({ palette, isDark, elevated, isPressed, isDisabled }),
   };
+}
+
+const androidSpinnerSize: Record<ButtonSize, number> = {
+  sm: 16,
+  md: 18,
+  lg: 22,
+};
+
+function resolveSpinnerSize(size: ButtonSize): 'small' | number {
+  return Platform.OS === 'android' ? androidSpinnerSize[size] : 'small';
 }
 
 export function Button({
@@ -160,6 +177,7 @@ export function Button({
 }: ButtonProps) {
   const { isDark, palette } = useTheme();
   const isDisabled = disabled || loading;
+  const spinnerSize = resolveSpinnerSize(size);
   const motion = useInteractivePressState(isDisabled);
   const visual = resolveButtonVisual(
     variant,
@@ -173,6 +191,7 @@ export function Button({
     elevated,
     isPressed: motion.isPressed,
     isDisabled,
+    loading,
     isDark,
     palette,
   });
@@ -211,12 +230,13 @@ export function Button({
       className={cn(
         'flex-row items-center justify-center gap-2 border',
         sizeClass[size],
-        isDisabled && 'opacity-50',
         className,
       )}
       style={[baseStyle, motionStyle]}
     >
-      {loading ? <ActivityIndicator size="small" color={visual.text} /> : null}
+      {loading ? (
+        <ActivityIndicator testID={`${testID}.spinner`} size={spinnerSize} color={visual.text} />
+      ) : null}
       {!loading && icon ? icon : null}
       <NativeText
         textBreakStrategy="simple"

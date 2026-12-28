@@ -18,9 +18,40 @@ cssInterop(AnimatedPressable, { className: 'style' });
 export const ReanimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 const FLEX_CONTAINER_STYLE: ViewStyle = { flex: 1 };
+const MIN_WIDTH_ZERO_STYLE: ViewStyle = { minWidth: 0 };
+const FLEX_MIN_WIDTH_ZERO_STYLE: ViewStyle = { flex: 1, minWidth: 0 };
+const FLEX_GROW_INNER_STYLE: ViewStyle = { flexGrow: 1 };
+
+export function stripFlexOneClass(className?: string): string | undefined {
+  if (!className || !/\bflex-1\b/.test(className)) {
+    return className;
+  }
+  return className
+    .split(/\s+/)
+    .filter((token) => token.length > 0 && token !== 'flex-1')
+    .join(' ');
+}
 
 export function extractFlexContainerStyle(className?: string): ViewStyle | undefined {
-  return className && /\bflex-1\b/.test(className) ? FLEX_CONTAINER_STYLE : undefined;
+  if (!className) {
+    return undefined;
+  }
+  const hasFlex = /\bflex-1\b/.test(className);
+  const hasMinWidthZero = /\bmin-w-0\b/.test(className);
+  if (hasFlex && hasMinWidthZero) {
+    return FLEX_MIN_WIDTH_ZERO_STYLE;
+  }
+  if (hasFlex) {
+    return FLEX_CONTAINER_STYLE;
+  }
+  if (hasMinWidthZero) {
+    return MIN_WIDTH_ZERO_STYLE;
+  }
+  return undefined;
+}
+
+export function extractInnerFlexGrowStyle(className?: string): ViewStyle | undefined {
+  return className && /\bflex-1\b/.test(className) ? FLEX_GROW_INNER_STYLE : undefined;
 }
 
 export const PRESS_EASING = cubicBezier(0.23, 1, 0.32, 1);

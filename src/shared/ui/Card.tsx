@@ -4,7 +4,9 @@ import { cn } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
 import {
   extractFlexContainerStyle,
+  extractInnerFlexGrowStyle,
   ReanimatedPressable,
+  stripFlexOneClass,
   usePressableMotionStyle,
 } from './pressable-motion';
 
@@ -53,6 +55,9 @@ export function CardPressArea({
     activeOpacity: 0.92,
   });
 
+  const innerClassName = stripFlexOneClass(className);
+  const innerFlexStyle = extractInnerFlexGrowStyle(className);
+
   return (
     <ReanimatedPressable
       testID={testID}
@@ -66,7 +71,9 @@ export function CardPressArea({
       onHoverOut={motion.pressHandlers.onHoverOut}
       style={[extractFlexContainerStyle(className), motion.animatedStyle]}
     >
-      <View className={cn(className)}>{children}</View>
+      <View className={cn(innerClassName)} style={innerFlexStyle}>
+        {children}
+      </View>
     </ReanimatedPressable>
   );
 }
@@ -97,6 +104,9 @@ function PressableCard({
     activeOpacity: 0.92,
   });
 
+  const innerCardClassName = stripFlexOneClass(cardClassName);
+  const innerFlexStyle = extractInnerFlexGrowStyle(containerClassName);
+
   return (
     <ReanimatedPressable
       testID={testID}
@@ -110,7 +120,7 @@ function PressableCard({
       onHoverOut={motion.pressHandlers.onHoverOut}
       style={[extractFlexContainerStyle(containerClassName), motion.animatedStyle]}
     >
-      <View className={cardClassName} style={heroStyle}>
+      <View className={innerCardClassName} style={[innerFlexStyle, heroStyle]}>
         {children}
       </View>
     </ReanimatedPressable>
