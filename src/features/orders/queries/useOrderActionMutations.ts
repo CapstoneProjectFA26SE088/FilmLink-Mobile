@@ -177,3 +177,45 @@ export function useScheduleChangeMutation({
     },
   });
 }
+
+export function useOrderShipmentsQuery(orderId: number, enabled: boolean) {
+  return useQuery({
+    queryKey: filmLinkQueryKeys.orders.shipments(orderId),
+    queryFn: () => filmLinkApi.fetchServiceOrderShipments(orderId),
+    enabled: enabled && orderId > 0,
+    staleTime: ORDER_STALE_TIME_MS,
+  });
+}
+
+export function usePayAtLabCollectionMutations(orderId: number) {
+  const queryClient = useQueryClient();
+
+  const invalidateCommon = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.orders.all }),
+      queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.orders.detail(orderId) }),
+      queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.transactions.all }),
+    ]);
+
+  const confirmMutation = useMutation({
+    mutationFn: () => filmLinkApi.confirmPayAtLabCollection(orderId),
+    onSuccess: async () => {
+      await Promise.all([
+        invalidateCommon(),
+        queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.orders.progress(orderId) }),
+      ]);
+    },
+  });
+
+  const disputeMutation = useMutation({
+    mutationFn: (reason: string) => filmLinkApi.disputePayAtLabCollection(orderId, { reason }),
+    onSuccess: async () => {
+      await Promise.all([
+        invalidateCommon(),
+        queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.complaints.all }),
+      ]);
+    },
+  });
+
+  return { confirmMutation, disputeMutation };
+}

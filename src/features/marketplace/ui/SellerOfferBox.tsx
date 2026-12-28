@@ -1,9 +1,13 @@
 import { useState } from 'react';
 import type { PendingOfferResponse, PriceOfferResponse } from '@/shared/api';
-import { ErrorCode, PriceOfferParty } from '@/shared/domain';
+import { ErrorCode, PriceOfferParty, type PriceOfferPurpose } from '@/shared/domain';
 import { formatDateTimeVn, formatVnd, hasErrorCode } from '@/shared/lib';
 import { Alert, Badge, Button, Card, HStack, Text, VStack } from '@/shared/ui';
-import { computeEstimatedOfferSplit, getOfferDeadlineState } from '../model/marketplace';
+import {
+  computeEstimatedOfferSplit,
+  getOfferDeadlineState,
+  isPriceReductionOffer,
+} from '../model/marketplace';
 import { usePayoutAccountQuery } from '../queries/useConsignmentMineQueries';
 import { getDeadlineBadgeTone } from './ConsignmentLiveListParts';
 import { SellerCounterOfferForm, SellerRejectOfferForm } from './SellerOfferForms';
@@ -57,17 +61,136 @@ function SellerPayoutStatusBanner({
   );
 }
 
+function SellerOfferActionControls({
+  offerId,
+  listingId,
+  isPriceReduction,
+  isAcceptPending,
+  isCounterPending,
+  isRejectPending,
+  actionDisabled,
+  activeMode,
+  onToggleMode,
+  onAccept,
+  onCounter,
+  onReject,
+  onAcceptPriceReduction,
+  onRejectPriceReduction,
+}: {
+  readonly offerId: number;
+  readonly listingId: number | null;
+  readonly isPriceReduction: boolean;
+  readonly isAcceptPending: boolean;
+  readonly isCounterPending: boolean;
+  readonly isRejectPending: boolean;
+  readonly actionDisabled: boolean;
+  readonly activeMode: 'counter' | 'reject' | null;
+  readonly onToggleMode: (mode: 'counter' | 'reject' | null) => void;
+  readonly onAccept: (offerId: number) => void;
+  readonly onCounter: (
+    offerId: number,
+    payload: { readonly priceVnd: number; readonly justification: string },
+  ) => Promise<boolean>;
+  readonly onReject: (offerId: number, reason?: string) => Promise<boolean>;
+  readonly onAcceptPriceReduction?: (listingId: number) => void;
+  readonly onRejectPriceReduction?: (listingId: number, reason?: string) => Promise<boolean>;
+}) {
+  const handleRejectSubmit = (id: number, reason?: string) =>
+    isPriceReduction && listingId !== null && onRejectPriceReduction
+      ? onRejectPriceReduction(listingId, reason)
+      : onReject(id, reason);
+
+  return (
+    <VStack gap="xs">
+      <Alert
+        testID="marketplace.mine.item-awaiting-seller"
+        tone="warning"
+        message="Đề xuất đang chờ bạn phản hồi. Chấp nhận, phản đề xuất hoặc từ chối trước hạn."
+      />
+      {isPriceReduction && listingId !== null && onAcceptPriceReduction ? (
+        <HStack gap="xs" align="center" className="flex-wrap">
+          <Button
+            testID="marketplace.mine.price-reduction.accept"
+            label={isAcceptPending ? 'Đang xác nhận...' : 'Đồng ý giảm giá'}
+            size="sm"
+            disabled={actionDisabled}
+            onPress={() => onAcceptPriceReduction(listingId)}
+          />
+          <Button
+            testID="marketplace.mine.price-reduction.reject"
+            label="Từ chối giảm giá"
+            size="sm"
+            variant={activeMode === 'reject' ? 'secondary' : 'ghost'}
+            disabled={actionDisabled}
+            onPress={() => onToggleMode(activeMode === 'reject' ? null : 'reject')}
+          />
+        </HStack>
+      ) : (
+        <HStack gap="xs" align="center" className="flex-wrap">
+          <Button
+            testID="marketplace.mine.item-accept-offer"
+            label={isAcceptPending ? 'Đang xác nhận...' : 'Chấp nhận đề xuất giá'}
+            size="sm"
+            disabled={actionDisabled}
+            onPress={() => onAccept(offerId)}
+          />
+          <Button
+            testID="marketplace.mine.item-counter-offer"
+            label="Đề xuất lại"
+            size="sm"
+            variant={activeMode === 'counter' ? 'secondary' : 'outline'}
+            disabled={actionDisabled}
+            onPress={() => onToggleMode(activeMode === 'counter' ? null : 'counter')}
+          />
+          <Button
+            testID="marketplace.mine.item-decline-offer"
+            label="Từ chối"
+            size="sm"
+            variant={activeMode === 'reject' ? 'secondary' : 'ghost'}
+            disabled={actionDisabled}
+            onPress={() => onToggleMode(activeMode === 'reject' ? null : 'reject')}
+          />
+        </HStack>
+      )}
+
+      {activeMode === 'counter' && !isPriceReduction ? (
+        <SellerCounterOfferForm
+          offerId={offerId}
+          disabled={actionDisabled}
+          isPending={isCounterPending}
+          onSubmit={onCounter}
+          onCancel={() => onToggleMode(null)}
+        />
+      ) : null}
+
+      {activeMode === 'reject' ? (
+        <SellerRejectOfferForm
+          offerId={offerId}
+          disabled={actionDisabled}
+          isPending={isRejectPending}
+          onSubmit={handleRejectSubmit}
+          onCancel={() => onToggleMode(null)}
+        />
+      ) : null}
+    </VStack>
+  );
+}
+
 export function SellerOfferBox({
   offer,
+  listingId = null,
   isAcceptPending,
   isCounterPending,
   isRejectPending,
   onAccept,
   onCounter,
   onReject,
+  onAcceptPriceReduction,
+  onRejectPriceReduction,
   onConfigurePayout,
 }: {
   readonly offer: PendingOfferResponse | PriceOfferResponse | null;
+  readonly listingId?: number | null;
   readonly isAcceptPending: boolean;
   readonly isCounterPending: boolean;
   readonly isRejectPending: boolean;
@@ -77,6 +200,8 @@ export function SellerOfferBox({
     payload: { readonly priceVnd: number; readonly justification: string },
   ) => Promise<boolean>;
   readonly onReject: (offerId: number, reason?: string) => Promise<boolean>;
+  readonly onAcceptPriceReduction?: (listingId: number) => void;
+  readonly onRejectPriceReduction?: (listingId: number, reason?: string) => Promise<boolean>;
   readonly onConfigurePayout?: () => void;
 }) {
   const [activeMode, setActiveMode] = useState<'counter' | 'reject' | null>(null);
@@ -86,16 +211,23 @@ export function SellerOfferBox({
   }
   const split = computeEstimatedOfferSplit(offer.priceVnd);
   const isSellerOffer = offer.offeredByParty === PriceOfferParty.SELLER;
+  const isPriceReduction =
+    isPriceReductionOffer(offer as { readonly purpose?: PriceOfferPurpose }) &&
+    listingId !== null &&
+    Boolean(onAcceptPriceReduction);
   const deadline = getOfferDeadlineState(offer.responseDueAt);
   const anyPending = isAcceptPending || isCounterPending || isRejectPending;
   const actionDisabled = anyPending || deadline.expired;
+  const headingLabel = isPriceReduction
+    ? `Đề xuất giảm giá từ Phòng Lab: ${formatVnd(offer.priceVnd)}`
+    : `Đề xuất giá #${offer.id} (Vòng ${offer.roundNumber}/3): ${formatVnd(offer.priceVnd)}`;
 
   return (
     <Card>
       <VStack gap="xs">
         <HStack justify="between" align="center" gap="xs" className="flex-wrap">
           <Text variant="secondary" tone="brand">
-            Đề xuất giá #{offer.id} (Vòng {offer.roundNumber}/3): {formatVnd(offer.priceVnd)}
+            {headingLabel}
           </Text>
           <Badge
             testID="marketplace.mine.item-offer-deadline"
@@ -132,58 +264,22 @@ export function SellerOfferBox({
             message="Bạn đã gửi đề xuất giá này. Đang chờ Phòng Lab phản hồi trước khi hết hạn."
           />
         ) : (
-          <VStack gap="xs">
-            <Alert
-              testID="marketplace.mine.item-awaiting-seller"
-              tone="warning"
-              message="Đề xuất đang chờ bạn phản hồi. Chấp nhận, phản đề xuất hoặc từ chối trước hạn."
-            />
-            <HStack gap="xs" align="center" className="flex-wrap">
-              <Button
-                testID="marketplace.mine.item-accept-offer"
-                label={isAcceptPending ? 'Đang xác nhận...' : 'Chấp nhận đề xuất giá'}
-                size="sm"
-                disabled={actionDisabled}
-                onPress={() => onAccept(offer.id)}
-              />
-              <Button
-                testID="marketplace.mine.item-counter-offer"
-                label="Đề xuất lại"
-                size="sm"
-                variant={activeMode === 'counter' ? 'secondary' : 'outline'}
-                disabled={actionDisabled}
-                onPress={() => setActiveMode((prev) => (prev === 'counter' ? null : 'counter'))}
-              />
-              <Button
-                testID="marketplace.mine.item-decline-offer"
-                label="Từ chối"
-                size="sm"
-                variant={activeMode === 'reject' ? 'secondary' : 'ghost'}
-                disabled={actionDisabled}
-                onPress={() => setActiveMode((prev) => (prev === 'reject' ? null : 'reject'))}
-              />
-            </HStack>
-
-            {activeMode === 'counter' ? (
-              <SellerCounterOfferForm
-                offerId={offer.id}
-                disabled={actionDisabled}
-                isPending={isCounterPending}
-                onSubmit={onCounter}
-                onCancel={() => setActiveMode(null)}
-              />
-            ) : null}
-
-            {activeMode === 'reject' ? (
-              <SellerRejectOfferForm
-                offerId={offer.id}
-                disabled={actionDisabled}
-                isPending={isRejectPending}
-                onSubmit={onReject}
-                onCancel={() => setActiveMode(null)}
-              />
-            ) : null}
-          </VStack>
+          <SellerOfferActionControls
+            offerId={offer.id}
+            listingId={listingId}
+            isPriceReduction={isPriceReduction}
+            isAcceptPending={isAcceptPending}
+            isCounterPending={isCounterPending}
+            isRejectPending={isRejectPending}
+            actionDisabled={actionDisabled}
+            activeMode={activeMode}
+            onToggleMode={setActiveMode}
+            onAccept={onAccept}
+            onCounter={onCounter}
+            onReject={onReject}
+            onAcceptPriceReduction={onAcceptPriceReduction}
+            onRejectPriceReduction={onRejectPriceReduction}
+          />
         )}
       </VStack>
     </Card>

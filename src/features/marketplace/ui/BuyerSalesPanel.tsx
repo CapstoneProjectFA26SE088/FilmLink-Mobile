@@ -13,6 +13,7 @@ import {
   useBuyerSalesQueries,
   useCancelBuyerConsignmentSaleMutation,
 } from '../queries/useConsignmentMineQueries';
+import { BuyerReturnRequestModal } from './BuyerReturnRequestModal';
 import { ConsignmentCancelAction } from './ConsignmentCancelAction';
 import { getBuyerSaleTone, LiveListSection } from './ConsignmentLiveListParts';
 
@@ -55,11 +56,13 @@ function BuyerSaleDetailCard({
   cancelPending,
   cancelError,
   onCancel,
+  onOpenReturn,
 }: {
   readonly detail: BuyerSaleResponse | undefined;
   readonly cancelPending: boolean;
   readonly cancelError: string | null;
   readonly onCancel: (saleId: number, reason?: string) => void;
+  readonly onOpenReturn: (sale: BuyerSaleResponse) => void;
 }) {
   if (!detail) {
     return null;
@@ -94,6 +97,15 @@ function BuyerSaleDetailCard({
             onConfirm={(reason) => onCancel(detail.id, reason)}
           />
         ) : null}
+        {detail.status === ConsignmentSaleStatus.COMPLETED ? (
+          <Button
+            testID="marketplace.mine.buyer-sale.return-open"
+            label="Yêu cầu trả hàng (7 ngày)"
+            size="sm"
+            variant="outline"
+            onPress={() => onOpenReturn(detail)}
+          />
+        ) : null}
         {detail.listingId ? (
           <Button
             testID="marketplace.mine.buyer-sale-open-listing"
@@ -117,6 +129,8 @@ export function BuyerSalesLiveCard() {
   const [page, setPage] = useState(0);
   const [selectedSaleId, setSelectedSaleId] = useState<number | null>(null);
   const [cancelNotice, setCancelNotice] = useState<string | null>(null);
+  const [returnTarget, setReturnTarget] = useState<BuyerSaleResponse | null>(null);
+  const [returnNotice, setReturnNotice] = useState<string | null>(null);
   const { buyerSalesQuery, detailQuery } = useBuyerSalesQueries(page, selectedSaleId);
   const cancelMutation = useCancelBuyerConsignmentSaleMutation();
 
@@ -135,6 +149,13 @@ export function BuyerSalesLiveCard() {
             testID="marketplace.mine.buyer-sales-notice"
             tone="success"
             message={cancelNotice}
+          />
+        ) : null}
+        {returnNotice ? (
+          <Alert
+            testID="marketplace.mine.buyer-sale.return-success"
+            tone="success"
+            message={returnNotice}
           />
         ) : null}
         <LiveListSection
@@ -189,8 +210,24 @@ export function BuyerSalesLiveCard() {
                 },
               );
             }}
+            onOpenReturn={(sale) => {
+              setReturnNotice(null);
+              setReturnTarget(sale);
+            }}
           />
         ) : null}
+        <BuyerReturnRequestModal
+          visible={returnTarget !== null}
+          saleId={returnTarget?.id ?? null}
+          saleCode={returnTarget?.saleCode ?? ''}
+          onClose={() => setReturnTarget(null)}
+          onSubmitted={(result) => {
+            setReturnTarget(null);
+            setReturnNotice(
+              `Đã gửi yêu cầu trả hàng cho đơn #${result.saleCode}. Phòng Lab sẽ xem xét và phản hồi.`,
+            );
+          }}
+        />
       </VStack>
     </Card>
   );

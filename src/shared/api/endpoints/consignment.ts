@@ -7,6 +7,8 @@ import {
   CancelConsignmentRequestSchema,
   type ConsignmentBookingResponse,
   ConsignmentBookingResponseSchema,
+  type ConsignmentExpiryChoiceRequest,
+  ConsignmentExpiryChoiceRequestSchema,
   type ConsignmentItemDetailResponse,
   ConsignmentItemDetailResponseSchema,
   ConsignmentItemOverviewPageSchema,
@@ -17,6 +19,8 @@ import {
   ConsignmentListingListParamsSchema,
   type ConsignmentListingPageResponse,
   ConsignmentListingPageResponseSchema,
+  type ConsignmentReturnRequestResponse,
+  ConsignmentReturnRequestResponseSchema,
   type ConsignmentSaleResponse,
   ConsignmentSaleResponseSchema,
   ConsignmentSlotListSchema,
@@ -27,6 +31,10 @@ import {
   CreateConsignmentBookingRequestSchema,
   type CreateConsignmentPurchaseRequest,
   CreateConsignmentPurchaseRequestSchema,
+  type CreateConsignmentReturnRequest,
+  CreateConsignmentReturnRequestSchema,
+  MAX_CONSIGNMENT_RETURN_PHOTOS,
+  MIN_CONSIGNMENT_RETURN_PHOTOS,
   type PageResponse,
   type PaginationParams,
   PaginationParamsSchema,
@@ -44,7 +52,14 @@ import {
   SellerSaleSummaryPageSchema,
   type SellerSaleSummaryResponse,
 } from '../contracts';
-import type { HttpClient } from '../http';
+import type { HttpClient, MultipartFile } from '../http';
+
+export type ConsignmentReturnPhotoUploadFile = Omit<MultipartFile, 'field'>;
+
+const ConsignmentReturnPhotosSchema = z
+  .array(z.unknown())
+  .min(MIN_CONSIGNMENT_RETURN_PHOTOS)
+  .max(MAX_CONSIGNMENT_RETURN_PHOTOS);
 
 export type ConsignmentApi = {
   readonly fetchConsignmentListings: (
@@ -97,6 +112,20 @@ export type ConsignmentApi = {
     saleId: number,
     payload?: CancelConsignmentRequest,
   ) => Promise<ConsignmentSaleResponse>;
+  readonly acceptConsignmentPriceReduction: (listingId: number) => Promise<PriceOfferResponse>;
+  readonly rejectConsignmentPriceReduction: (
+    listingId: number,
+    payload?: RejectPriceOfferRequest,
+  ) => Promise<PriceOfferResponse>;
+  readonly submitConsignmentExpiryChoice: (
+    listingId: number,
+    payload: ConsignmentExpiryChoiceRequest,
+  ) => Promise<ConsignmentListingDetailResponse>;
+  readonly createConsignmentReturnRequest: (
+    saleId: number,
+    payload: CreateConsignmentReturnRequest,
+    photos: readonly ConsignmentReturnPhotoUploadFile[],
+  ) => Promise<ConsignmentReturnRequestResponse>;
 };
 
 export function createConsignmentApi(client: HttpClient): ConsignmentApi {
@@ -201,6 +230,46 @@ export function createConsignmentApi(client: HttpClient): ConsignmentApi {
         `/consignment-sales/${id}/cancel`,
         payload ? CancelConsignmentRequestSchema.parse(payload) : {},
         ConsignmentSaleResponseSchema,
+      );
+    },
+    acceptConsignmentPriceReduction: (listingId) => {
+      const id = PositiveIdSchema.parse(listingId);
+      return client.post(
+        `/consignments/listings/${id}/price-reduction/accept`,
+        {},
+        PriceOfferResponseSchema,
+      );
+    },
+    rejectConsignmentPriceReduction: (listingId, payload) => {
+      const id = PositiveIdSchema.parse(listingId);
+      return client.post(
+        `/consignments/listings/${id}/price-reduction/reject`,
+        payload ? RejectPriceOfferRequestSchema.parse(payload) : {},
+        PriceOfferResponseSchema,
+      );
+    },
+    submitConsignmentExpiryChoice: (listingId, payload) => {
+      const id = PositiveIdSchema.parse(listingId);
+      return client.post(
+        `/consignments/listings/${id}/expiry-choice`,
+        ConsignmentExpiryChoiceRequestSchema.parse(payload),
+        ConsignmentListingDetailResponseSchema,
+      );
+    },
+    createConsignmentReturnRequest: (saleId, payload, photos) => {
+      const id = PositiveIdSchema.parse(saleId);
+      const parsedPayload = CreateConsignmentReturnRequestSchema.parse(payload);
+      const validatedPhotos = ConsignmentReturnPhotosSchema.parse(photos);
+      return client.multipartPost(
+        `/consignment-sales/${id}/return-requests`,
+        {
+          data: parsedPayload,
+          files: photos.slice(0, validatedPhotos.length).map((file) => ({
+            ...file,
+            field: 'photos',
+          })),
+        },
+        ConsignmentReturnRequestResponseSchema,
       );
     },
   };

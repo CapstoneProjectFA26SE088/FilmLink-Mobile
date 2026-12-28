@@ -7,3 +7,4 @@ export * from './validators/drafts';
 export * from './validators/marketplace';
 export * from './validators/moderation';
 export * from './validators/phone';
+export * from './validators/transactions';

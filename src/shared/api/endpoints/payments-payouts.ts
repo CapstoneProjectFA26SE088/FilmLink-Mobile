@@ -15,6 +15,14 @@ import {
   PayoutAccountResponseSchema,
   PayoutPageSchema,
   type PayoutResponse,
+  type PhotographerTransactionListParams,
+  PhotographerTransactionListParamsSchema,
+  PhotographerTransactionPageSchema,
+  type PhotographerTransactionResponse,
+  type PhotographerTransactionSummaryParams,
+  PhotographerTransactionSummaryParamsSchema,
+  type PhotographerTransactionSummaryResponse,
+  PhotographerTransactionSummaryResponseSchema,
   PositiveIdSchema,
   type UpdatePayoutAccountRequest,
   UpdatePayoutAccountRequestSchema,
@@ -46,6 +54,12 @@ export type PaymentsPayoutsApi = {
     payload: UpdatePayoutAccountRequest,
   ) => Promise<PayoutAccountResponse>;
   readonly fetchMyPayouts: (params?: PaginationParams) => Promise<PageResponse<PayoutResponse>>;
+  readonly fetchMyTransactions: (
+    params?: PhotographerTransactionListParams,
+  ) => Promise<PageResponse<PhotographerTransactionResponse>>;
+  readonly fetchMyTransactionSummary: (
+    params?: PhotographerTransactionSummaryParams,
+  ) => Promise<PhotographerTransactionSummaryResponse>;
 };
 
 export function createPaymentsPayoutsApi(client: HttpClient): PaymentsPayoutsApi {
@@ -88,6 +102,16 @@ export function createPaymentsPayoutsApi(client: HttpClient): PaymentsPayoutsApi
     fetchMyPayouts: (params) => {
       const query = PaginationParamsSchema.parse(params ?? {});
       return client.get('/me/payouts', PayoutPageSchema, { query });
+    },
+    fetchMyTransactions: (params) => {
+      const query = PhotographerTransactionListParamsSchema.parse(params ?? {});
+      return client.get('/me/transactions', PhotographerTransactionPageSchema, { query });
+    },
+    fetchMyTransactionSummary: (params) => {
+      const query = PhotographerTransactionSummaryParamsSchema.parse(params ?? {});
+      return client.get('/me/transactions/summary', PhotographerTransactionSummaryResponseSchema, {
+        query,
+      });
     },
   };
 }

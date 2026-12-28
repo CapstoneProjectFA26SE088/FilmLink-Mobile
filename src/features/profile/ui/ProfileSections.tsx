@@ -17,6 +17,85 @@ import {
   VStack,
 } from '@/shared/ui';
 
+function ProfileCoverBanner({
+  displayName,
+  coverUrl,
+  showCoverImage,
+  isAuthenticated,
+  coverBusy,
+  coverError,
+  onCoverError,
+  onUploadCover,
+  onCaptureCover,
+  onRemoveCover,
+}: {
+  readonly displayName: string;
+  readonly coverUrl: string | null;
+  readonly showCoverImage: boolean;
+  readonly isAuthenticated: boolean;
+  readonly coverBusy: boolean;
+  readonly coverError: string | null;
+  readonly onCoverError: (uri: string) => void;
+  readonly onUploadCover: () => void;
+  readonly onCaptureCover: () => void;
+  readonly onRemoveCover: () => void;
+}) {
+  const { palette } = useTheme();
+  return (
+    <>
+      {showCoverImage && coverUrl ? (
+        <MediaImage
+          testID="profile.cover.image"
+          uri={coverUrl}
+          accessibilityLabel={`Ảnh bìa của ${displayName}`}
+          className="h-28 w-full rounded-xl"
+          onError={() => onCoverError(coverUrl)}
+        />
+      ) : (
+        <View
+          testID="profile.cover.fallback"
+          className="h-20 w-full items-center justify-center rounded-xl border"
+          style={{ backgroundColor: palette.surfaceMuted, borderColor: palette.border }}
+        >
+          <Icon name="image-outline" size="md" tone="muted" />
+        </View>
+      )}
+      <HStack gap="xs" align="center" className="flex-wrap">
+        <Button
+          testID="profile.cover.capture"
+          label="Chụp ảnh bìa"
+          size="sm"
+          variant="outline"
+          icon={<Icon name="camera-outline" size="xs" tone="brand" />}
+          disabled={!isAuthenticated || coverBusy}
+          onPress={onCaptureCover}
+        />
+        <Button
+          testID="profile.cover.upload"
+          label={coverBusy ? 'Đang xử lý...' : 'Tải ảnh bìa'}
+          size="sm"
+          variant="secondary"
+          disabled={!isAuthenticated || coverBusy}
+          onPress={onUploadCover}
+        />
+        {coverUrl ? (
+          <Button
+            testID="profile.cover.remove"
+            label="Xóa ảnh bìa"
+            size="sm"
+            variant="ghost"
+            disabled={!isAuthenticated || coverBusy}
+            onPress={onRemoveCover}
+          />
+        ) : null}
+      </HStack>
+      {coverError ? (
+        <Alert testID="profile.cover.error" tone="danger" message={coverError} />
+      ) : null}
+    </>
+  );
+}
+
 export function ProfileHeroCard({
   displayName,
   displayEmail,
@@ -24,14 +103,22 @@ export function ProfileHeroCard({
   displayInitials,
   avatarUrl,
   showAvatarImage,
+  coverUrl,
+  showCoverImage,
   isExpert,
   isAuthenticated,
   avatarBusy,
   avatarError,
+  coverBusy,
+  coverError,
   onAvatarError,
+  onCoverError,
   onUploadAvatar,
   onCaptureAvatar,
   onRemoveAvatar,
+  onUploadCover,
+  onCaptureCover,
+  onRemoveCover,
 }: {
   readonly displayName: string;
   readonly displayEmail: string;
@@ -39,20 +126,40 @@ export function ProfileHeroCard({
   readonly displayInitials: string;
   readonly avatarUrl: string | null;
   readonly showAvatarImage: boolean;
+  readonly coverUrl: string | null;
+  readonly showCoverImage: boolean;
   readonly isExpert: boolean;
   readonly isAuthenticated: boolean;
   readonly avatarBusy: boolean;
   readonly avatarError: string | null;
+  readonly coverBusy: boolean;
+  readonly coverError: string | null;
   readonly onAvatarError: (uri: string) => void;
+  readonly onCoverError: (uri: string) => void;
   readonly onUploadAvatar: () => void;
   readonly onCaptureAvatar: () => void;
   readonly onRemoveAvatar: () => void;
+  readonly onUploadCover: () => void;
+  readonly onCaptureCover: () => void;
+  readonly onRemoveCover: () => void;
 }) {
   const { palette } = useTheme();
   const hasPhone = displayPhone.trim().length > 0;
   return (
     <Card tone="elevated">
       <VStack gap="sm">
+        <ProfileCoverBanner
+          displayName={displayName}
+          coverUrl={coverUrl}
+          showCoverImage={showCoverImage}
+          isAuthenticated={isAuthenticated}
+          coverBusy={coverBusy}
+          coverError={coverError}
+          onCoverError={onCoverError}
+          onUploadCover={onUploadCover}
+          onCaptureCover={onCaptureCover}
+          onRemoveCover={onRemoveCover}
+        />
         <HStack gap="md" align="center">
           {showAvatarImage && avatarUrl ? (
             <MediaImage

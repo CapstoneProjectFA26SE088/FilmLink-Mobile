@@ -6,12 +6,14 @@ import {
   ConditionGrade,
   ConsignmentBookingStatus,
   ConsignmentClosingReason,
+  ConsignmentExpiryChoice,
   ConsignmentHandoverMethod,
   ConsignmentItemStatus,
   ConsignmentItemType,
   ConsignmentListingStatus,
   ConsignmentPaymentMethod,
   ConsignmentPhotoSource,
+  ConsignmentReturnRequestStatus,
   ConsignmentSaleStatus,
   PriceOfferParty,
   PriceOfferPurpose,
@@ -98,6 +100,8 @@ export const ConsignmentListingSummaryResponseSchema = z.object({
   thumbnailUrl: z.string().nullable(),
   publishedAt: IsoTimestampSchema,
   expiresAt: IsoTimestampSchema,
+  hiddenReason: z.string().nullable().optional(),
+  version: z.number().int().nonnegative().nullable().optional(),
 });
 export type ConsignmentListingSummaryResponse = z.infer<
   typeof ConsignmentListingSummaryResponseSchema
@@ -125,6 +129,8 @@ export const ConsignmentListingDetailResponseSchema = z.object({
   consignmentStartedAt: IsoTimestampSchema.nullable(),
   publishedAt: IsoTimestampSchema,
   expiresAt: IsoTimestampSchema,
+  hiddenReason: z.string().nullable().optional(),
+  version: z.number().int().nonnegative().nullable().optional(),
   conditionReport: ConditionReportResponseSchema,
 });
 export type ConsignmentListingDetailResponse = z.infer<
@@ -388,3 +394,55 @@ export const RejectPriceOfferRequestSchema = z.object({
   reason: z.string().trim().max(500).optional(),
 });
 export type RejectPriceOfferRequest = z.infer<typeof RejectPriceOfferRequestSchema>;
+
+export const MIN_CONSIGNMENT_RETURN_PHOTOS = 2;
+export const MAX_CONSIGNMENT_RETURN_PHOTOS = 10;
+
+export const ConsignmentExpiryChoiceRequestSchema = z
+  .object({
+    choice: z.enum(ConsignmentExpiryChoice),
+    newPriceVnd: z.number().int().min(1).max(500_000_000).nullable().optional(),
+    justification: z.string().trim().max(500).nullable().optional(),
+  })
+  .superRefine((payload, ctx) => {
+    if (
+      payload.choice === ConsignmentExpiryChoice.REDUCE_PRICE &&
+      (payload.newPriceVnd === null || payload.newPriceVnd === undefined)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['newPriceVnd'],
+        message: 'newPriceVnd is required when choice is REDUCE_PRICE.',
+      });
+    }
+  });
+export type ConsignmentExpiryChoiceRequest = z.infer<typeof ConsignmentExpiryChoiceRequestSchema>;
+
+export const CreateConsignmentReturnRequestSchema = z.object({
+  reason: z.string().trim().min(20).max(2000),
+});
+export type CreateConsignmentReturnRequest = z.infer<typeof CreateConsignmentReturnRequestSchema>;
+
+export const ConsignmentReturnPhotoResponseSchema = z.object({
+  id: PositiveIdSchema,
+  url: z.string().min(1),
+  displayOrder: z.number().int().nonnegative(),
+});
+export type ConsignmentReturnPhotoResponse = z.infer<typeof ConsignmentReturnPhotoResponseSchema>;
+
+export const ConsignmentReturnRequestResponseSchema = z.object({
+  id: PositiveIdSchema,
+  consignmentSaleId: PositiveIdSchema,
+  saleCode: z.string().min(1),
+  buyerAccountId: PositiveIdSchema,
+  filmLabId: PositiveIdSchema,
+  reason: z.string().min(1),
+  status: z.enum(ConsignmentReturnRequestStatus),
+  labResponseNote: z.string().nullable().optional().default(null),
+  respondedAt: IsoTimestampSchema.nullable().optional().default(null),
+  createdAt: IsoTimestampSchema,
+  photos: z.array(ConsignmentReturnPhotoResponseSchema).optional().default([]),
+});
+export type ConsignmentReturnRequestResponse = z.infer<
+  typeof ConsignmentReturnRequestResponseSchema
+>;

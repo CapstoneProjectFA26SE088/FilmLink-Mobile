@@ -1,4 +1,12 @@
 import { z } from 'zod';
+import {
+  ShipmentDirection,
+  ShipmentFeePayer,
+  ShipmentIntegrationMode,
+  ShipmentStatus,
+  ShippingType,
+} from '@/shared/domain';
+import { IsoTimestampSchema, PositiveIdSchema } from './common';
 
 const SESSION_TOKEN_REGEX = /^[A-Za-z0-9-]+$/;
 
@@ -66,3 +74,35 @@ export const PlaceDetailParamsSchema = z.object({
   sessionToken: SessionTokenSchema.optional(),
 });
 export type PlaceDetailParams = z.infer<typeof PlaceDetailParamsSchema>;
+
+export const ShipmentStatusEventResponseSchema = z.object({
+  id: PositiveIdSchema,
+  status: z.enum(ShipmentStatus),
+  providerStatusCode: z.string().nullable().optional().default(null),
+  occurredAt: IsoTimestampSchema,
+  receivedAt: IsoTimestampSchema,
+});
+export type ShipmentStatusEventResponse = z.infer<typeof ShipmentStatusEventResponseSchema>;
+
+export const ShipmentResponseSchema = z.object({
+  id: PositiveIdSchema,
+  serviceOrderId: PositiveIdSchema,
+  direction: z.enum(ShipmentDirection),
+  shippingType: z.enum(ShippingType),
+  provider: z.string().min(1),
+  integrationMode: z.enum(ShipmentIntegrationMode),
+  providerOrderCode: z.string().nullable().optional().default(null),
+  status: z.enum(ShipmentStatus),
+  estimatedFeeVnd: z.number().int().nonnegative().nullable().optional().default(null),
+  actualFeeVnd: z.number().int().nonnegative().nullable().optional().default(null),
+  feePayer: z.enum(ShipmentFeePayer).nullable().optional().default(null),
+  recipientAddressLine: z.string().nullable().optional().default(null),
+  recipientDistrict: z.string().nullable().optional().default(null),
+  recipientProvince: z.string().nullable().optional().default(null),
+  recipientPhone: z.string().nullable().optional().default(null),
+  createdAt: IsoTimestampSchema,
+  updatedAt: IsoTimestampSchema,
+  events: z.array(ShipmentStatusEventResponseSchema).optional().default([]),
+});
+export type ShipmentResponse = z.infer<typeof ShipmentResponseSchema>;
+export const ShipmentListSchema = z.array(ShipmentResponseSchema);

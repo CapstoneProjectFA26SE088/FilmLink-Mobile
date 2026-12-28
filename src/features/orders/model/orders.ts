@@ -4,6 +4,7 @@ import {
   type OrderProgressStepResponse,
   type OrderStageRecord,
   type PageResponse,
+  type PayAtLabConfirmationStatus,
   type PhotographerOrderProgressRollResponse,
   type ServiceOrderDetailResponse,
 } from '@/shared/api';
@@ -20,6 +21,7 @@ import {
   ScheduleChangeChoice,
   type ServiceOrder,
   ServiceOrderStatus,
+  ShipmentStatus,
 } from '@/shared/domain';
 import {
   formatDateTimeVn,
@@ -431,6 +433,72 @@ export function formatFileSizeLabel(bytes: number | null | undefined): string {
 
 export function formatSha256Short(checksum: string | null | undefined): string {
   return shortSha256(checksum, 8, 6);
+}
+
+export const MIN_PAY_AT_LAB_DISPUTE_REASON_CHARS = 20;
+export const MAX_PAY_AT_LAB_DISPUTE_REASON_CHARS = 2000;
+
+export function validatePayAtLabDisputeReason(reason: string): string | null {
+  const trimmed = reason.trim();
+  if (trimmed.length < MIN_PAY_AT_LAB_DISPUTE_REASON_CHARS) {
+    return `Lý do phản đối phải có ít nhất ${MIN_PAY_AT_LAB_DISPUTE_REASON_CHARS} ký tự.`;
+  }
+  if (trimmed.length > MAX_PAY_AT_LAB_DISPUTE_REASON_CHARS) {
+    return `Lý do phản đối không được vượt quá ${MAX_PAY_AT_LAB_DISPUTE_REASON_CHARS} ký tự.`;
+  }
+  return null;
+}
+
+export function mapPayAtLabApiError(error: unknown): string {
+  if (isNetworkError(error)) {
+    return 'Không thể kết nối máy chủ. Vui lòng kiểm tra mạng và thử lại.';
+  }
+  const detail = normalizeProblemDetail(error);
+  if (detail.errorCode === ErrorCode.PAY_AT_LAB_NOT_ALLOWED) {
+    return 'Bản ghi thu tiền tại Lab hiện không ở trạng thái cho phép xác nhận hoặc phản đối.';
+  }
+  if (detail.errorCode === ErrorCode.ORDER_PAY_AT_LAB_NOT_CONFIRMED) {
+    return 'Vui lòng xác nhận bản ghi thu tiền tại Lab trước khi hoàn tất đơn hàng.';
+  }
+  if (detail.errorCode === ErrorCode.ORDER_NOT_FOUND || detail.status === 404) {
+    return 'Không tìm thấy đơn hàng hoặc bạn không có quyền thao tác.';
+  }
+  if (detail.errorCode === ErrorCode.VALIDATION_ERROR) {
+    return 'Lý do phản đối chưa hợp lệ. Vui lòng nhập từ 20 đến 2000 ký tự.';
+  }
+  return getErrorMessage(error, 'Không thể cập nhật trạng thái thanh toán tại Lab.');
+}
+
+export function getPayAtLabConfirmationMeta(status: PayAtLabConfirmationStatus): {
+  readonly label: string;
+  readonly tone: 'warning' | 'success' | 'danger';
+} {
+  if (status === 'CONFIRMED') {
+    return { label: 'Đã xác nhận', tone: 'success' };
+  }
+  if (status === 'DISPUTED') {
+    return { label: 'Đang tranh chấp', tone: 'danger' };
+  }
+  return { label: 'Chờ bạn xác nhận', tone: 'warning' };
+}
+
+export function getShipmentStatusBadgeTone(
+  status: ShipmentStatus,
+): 'success' | 'warning' | 'danger' | 'info' | 'neutral' {
+  switch (status) {
+    case ShipmentStatus.DELIVERED:
+      return 'success';
+    case ShipmentStatus.IN_TRANSIT:
+    case ShipmentStatus.PICKING_UP:
+      return 'info';
+    case ShipmentStatus.FAILED:
+    case ShipmentStatus.LOST:
+      return 'danger';
+    case ShipmentStatus.RETURNED:
+      return 'warning';
+    default:
+      return 'neutral';
+  }
 }
 
 export type LegacyOrderSummary = ServiceOrder;

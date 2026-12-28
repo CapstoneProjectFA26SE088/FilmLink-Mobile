@@ -1,8 +1,11 @@
 import {
+  type ConsignmentExpiryChoiceRequest,
   type ConsignmentItemOverviewResponse,
   type ConsignmentListingListParams,
   type ConsignmentListingSummaryResponse,
   fetchSellerConsignmentItems,
+  MAX_CONSIGNMENT_RETURN_PHOTOS,
+  MIN_CONSIGNMENT_RETURN_PHOTOS,
 } from '@/shared/api';
 import {
   ConditionCheckCode,
@@ -11,6 +14,7 @@ import {
   ConditionGrade,
   ConsignmentBookingStatus,
   ConsignmentClosingReason,
+  ConsignmentExpiryChoice,
   ConsignmentItemStatus,
   ConsignmentItemType,
   ConsignmentListingStatus,
@@ -702,6 +706,18 @@ const CONSIGNMENT_ERROR_MESSAGES: readonly (readonly [ErrorCode, string])[] = [
     ErrorCode.PAYOUT_ACCOUNT_REQUIRED,
     'Bạn cần thiết lập tài khoản ngân hàng nhận tiền ký gửi trước khi thực hiện.',
   ],
+  [
+    ErrorCode.CONSIGNMENT_RETURN_WINDOW_EXPIRED,
+    'Đã quá thời hạn 7 ngày để gửi yêu cầu trả hàng kể từ lúc nhận thiết bị.',
+  ],
+  [
+    ErrorCode.LISTING_LOCKED,
+    'Tin đăng hiện đang được giữ chỗ cho giao dịch mua nên không thể thay đổi.',
+  ],
+  [
+    ErrorCode.LISTING_VERSION_CONFLICT,
+    'Thông tin tin đăng vừa được cập nhật. Vui lòng tải lại trước khi thử lại.',
+  ],
 ];
 
 export function mapConsignmentApiError(
@@ -762,4 +778,78 @@ export function validateRejectOfferReason(
     return { error: 'Lý do từ chối không được vượt quá 500 ký tự.' };
   }
   return trimmed ? { error: null, reason: trimmed } : { error: null };
+}
+
+export function isPriceReductionOffer(
+  offer: { readonly purpose?: PriceOfferPurpose } | null | undefined,
+): boolean {
+  return offer?.purpose === PriceOfferPurpose.PRICE_REDUCTION;
+}
+
+export function validateExpiryChoiceForm({
+  choice,
+  newPriceText,
+  currentPriceVnd,
+  justification,
+}: {
+  readonly choice: ConsignmentExpiryChoice;
+  readonly newPriceText: string;
+  readonly currentPriceVnd?: number | null;
+  readonly justification: string;
+}):
+  | { readonly ok: true; readonly payload: ConsignmentExpiryChoiceRequest }
+  | { readonly ok: false; readonly error: string } {
+  if (choice !== ConsignmentExpiryChoice.REDUCE_PRICE) {
+    return { ok: true, payload: { choice } };
+  }
+  const cleaned = newPriceText.replace(/[\s.,]/g, '').trim();
+  if (!cleaned || !/^\d+$/.test(cleaned)) {
+    return { ok: false, error: 'Vui lòng nhập mức giá đề xuất mới hợp lệ (VNĐ).' };
+  }
+  const newPriceVnd = Number(cleaned);
+  if (!Number.isSafeInteger(newPriceVnd) || newPriceVnd < 1 || newPriceVnd > 500_000_000) {
+    return { ok: false, error: 'Giá đề xuất mới phải từ 1 ₫ đến 500.000.000 ₫.' };
+  }
+  if (
+    typeof currentPriceVnd === 'number' &&
+    currentPriceVnd > 0 &&
+    newPriceVnd >= currentPriceVnd
+  ) {
+    return {
+      ok: false,
+      error: 'Giá đề xuất mới phải thấp hơn giá bán hiện tại.',
+    };
+  }
+  const trimmedJustification = justification.trim();
+  if (trimmedJustification.length > 500) {
+    return { ok: false, error: 'Lý do đề xuất giảm giá không được vượt quá 500 ký tự.' };
+  }
+  return {
+    ok: true,
+    payload: {
+      choice,
+      newPriceVnd,
+      ...(trimmedJustification ? { justification: trimmedJustification } : {}),
+    },
+  };
+}
+
+export const MIN_BUYER_RETURN_REASON_CHARS = 20;
+export const MAX_BUYER_RETURN_REASON_CHARS = 2000;
+
+export function validateBuyerReturnRequestForm(reason: string, photoCount: number): string | null {
+  const trimmed = reason.trim();
+  if (trimmed.length < MIN_BUYER_RETURN_REASON_CHARS) {
+    return `Lý do trả hàng phải có ít nhất ${MIN_BUYER_RETURN_REASON_CHARS} ký tự.`;
+  }
+  if (trimmed.length > MAX_BUYER_RETURN_REASON_CHARS) {
+    return `Lý do trả hàng không được vượt quá ${MAX_BUYER_RETURN_REASON_CHARS} ký tự.`;
+  }
+  if (photoCount < MIN_CONSIGNMENT_RETURN_PHOTOS) {
+    return `Vui lòng đính kèm tối thiểu ${MIN_CONSIGNMENT_RETURN_PHOTOS} ảnh bằng chứng.`;
+  }
+  if (photoCount > MAX_CONSIGNMENT_RETURN_PHOTOS) {
+    return `Chỉ được đính kèm tối đa ${MAX_CONSIGNMENT_RETURN_PHOTOS} ảnh bằng chứng.`;
+  }
+  return null;
 }
