@@ -1,9 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   acceptConsignmentOffer,
+  acceptConsignmentPriceReduction,
+  type ConsignmentExpiryChoiceRequest,
   cancelBuyerConsignmentSale,
   cancelConsignmentBooking,
   counterConsignmentOffer,
+  createConsignmentReturnRequest,
   fetchBuyerConsignmentSaleDetail,
   fetchBuyerConsignmentSales,
   fetchMyPayoutAccount,
@@ -14,7 +17,10 @@ import {
   fetchSellerConsignmentItems,
   fetchSellerConsignmentSales,
   filmLinkQueryKeys,
+  type MultipartFile,
   rejectConsignmentOffer,
+  rejectConsignmentPriceReduction,
+  submitConsignmentExpiryChoice,
   updateMyPayoutAccount,
 } from '@/shared/api';
 import { type ConsignmentBookingStatus, ConsignmentItemStatus } from '@/shared/domain';
@@ -135,7 +141,61 @@ export function useSellerItemDetailQueries({
     },
   });
 
-  return { detailQuery, acceptMutation, counterMutation, rejectMutation };
+  const acceptPriceReductionMutation = useMutation({
+    mutationFn: (listingId: number) => acceptConsignmentPriceReduction(listingId),
+    onSuccess: (offer) => {
+      onSuccessMessage(`Đã đồng ý giảm giá tin đăng xuống ${formatVnd(offer.priceVnd)}.`);
+      invalidateConsignment();
+    },
+    onError: (error) => {
+      onErrorMessage(mapConsignmentApiError(error, 'Không thể đồng ý đề xuất giảm giá.'));
+    },
+  });
+
+  const rejectPriceReductionMutation = useMutation({
+    mutationFn: ({ listingId, reason }: { readonly listingId: number; readonly reason?: string }) =>
+      rejectConsignmentPriceReduction(listingId, reason ? { reason } : undefined),
+    onSuccess: () => {
+      onSuccessMessage('Đã từ chối đề xuất giảm giá và giữ nguyên giá mở bán hiện tại.');
+      invalidateConsignment();
+    },
+    onError: (error) => {
+      onErrorMessage(mapConsignmentApiError(error, 'Không thể từ chối đề xuất giảm giá.'));
+    },
+  });
+
+  const submitExpiryChoiceMutation = useMutation({
+    mutationFn: ({
+      listingId,
+      payload,
+    }: {
+      readonly listingId: number;
+      readonly payload: ConsignmentExpiryChoiceRequest;
+    }) => submitConsignmentExpiryChoice(listingId, payload),
+    onSuccess: (_listing, vars) => {
+      if (vars.payload.choice === 'EXTEND') {
+        onSuccessMessage('Đã gia hạn tin đăng thêm 30 ngày.');
+      } else if (vars.payload.choice === 'REDUCE_PRICE') {
+        onSuccessMessage('Đã gửi đề xuất giảm giá khi hết hạn tới Phòng Lab.');
+      } else {
+        onSuccessMessage('Đã gửi yêu cầu thu hồi thiết bị khi tin đăng hết hạn.');
+      }
+      invalidateConsignment();
+    },
+    onError: (error) => {
+      onErrorMessage(mapConsignmentApiError(error, 'Không thể gửi lựa chọn xử lý hết hạn.'));
+    },
+  });
+
+  return {
+    detailQuery,
+    acceptMutation,
+    counterMutation,
+    rejectMutation,
+    acceptPriceReductionMutation,
+    rejectPriceReductionMutation,
+    submitExpiryChoiceMutation,
+  };
 }
 
 export function useSellerBookingsQuery(
@@ -244,6 +304,27 @@ export function useCancelBuyerConsignmentSaleMutation() {
   return useMutation({
     mutationFn: ({ saleId, reason }: { readonly saleId: number; readonly reason?: string }) =>
       cancelBuyerConsignmentSale(saleId, reason ? { reason } : undefined),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.consignmentPrivate.all }),
+        queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.marketplace.all }),
+      ]);
+    },
+  });
+}
+
+export function useCreateConsignmentReturnRequestMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      saleId,
+      reason,
+      photos,
+    }: {
+      readonly saleId: number;
+      readonly reason: string;
+      readonly photos: readonly Omit<MultipartFile, 'field'>[];
+    }) => createConsignmentReturnRequest(saleId, { reason }, photos),
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.consignmentPrivate.all }),

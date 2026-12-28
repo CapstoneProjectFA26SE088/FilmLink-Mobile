@@ -46,6 +46,8 @@ export type AuthAccountsApi = {
   readonly updateMyAccount: (payload: UpdateAccountRequest) => Promise<UserAccountResponse>;
   readonly uploadMyAvatar: (file: Omit<MultipartFile, 'field'>) => Promise<UserAccountResponse>;
   readonly deleteMyAvatar: () => Promise<undefined>;
+  readonly uploadMyCover: (file: Omit<MultipartFile, 'field'>) => Promise<UserAccountResponse>;
+  readonly deleteMyCover: () => Promise<undefined>;
   readonly changeMyPassword: (payload: ChangePasswordRequest) => Promise<undefined>;
 };
 
@@ -120,6 +122,13 @@ export function createAuthAccountsApi(client: HttpClient): AuthAccountsApi {
         UserAccountResponseSchema,
       ),
     deleteMyAvatar: () => client.del('/accounts/me/avatar', NoContentSchema),
+    uploadMyCover: (file) =>
+      client.multipartPut(
+        '/accounts/me/cover',
+        { files: [{ ...file, field: 'file' }] },
+        UserAccountResponseSchema,
+      ),
+    deleteMyCover: () => client.del('/accounts/me/cover', NoContentSchema),
     changeMyPassword: (payload) =>
       client.put(
         '/accounts/me/password',

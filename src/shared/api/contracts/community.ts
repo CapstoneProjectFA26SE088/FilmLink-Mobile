@@ -215,6 +215,7 @@ export const PublicProfileResponseSchema = z.object({
   accountId: PositiveIdSchema,
   displayName: z.string().min(1),
   avatarUrl: z.string().nullable(),
+  coverUrl: z.string().nullable().optional(),
   role: z.enum(ROLE_VALUES),
   expert: z.boolean(),
   memberSince: IsoTimestampSchema,

@@ -5,12 +5,16 @@ import {
   CancelServiceOrderRequestSchema,
   type CreateServiceOrderRequest,
   CreateServiceOrderRequestSchema,
+  type DisputePayAtLabRequest,
+  DisputePayAtLabRequestSchema,
   type FilmArchiveRollResponse,
   FilmArchiveRollResponseSchema,
   FilmArchiveRollSummaryPageSchema,
   type FilmArchiveRollSummaryResponse,
   NoContentSchema,
   type PageResponse,
+  type PayAtLabCollectionResponse,
+  PayAtLabCollectionResponseSchema,
   type PhotographerOrderProgressResponse,
   PhotographerOrderProgressResponseSchema,
   PositiveIdSchema,
@@ -30,6 +34,8 @@ import {
   ServiceOrderResponseSchema,
   ServiceOrderSummaryPageSchema,
   type ServiceOrderSummaryResponse,
+  ShipmentListSchema,
+  type ShipmentResponse,
   type SubmitServiceOrderRequest,
   SubmitServiceOrderRequestSchema,
   type UpdateSampleConsentsRequest,
@@ -47,6 +53,12 @@ export type OrdersArchiveApi = {
   readonly fetchServiceOrderProgress: (
     orderId: number,
   ) => Promise<PhotographerOrderProgressResponse>;
+  readonly fetchServiceOrderShipments: (orderId: number) => Promise<readonly ShipmentResponse[]>;
+  readonly confirmPayAtLabCollection: (orderId: number) => Promise<PayAtLabCollectionResponse>;
+  readonly disputePayAtLabCollection: (
+    orderId: number,
+    payload: DisputePayAtLabRequest,
+  ) => Promise<PayAtLabCollectionResponse>;
   readonly quoteServiceOrder: (
     payload: CreateServiceOrderRequest,
   ) => Promise<ServiceOrderQuoteResponse>;
@@ -87,6 +99,26 @@ export function createOrdersArchiveApi(client: HttpClient): OrdersArchiveApi {
     fetchServiceOrderProgress: (orderId) => {
       const id = PositiveIdSchema.parse(orderId);
       return client.get(`/orders/${id}/progress`, PhotographerOrderProgressResponseSchema);
+    },
+    fetchServiceOrderShipments: (orderId) => {
+      const id = PositiveIdSchema.parse(orderId);
+      return client.get(`/orders/${id}/shipments`, ShipmentListSchema);
+    },
+    confirmPayAtLabCollection: (orderId) => {
+      const id = PositiveIdSchema.parse(orderId);
+      return client.post(
+        `/orders/${id}/pay-at-lab-collection/confirm`,
+        {},
+        PayAtLabCollectionResponseSchema,
+      );
+    },
+    disputePayAtLabCollection: (orderId, payload) => {
+      const id = PositiveIdSchema.parse(orderId);
+      return client.post(
+        `/orders/${id}/pay-at-lab-collection/dispute`,
+        DisputePayAtLabRequestSchema.parse(payload),
+        PayAtLabCollectionResponseSchema,
+      );
     },
     quoteServiceOrder: (payload) =>
       client.post(

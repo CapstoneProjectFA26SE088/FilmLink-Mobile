@@ -248,6 +248,10 @@ export const ErrorCode = {
   ORDER_EXPRESS_NOT_OFFERED: 'ORDER_EXPRESS_NOT_OFFERED',
   ORDER_EXPRESS_FULL: 'ORDER_EXPRESS_FULL',
   ORDER_MACHINE_UNAVAILABLE: 'ORDER_MACHINE_UNAVAILABLE',
+  ORDER_PAY_AT_LAB_NOT_CONFIRMED: 'ORDER_PAY_AT_LAB_NOT_CONFIRMED',
+  PAY_AT_LAB_AMOUNT_MISMATCH: 'PAY_AT_LAB_AMOUNT_MISMATCH',
+  PAY_AT_LAB_ALREADY_RECORDED: 'PAY_AT_LAB_ALREADY_RECORDED',
+  PAY_AT_LAB_NOT_ALLOWED: 'PAY_AT_LAB_NOT_ALLOWED',
   ARCHIVE_LINK_UNREACHABLE: 'ARCHIVE_LINK_UNREACHABLE',
   ARCHIVE_DELIVERY_INCOMPLETE: 'ARCHIVE_DELIVERY_INCOMPLETE',
   ARCHIVE_PREVIEW_INVALID: 'ARCHIVE_PREVIEW_INVALID',
@@ -338,6 +342,11 @@ export const ErrorCode = {
   CONSIGNMENT_STATUS_CONFLICT: 'CONSIGNMENT_STATUS_CONFLICT',
   CONSIGNMENT_CHECK_CODE_INVALID: 'CONSIGNMENT_CHECK_CODE_INVALID',
   CONSIGNMENT_SELF_PURCHASE_FORBIDDEN: 'CONSIGNMENT_SELF_PURCHASE_FORBIDDEN',
+  CONSIGNMENT_RETURN_WINDOW_EXPIRED: 'CONSIGNMENT_RETURN_WINDOW_EXPIRED',
+  LISTING_LOCKED: 'LISTING_LOCKED',
+  LISTING_VERSION_CONFLICT: 'LISTING_VERSION_CONFLICT',
+  SHIPMENT_NOT_FOUND: 'SHIPMENT_NOT_FOUND',
+  SHIPMENT_STATUS_INVALID: 'SHIPMENT_STATUS_INVALID',
   COMMISSION_RATE_RULE_NOT_FOUND: 'COMMISSION_RATE_RULE_NOT_FOUND',
   COMMISSION_RATE_RULE_ALREADY_EXISTS: 'COMMISSION_RATE_RULE_ALREADY_EXISTS',
   COMMISSION_RATE_RULE_INVALID_TARGET: 'COMMISSION_RATE_RULE_INVALID_TARGET',
@@ -603,6 +612,9 @@ export const StoragePurpose = {
   FEED_PHOTO: 'FEED_PHOTO',
   AI_SIMULATION: 'AI_SIMULATION',
   AI_NEGATIVE_CONVERSION: 'AI_NEGATIVE_CONVERSION',
+  COMPLAINT_EVIDENCE: 'COMPLAINT_EVIDENCE',
+  CONSIGNMENT_RETURN_PHOTO: 'CONSIGNMENT_RETURN_PHOTO',
+  COVER_IMAGE: 'COVER_IMAGE',
 } as const;
 export type StoragePurpose = (typeof StoragePurpose)[keyof typeof StoragePurpose];
 
@@ -754,4 +766,131 @@ export type ComplaintParty = (typeof ComplaintParty)[keyof typeof ComplaintParty
 export const COMPLAINT_PARTY_LABELS: Readonly<Record<ComplaintParty, string>> = {
   [ComplaintParty.PHOTOGRAPHER]: 'Nhiếp ảnh gia',
   [ComplaintParty.FILM_LAB]: 'Phòng Lab',
+};
+
+export const ShipmentStatus = {
+  CREATED: 'CREATED',
+  PICKING_UP: 'PICKING_UP',
+  IN_TRANSIT: 'IN_TRANSIT',
+  FAILED: 'FAILED',
+  DELIVERED: 'DELIVERED',
+  RETURNED: 'RETURNED',
+  CANCELLED: 'CANCELLED',
+  LOST: 'LOST',
+} as const;
+export type ShipmentStatus = (typeof ShipmentStatus)[keyof typeof ShipmentStatus];
+
+export const SHIPMENT_STATUS_LABELS: Readonly<Record<ShipmentStatus, string>> = {
+  [ShipmentStatus.CREATED]: 'Đã tạo vận đơn',
+  [ShipmentStatus.PICKING_UP]: 'Đang lấy hàng',
+  [ShipmentStatus.IN_TRANSIT]: 'Đang vận chuyển',
+  [ShipmentStatus.FAILED]: 'Giao thất bại',
+  [ShipmentStatus.DELIVERED]: 'Đã giao thành công',
+  [ShipmentStatus.RETURNED]: 'Đã hoàn hàng',
+  [ShipmentStatus.CANCELLED]: 'Đã hủy vận đơn',
+  [ShipmentStatus.LOST]: 'Thất lạc',
+};
+
+export const ShipmentDirection = {
+  TO_LAB: 'TO_LAB',
+  RETURN_TO_PHOTOGRAPHER: 'RETURN_TO_PHOTOGRAPHER',
+  TO_BUYER: 'TO_BUYER',
+} as const;
+export type ShipmentDirection = (typeof ShipmentDirection)[keyof typeof ShipmentDirection];
+
+export const SHIPMENT_DIRECTION_LABELS: Readonly<Record<ShipmentDirection, string>> = {
+  [ShipmentDirection.TO_LAB]: 'Gửi phim đến Lab',
+  [ShipmentDirection.RETURN_TO_PHOTOGRAPHER]: 'Trả phim về khách hàng',
+  [ShipmentDirection.TO_BUYER]: 'Giao thiết bị đến người mua',
+};
+
+export const ShipmentFeePayer = {
+  PHOTOGRAPHER: 'PHOTOGRAPHER',
+  FILM_LAB: 'FILM_LAB',
+  PLATFORM: 'PLATFORM',
+} as const;
+export type ShipmentFeePayer = (typeof ShipmentFeePayer)[keyof typeof ShipmentFeePayer];
+
+export const SHIPMENT_FEE_PAYER_LABELS: Readonly<Record<ShipmentFeePayer, string>> = {
+  [ShipmentFeePayer.PHOTOGRAPHER]: 'Nhiếp ảnh gia',
+  [ShipmentFeePayer.FILM_LAB]: 'Phòng Lab',
+  [ShipmentFeePayer.PLATFORM]: 'FilmLink',
+};
+
+export const ShipmentIntegrationMode = {
+  API: 'API',
+  MANUAL: 'MANUAL',
+} as const;
+export type ShipmentIntegrationMode =
+  (typeof ShipmentIntegrationMode)[keyof typeof ShipmentIntegrationMode];
+
+export const ShippingType = {
+  PICKUP: 'PICKUP',
+  PARCEL_SHIPPING: 'PARCEL_SHIPPING',
+} as const;
+export type ShippingType = (typeof ShippingType)[keyof typeof ShippingType];
+
+export const PhotographerTransactionType = {
+  ORDER_PAYMENT: 'ORDER_PAYMENT',
+  ORDER_TOP_UP: 'ORDER_TOP_UP',
+  ORDER_REFUND: 'ORDER_REFUND',
+  CANCELLATION_FEE: 'CANCELLATION_FEE',
+  SALE_PAYMENT: 'SALE_PAYMENT',
+  SALE_REFUND: 'SALE_REFUND',
+} as const;
+export type PhotographerTransactionType =
+  (typeof PhotographerTransactionType)[keyof typeof PhotographerTransactionType];
+
+export const PHOTOGRAPHER_TRANSACTION_TYPE_ORDER: readonly PhotographerTransactionType[] = [
+  PhotographerTransactionType.ORDER_PAYMENT,
+  PhotographerTransactionType.ORDER_TOP_UP,
+  PhotographerTransactionType.ORDER_REFUND,
+  PhotographerTransactionType.CANCELLATION_FEE,
+  PhotographerTransactionType.SALE_PAYMENT,
+  PhotographerTransactionType.SALE_REFUND,
+];
+
+export const PHOTOGRAPHER_TRANSACTION_TYPE_LABELS: Readonly<
+  Record<PhotographerTransactionType, string>
+> = {
+  [PhotographerTransactionType.ORDER_PAYMENT]: 'Thanh toán đơn dịch vụ',
+  [PhotographerTransactionType.ORDER_TOP_UP]: 'Thanh toán bổ sung',
+  [PhotographerTransactionType.ORDER_REFUND]: 'Hoàn tiền đơn dịch vụ',
+  [PhotographerTransactionType.CANCELLATION_FEE]: 'Phí hủy đơn',
+  [PhotographerTransactionType.SALE_PAYMENT]: 'Mua thiết bị ký gửi',
+  [PhotographerTransactionType.SALE_REFUND]: 'Hoàn tiền đơn mua ký gửi',
+};
+
+export const ConsignmentExpiryChoice = {
+  EXTEND: 'EXTEND',
+  REDUCE_PRICE: 'REDUCE_PRICE',
+  TAKE_BACK: 'TAKE_BACK',
+} as const;
+export type ConsignmentExpiryChoice =
+  (typeof ConsignmentExpiryChoice)[keyof typeof ConsignmentExpiryChoice];
+
+export const CONSIGNMENT_EXPIRY_CHOICE_LABELS: Readonly<Record<ConsignmentExpiryChoice, string>> = {
+  [ConsignmentExpiryChoice.EXTEND]: 'Gia hạn thêm 30 ngày',
+  [ConsignmentExpiryChoice.REDUCE_PRICE]: 'Đề xuất giảm giá',
+  [ConsignmentExpiryChoice.TAKE_BACK]: 'Thu hồi thiết bị',
+};
+
+export const ConsignmentReturnRequestStatus = {
+  PENDING: 'PENDING',
+  ACCEPTED: 'ACCEPTED',
+  REJECTED: 'REJECTED',
+  ESCALATED: 'ESCALATED',
+  COMPLETED: 'COMPLETED',
+} as const;
+export type ConsignmentReturnRequestStatus =
+  (typeof ConsignmentReturnRequestStatus)[keyof typeof ConsignmentReturnRequestStatus];
+
+export const CONSIGNMENT_RETURN_REQUEST_STATUS_LABELS: Readonly<
+  Record<ConsignmentReturnRequestStatus, string>
+> = {
+  [ConsignmentReturnRequestStatus.PENDING]: 'Chờ Lab xử lý',
+  [ConsignmentReturnRequestStatus.ACCEPTED]: 'Đã chấp nhận trả hàng',
+  [ConsignmentReturnRequestStatus.REJECTED]: 'Bị từ chối',
+  [ConsignmentReturnRequestStatus.ESCALATED]: 'Đang chuyển Admin xem xét',
+  [ConsignmentReturnRequestStatus.COMPLETED]: 'Đã hoàn tất trả hàng',
 };

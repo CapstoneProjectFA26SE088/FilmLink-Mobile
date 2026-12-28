@@ -41,12 +41,17 @@ export {
   getPriceOfferStatusLabel,
   getSaleStatusLabel,
   getScopedItemStatusFilters,
+  isPriceReductionOffer,
+  MAX_BUYER_RETURN_REASON_CHARS,
   type MarketplaceFilterValues,
+  MIN_BUYER_RETURN_REASON_CHARS,
   mapConsignmentApiError,
   mergeConsignmentItemPages,
   type OfferDeadlineState,
   resolvePriceRangeBounds,
+  validateBuyerReturnRequestForm,
   validateCounterOfferInput,
+  validateExpiryChoiceForm,
   validateRejectOfferReason,
 } from './model/marketplace';
 export { ConsignmentListingDetailScreen } from './ui/ConsignmentListingDetailScreen';

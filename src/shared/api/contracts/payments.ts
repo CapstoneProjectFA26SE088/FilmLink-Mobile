@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { createPageResponseSchema, IsoTimestampSchema, PositiveIdSchema } from './common';
+import { PhotographerTransactionType } from '@/shared/domain';
+import {
+  createPageResponseSchema,
+  IsoTimestampSchema,
+  PaginationParamsSchema,
+  PositiveIdSchema,
+} from './common';
 
 export const VnpaySandboxUrlRequestSchema = z.object({
   amountVnd: z.number().int().min(10_000).max(50_000_000),
@@ -135,6 +141,7 @@ export const PayoutItemResponseSchema = z.object({
   serviceOrderId: PositiveIdSchema.nullable(),
   consignmentSaleId: PositiveIdSchema.nullable(),
   amountVnd: z.number().int(),
+  itemType: z.string().nullable().optional().default(null),
 });
 export type PayoutItemResponse = z.infer<typeof PayoutItemResponseSchema>;
 
@@ -166,3 +173,96 @@ export const CreateOrderPaymentUrlRequestSchema = z.object({
   returnUrl: z.string().max(500).nullable().optional(),
 });
 export type CreateOrderPaymentUrlRequest = z.infer<typeof CreateOrderPaymentUrlRequestSchema>;
+
+export const PAY_AT_LAB_CONFIRMATION_STATUSES = [
+  'AWAITING_CONFIRMATION',
+  'CONFIRMED',
+  'DISPUTED',
+] as const;
+export type PayAtLabConfirmationStatus = (typeof PAY_AT_LAB_CONFIRMATION_STATUSES)[number];
+
+export const PayAtLabCollectionResponseSchema = z.object({
+  paymentId: PositiveIdSchema,
+  amountVnd: z.number().int().nonnegative(),
+  collectedAt: IsoTimestampSchema.nullable().optional().default(null),
+  confirmationStatus: z.enum(PAY_AT_LAB_CONFIRMATION_STATUSES),
+  confirmationDueAt: IsoTimestampSchema.nullable().optional().default(null),
+  confirmedAt: IsoTimestampSchema.nullable().optional().default(null),
+});
+export type PayAtLabCollectionResponse = z.infer<typeof PayAtLabCollectionResponseSchema>;
+
+export const DisputePayAtLabRequestSchema = z.object({
+  reason: z.string().trim().min(20).max(2000),
+});
+export type DisputePayAtLabRequest = z.infer<typeof DisputePayAtLabRequestSchema>;
+
+const IsoDateOnlySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+export const PhotographerTransactionReferenceSchema = z.object({
+  kind: z.string().min(1),
+  id: PositiveIdSchema,
+  code: z.string().min(1),
+});
+export type PhotographerTransactionReference = z.infer<
+  typeof PhotographerTransactionReferenceSchema
+>;
+
+export const PhotographerTransactionResponseSchema = z.object({
+  id: z.string().min(1),
+  occurredAt: IsoTimestampSchema,
+  type: z.enum(PhotographerTransactionType),
+  direction: z.string().min(1),
+  amountVnd: z.number().int().nonnegative(),
+  method: z.string().min(1),
+  status: z.string().min(1),
+  reference: PhotographerTransactionReferenceSchema,
+  description: z.string().nullable().optional().default(null),
+});
+export type PhotographerTransactionResponse = z.infer<typeof PhotographerTransactionResponseSchema>;
+export const PhotographerTransactionPageSchema = createPageResponseSchema(
+  PhotographerTransactionResponseSchema,
+);
+
+export const PhotographerTransactionSummaryResponseSchema = z.object({
+  from: IsoDateOnlySchema.nullable().optional().default(null),
+  to: IsoDateOnlySchema.nullable().optional().default(null),
+  totalPaidVnd: z.number().int().nonnegative(),
+  totalRefundedVnd: z.number().int().nonnegative(),
+  totalCancellationFeesVnd: z.number().int().nonnegative(),
+});
+export type PhotographerTransactionSummaryResponse = z.infer<
+  typeof PhotographerTransactionSummaryResponseSchema
+>;
+
+function hasValidDateRange(params: { readonly from?: string; readonly to?: string }): boolean {
+  if (params.from && params.to) {
+    return params.from <= params.to;
+  }
+  return true;
+}
+
+export const PhotographerTransactionListParamsSchema = PaginationParamsSchema.extend({
+  from: IsoDateOnlySchema.optional(),
+  to: IsoDateOnlySchema.optional(),
+  type: z.enum(PhotographerTransactionType).optional(),
+  status: z.enum(PAYMENT_RECORD_STATUSES).optional(),
+}).refine(hasValidDateRange, {
+  path: ['to'],
+  message: 'to must be greater than or equal to from.',
+});
+export type PhotographerTransactionListParams = z.infer<
+  typeof PhotographerTransactionListParamsSchema
+>;
+
+export const PhotographerTransactionSummaryParamsSchema = z
+  .object({
+    from: IsoDateOnlySchema.optional(),
+    to: IsoDateOnlySchema.optional(),
+  })
+  .refine(hasValidDateRange, {
+    path: ['to'],
+    message: 'to must be greater than or equal to from.',
+  });
+export type PhotographerTransactionSummaryParams = z.infer<
+  typeof PhotographerTransactionSummaryParamsSchema
+>;

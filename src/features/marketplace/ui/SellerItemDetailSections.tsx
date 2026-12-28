@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
 import type {
   ConditionReportResponse,
+  ConsignmentExpiryChoiceRequest,
   ConsignmentItemDetailResponse,
   ConsignmentItemOverviewResponse,
 } from '@/shared/api';
-import { PriceOfferStatus } from '@/shared/domain';
+import { ConsignmentListingStatus, PriceOfferStatus } from '@/shared/domain';
 import { formatDateTimeVn, formatVnd } from '@/shared/lib';
 import {
   Alert,
@@ -31,6 +32,7 @@ import {
   getSaleStatusLabel,
 } from '../model/marketplace';
 import { getPriceOfferStatusTone } from './ConsignmentLiveListParts';
+import { SellerExpiryChoiceSection } from './SellerExpiryChoiceSection';
 import { SellerOfferBox } from './SellerOfferBox';
 
 export function SellerOfferTimeline({
@@ -233,11 +235,15 @@ export function SellerItemDetailBody({
   isAcceptPending,
   isCounterPending,
   isRejectPending,
+  isExpiryPending = false,
   acceptError,
   acceptedMsg,
   onAcceptOffer,
   onCounterOffer,
   onRejectOffer,
+  onAcceptPriceReduction,
+  onRejectPriceReduction,
+  onSubmitExpiryChoice,
   onPhotoError,
   onConfigurePayout,
 }: {
@@ -245,6 +251,7 @@ export function SellerItemDetailBody({
   readonly isAcceptPending: boolean;
   readonly isCounterPending: boolean;
   readonly isRejectPending: boolean;
+  readonly isExpiryPending?: boolean;
   readonly acceptError: string | null;
   readonly acceptedMsg: string | null;
   readonly onAcceptOffer: (offerId: number) => void;
@@ -253,6 +260,12 @@ export function SellerItemDetailBody({
     payload: { readonly priceVnd: number; readonly justification: string },
   ) => Promise<boolean>;
   readonly onRejectOffer: (offerId: number, reason?: string) => Promise<boolean>;
+  readonly onAcceptPriceReduction?: (listingId: number) => void;
+  readonly onRejectPriceReduction?: (listingId: number, reason?: string) => Promise<boolean>;
+  readonly onSubmitExpiryChoice?: (
+    listingId: number,
+    payload: ConsignmentExpiryChoiceRequest,
+  ) => Promise<boolean>;
   readonly onPhotoError: (uri: string) => void;
   readonly onConfigurePayout?: () => void;
 }) {
@@ -260,6 +273,9 @@ export function SellerItemDetailBody({
     detail.offers.find((offer) => offer.status === PriceOfferStatus.PENDING) ??
     detail.item.pendingOffer ??
     null;
+  const resolvedListingId = detail.item.listingId ?? detail.item.listing?.id ?? null;
+  const resolvedListingStatus = detail.item.listingStatus ?? detail.item.listing?.status ?? null;
+  const currentListingPrice = detail.item.listing?.priceVnd ?? detail.item.agreedPriceVnd ?? null;
   const labLabel = detail.item.labName ?? `Lab #${detail.item.filmLabId ?? '—'}`;
   const correctedName = detail.conditionReport?.correctedItemName?.trim();
   const hasDistinctCorrectedName =
@@ -291,14 +307,29 @@ export function SellerItemDetailBody({
       <SellerItemOutcomeCard item={detail.item} />
       <SellerOfferBox
         offer={pendingOffer}
+        listingId={resolvedListingId}
         isAcceptPending={isAcceptPending}
         isCounterPending={isCounterPending}
         isRejectPending={isRejectPending}
         onAccept={onAcceptOffer}
         onCounter={onCounterOffer}
         onReject={onRejectOffer}
+        onAcceptPriceReduction={onAcceptPriceReduction}
+        onRejectPriceReduction={onRejectPriceReduction}
         onConfigurePayout={onConfigurePayout}
       />
+      {resolvedListingId !== null &&
+      resolvedListingStatus === ConsignmentListingStatus.ON_SALE &&
+      onSubmitExpiryChoice ? (
+        <SellerExpiryChoiceSection
+          listingId={resolvedListingId}
+          currentPriceVnd={currentListingPrice}
+          isPending={isExpiryPending}
+          apiError={acceptError}
+          successMessage={acceptedMsg}
+          onSubmitChoice={onSubmitExpiryChoice}
+        />
+      ) : null}
       {acceptError ? (
         <Alert testID="marketplace.mine.item-accept-error" tone="danger" message={acceptError} />
       ) : null}

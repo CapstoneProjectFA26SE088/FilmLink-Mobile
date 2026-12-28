@@ -6,6 +6,8 @@ import type {
   NegativePreviewSessionListParams,
   NotificationListParams,
   PaginationParams,
+  PhotographerTransactionListParams,
+  PhotographerTransactionSummaryParams,
   PublicExpertArticleSearchParams,
   PublicFeedPostSearchParams,
   PublicFilmLabSearchParams,
@@ -117,6 +119,7 @@ export const filmLinkQueryKeys = {
       ['orders', 'infinite', params ?? {}] as const,
     detail: (orderId: number) => ['orders', 'detail', orderId] as const,
     progress: (orderId: number) => ['orders', 'progress', orderId] as const,
+    shipments: (orderId: number) => ['orders', 'shipments', orderId] as const,
     cancellationQuote: (orderId: number) => ['orders', 'cancellation-quote', orderId] as const,
   },
   payments: {
@@ -132,6 +135,13 @@ export const filmLinkQueryKeys = {
   payouts: {
     all: ['payouts'] as const,
     mine: (params?: PaginationParams) => ['payouts', 'mine', params ?? {}] as const,
+  },
+  transactions: {
+    all: ['transactions'] as const,
+    list: (params?: PhotographerTransactionListParams) =>
+      ['transactions', 'list', params ?? {}] as const,
+    summary: (params?: PhotographerTransactionSummaryParams) =>
+      ['transactions', 'summary', params ?? {}] as const,
   },
   expert: {
     all: ['expert'] as const,

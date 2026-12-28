@@ -29,7 +29,11 @@ import {
   UuidSchema,
   VnPhoneSchema,
 } from './common';
-import { OrderPaymentSummaryResponseSchema, PaymentLinkSchema } from './payments';
+import {
+  OrderPaymentSummaryResponseSchema,
+  PayAtLabCollectionResponseSchema,
+  PaymentLinkSchema,
+} from './payments';
 
 export const FILM_TYPES = [
   'COLOR_NEGATIVE',
@@ -433,6 +437,7 @@ export const ServiceOrderDetailResponseSchema = z.object({
   stages: z.array(OrderStageRecordSchema),
   handovers: z.array(OrderHandoverResponseSchema),
   payment: OrderPaymentSummaryResponseSchema.nullable().optional().default(null),
+  payAtLabCollection: PayAtLabCollectionResponseSchema.nullable().optional(),
   createdAt: IsoTimestampSchema,
 });
 export type ServiceOrderDetailResponse = z.infer<typeof ServiceOrderDetailResponseSchema>;

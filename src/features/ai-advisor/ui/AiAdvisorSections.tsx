@@ -262,7 +262,7 @@ export function ChatStickyComposer({
           className="flex-1"
           value={prompt}
           onChangeText={onChangePrompt}
-          placeholder="Hỏi về chọn phim, tráng scan, push/pull ISO..."
+          placeholder="Hỏi chọn phim, tráng scan, ISO..."
         />
         <Button
           testID="ai.chat.send"

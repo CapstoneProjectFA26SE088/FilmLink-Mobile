@@ -3,6 +3,7 @@ import {
   Alert,
   Button,
   EmptyState,
+  HorizontalScroll,
   HStack,
   Icon,
   SegmentedControl,
@@ -95,20 +96,24 @@ export function OrdersTabStatus({
 
 export function OrdersListHeader({
   counts,
+  archiveCount,
   filterTab,
   onChangeTab,
   onOpenMyReviews,
   onOpenMyComplaints,
+  onOpenMyTransactions,
   isArchiveTab,
   isLoading,
   error,
   onRetry,
 }: {
   readonly counts: { readonly active: number; readonly archive: number; readonly all: number };
+  readonly archiveCount?: number;
   readonly filterTab: OrderFilterTab;
   readonly onChangeTab: (tab: OrderFilterTab) => void;
   readonly onOpenMyReviews: () => void;
   readonly onOpenMyComplaints: () => void;
+  readonly onOpenMyTransactions: () => void;
   readonly isArchiveTab: boolean;
   readonly isLoading: boolean;
   readonly error: unknown;
@@ -123,29 +128,42 @@ export function OrdersListHeader({
             Theo dõi tiến trình đơn hàng & Lưu trữ ảnh số
           </Text>
         </VStack>
-        <HStack gap="xs" align="center" className="flex-wrap">
-          <Button
-            testID="orders.my-reviews.open"
-            label="Đánh giá của tôi"
-            size="sm"
-            variant="outline"
-            onPress={onOpenMyReviews}
-          />
-          <Button
-            testID="orders.my-complaints.open"
-            label="Khiếu nại của tôi"
-            size="sm"
-            variant="outline"
-            onPress={onOpenMyComplaints}
-          />
-        </HStack>
+        <HorizontalScroll testID="orders.quick-actions">
+          <HStack gap="xs" align="center">
+            <Button
+              testID="orders.my-reviews.open"
+              label="Đánh giá của tôi"
+              size="sm"
+              variant="outline"
+              onPress={onOpenMyReviews}
+            />
+            <Button
+              testID="orders.my-complaints.open"
+              label="Khiếu nại của tôi"
+              size="sm"
+              variant="outline"
+              onPress={onOpenMyComplaints}
+            />
+            <Button
+              testID="orders.my-transactions.open"
+              label="Lịch sử giao dịch"
+              size="sm"
+              variant="outline"
+              onPress={onOpenMyTransactions}
+            />
+          </HStack>
+        </HorizontalScroll>
       </VStack>
 
       <SegmentedControl
         testIDPrefix="orders.filter"
         options={[
           { value: 'active', label: 'Đang xử lý', count: counts.active },
-          { value: 'archive', label: 'Lưu trữ số', count: counts.archive },
+          {
+            value: 'archive',
+            label: 'Lưu trữ số',
+            ...(archiveCount !== undefined ? { count: archiveCount } : {}),
+          },
           { value: 'all', label: 'Tất cả', count: counts.all },
         ]}
         value={filterTab}

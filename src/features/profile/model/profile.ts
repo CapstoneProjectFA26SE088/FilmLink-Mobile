@@ -81,3 +81,62 @@ export function mapAvatarUploadErrorMessage(error: unknown): string {
   }
   return getErrorMessage(error, 'Không thể cập nhật ảnh đại diện.');
 }
+
+export function mapCoverUploadErrorMessage(error: unknown): string {
+  if (isNetworkError(error)) {
+    return 'Không thể kết nối máy chủ. Vui lòng kiểm tra mạng và thử lại.';
+  }
+  if (hasErrorCode(error, ErrorCode.STORAGE_FILE_TYPE_NOT_ALLOWED)) {
+    return 'Chỉ hỗ trợ ảnh bìa định dạng JPEG hoặc PNG.';
+  }
+  if (hasErrorCode(error, ErrorCode.STORAGE_FILE_TOO_LARGE)) {
+    return 'Tệp ảnh bìa vượt quá giới hạn tối đa 10 MB.';
+  }
+  const detail = normalizeProblemDetail(error);
+  if (detail.status === 401) {
+    return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
+  }
+  return getErrorMessage(error, 'Không thể cập nhật ảnh bìa.');
+}
+
+export function resolveProfileDisplayFields({
+  account,
+  user,
+}: {
+  readonly account:
+    | {
+        readonly role?: string;
+        readonly fullName?: string;
+        readonly email?: string;
+        readonly phoneNumber?: string | null;
+        readonly avatarUrl?: string | null;
+        readonly coverUrl?: string | null;
+      }
+    | undefined;
+  readonly user: {
+    readonly role?: string;
+    readonly fullName?: string;
+    readonly email?: string;
+    readonly phoneNumber?: string;
+    readonly avatarUrl?: string;
+    readonly coverUrl?: string;
+    readonly bio?: string;
+  } | null;
+}) {
+  const displayName = account?.fullName ?? user?.fullName ?? 'Chưa đăng nhập';
+  const displayEmail = account?.email ?? user?.email ?? '';
+  const displayPhone = account?.phoneNumber ?? user?.phoneNumber ?? '';
+  const personalInfoSubtitle = displayPhone.trim()
+    ? `${displayName} · ${displayPhone}`
+    : displayName;
+  return {
+    displayName,
+    displayEmail,
+    displayPhone,
+    personalInfoSubtitle,
+    rawAvatarUrl: account?.avatarUrl ?? user?.avatarUrl ?? null,
+    rawCoverUrl: account?.coverUrl ?? user?.coverUrl ?? null,
+    initialFullName: account?.fullName ?? user?.fullName ?? '',
+    initialBio: user?.bio ?? '',
+  };
+}

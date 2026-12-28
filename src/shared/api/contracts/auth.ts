@@ -21,6 +21,7 @@ export const UserAccountResponseSchema = z.object({
   createdAt: IsoTimestampSchema,
   mustChangePassword: z.boolean().optional(),
   avatarUrl: z.string().nullable().optional(),
+  coverUrl: z.string().nullable().optional(),
   inAppNotificationEnabled: z.boolean().optional(),
   emailNotificationEnabled: z.boolean().optional(),
   pushNotificationEnabled: z.boolean().optional(),

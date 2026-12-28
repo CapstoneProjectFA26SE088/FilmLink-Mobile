@@ -21,6 +21,7 @@ import {
   OrderRollsSection,
 } from './OrderMediaSections';
 import { OrderProgressTreeCard } from './OrderProgressTreeCard';
+import { OrderShipmentsSection } from './OrderShipmentsSection';
 
 export function OrderDetailContent({
   orderId,
@@ -126,6 +127,7 @@ export function OrderDetailContent({
         handovers={detail.handovers}
         onRefreshSignedUrls={onRefreshSignedUrls}
       />
+      <OrderShipmentsSection orderId={orderId} />
     </VStack>
   );
 }

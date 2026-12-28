@@ -66,7 +66,7 @@ export function VerifyOtpHeader({
           testID="auth.otp.recipient"
           label={email || 'Chưa xác định địa chỉ email'}
           tone="surface"
-          className="self-center px-3.5 py-1.5"
+          className="min-h-9 self-center px-3.5 py-1.5"
           icon={<Icon name="mail-outline" size="xs" tone="brand" />}
           trailingIcon={<Icon name="pencil-outline" size="xs" tone="muted" />}
           accessibilityLabel={`Đổi địa chỉ email ${email || 'hiện tại'}`}

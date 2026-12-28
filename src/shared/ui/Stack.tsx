@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { cn } from '@/shared/lib';
 
 const gapClass = {
@@ -52,5 +52,31 @@ export function HStack(props: StackProps) {
     <View testID={props.testID} className={stackClass('flex-row', props)}>
       {props.children}
     </View>
+  );
+}
+
+export type HorizontalScrollProps = {
+  readonly children: ReactNode;
+  readonly className?: string;
+  readonly contentContainerClassName?: string;
+  readonly testID?: string;
+};
+
+export function HorizontalScroll({
+  children,
+  className,
+  contentContainerClassName,
+  testID,
+}: HorizontalScrollProps) {
+  return (
+    <ScrollView
+      testID={testID}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      className={className}
+      contentContainerClassName={contentContainerClassName}
+    >
+      {children}
+    </ScrollView>
   );
 }

@@ -110,6 +110,15 @@ function PublicProfileBody({ accountId }: { readonly accountId: number }) {
     <VStack gap="md">
       <Card testID="community.public-profile.header" tone="hero">
         <VStack gap="sm">
+          {profile.coverUrl ? (
+            <MediaImage
+              testID="community.public-profile.cover"
+              uri={profile.coverUrl}
+              accessibilityLabel={`Ảnh bìa của ${profile.displayName}`}
+              className="h-32 w-full rounded-xl"
+              onError={() => handleImageError(profile.coverUrl ?? '')}
+            />
+          ) : null}
           <HStack gap="md" align="center">
             {profile.avatarUrl ? (
               <MediaImage

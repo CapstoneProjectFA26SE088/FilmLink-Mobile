@@ -18,6 +18,7 @@ export type UserAccount = {
   readonly role: Role;
   readonly status: AccountStatus;
   readonly avatarUrl?: string;
+  readonly coverUrl?: string;
   readonly bio?: string;
   readonly joinedAt: string;
 };

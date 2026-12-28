@@ -7,6 +7,7 @@ import { isSafeExternalUrl, openSafeExternalUrl } from './url-safety';
 
 export const NEGATIVE_MAX_FILE_BYTES = 10 * 1024 * 1024;
 export const AVATAR_MAX_FILE_BYTES = 5 * 1024 * 1024;
+export const COVER_MAX_FILE_BYTES = 10 * 1024 * 1024;
 export const ALLOWED_NEGATIVE_MIME_TYPES = ['image/jpeg', 'image/png'] as const;
 export const DRAFT_MEDIA_SUBDIR = 'media';
 
@@ -148,6 +149,14 @@ export function validateAvatarAsset(
     'ảnh đại diện',
     AVATAR_MAX_FILE_BYTES,
   );
+}
+
+export function validateCoverAsset(
+  mimeType: string | null | undefined,
+  fileName: string | null | undefined,
+  fileSizeBytes: number | null | undefined,
+): NegativeValidationResult {
+  return validateImageAsset(mimeType, fileName, fileSizeBytes, 'ảnh bìa', COVER_MAX_FILE_BYTES);
 }
 
 export async function persistDraftMediaFile(
@@ -456,6 +465,66 @@ export function pickComplaintEvidenceFromLibrary(
       failedMessage: 'Không thể chọn ảnh bằng chứng từ thư viện.',
       maxBytes: NEGATIVE_MAX_FILE_BYTES,
       quality: 0.9,
+    },
+    platform,
+  );
+}
+
+export function pickCoverFromLibrary(platform: string = Platform.OS): Promise<MediaPickOutcome> {
+  return pickOrCaptureImage(
+    'library',
+    {
+      subject: 'ảnh bìa',
+      deniedMessage: 'Cần cấp quyền thư viện ảnh để chọn ảnh bìa trang cá nhân.',
+      failedMessage: 'Không thể chọn ảnh bìa từ thư viện.',
+      maxBytes: COVER_MAX_FILE_BYTES,
+      quality: 0.9,
+    },
+    platform,
+  );
+}
+
+export function captureCoverFromCamera(platform: string = Platform.OS): Promise<MediaPickOutcome> {
+  return pickOrCaptureImage(
+    'camera',
+    {
+      subject: 'ảnh bìa',
+      deniedMessage: 'Cần cấp quyền máy ảnh để chụp ảnh bìa trang cá nhân.',
+      failedMessage: 'Không thể chụp ảnh bìa từ máy ảnh.',
+      maxBytes: COVER_MAX_FILE_BYTES,
+      quality: 0.9,
+    },
+    platform,
+  );
+}
+
+export function pickConsignmentReturnPhotoFromLibrary(
+  platform: string = Platform.OS,
+): Promise<MediaPickOutcome> {
+  return pickOrCaptureImage(
+    'library',
+    {
+      subject: 'ảnh trả hàng',
+      deniedMessage: 'Cần cấp quyền thư viện ảnh để chọn ảnh bằng chứng trả hàng.',
+      failedMessage: 'Không thể chọn ảnh bằng chứng trả hàng từ thư viện.',
+      maxBytes: NEGATIVE_MAX_FILE_BYTES,
+      quality: 0.9,
+    },
+    platform,
+  );
+}
+
+export function captureConsignmentReturnPhotoFromCamera(
+  platform: string = Platform.OS,
+): Promise<MediaPickOutcome> {
+  return pickOrCaptureImage(
+    'camera',
+    {
+      subject: 'ảnh trả hàng',
+      deniedMessage: 'Cần cấp quyền máy ảnh để chụp ảnh bằng chứng trả hàng.',
+      failedMessage: 'Không thể chụp ảnh bằng chứng trả hàng từ máy ảnh.',
+      maxBytes: NEGATIVE_MAX_FILE_BYTES,
+      quality: 0.85,
     },
     platform,
   );

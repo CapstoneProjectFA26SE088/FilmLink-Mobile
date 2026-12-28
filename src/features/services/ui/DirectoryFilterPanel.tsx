@@ -246,7 +246,7 @@ export function DirectoryFilterPanel({
           testID="services.search"
           value={search}
           onChangeText={onChangeSearch}
-          placeholder="Tìm theo tên Phòng Lab, quận hoặc tỉnh thành..."
+          placeholder="Tìm Phòng Lab, quận, tỉnh thành..."
           icon={<Icon name="search-outline" size="sm" tone="muted" />}
           className="flex-1"
         />

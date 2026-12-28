@@ -126,7 +126,8 @@ export function ProcessChip({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? `Xem Lab tráng quy trình ${label}`}
       onPress={onPress}
-      className="flex-row items-center gap-1.5 rounded-full border px-3 py-1.5"
+      hitSlop={4}
+      className="min-h-9 flex-row items-center gap-1.5 rounded-full border px-3 py-1.5"
       style={{
         backgroundColor: palette.surface,
         borderColor: palette.borderStrong,

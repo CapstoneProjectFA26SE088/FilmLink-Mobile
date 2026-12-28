@@ -200,7 +200,7 @@ function InputPasswordToggle({
         }
       }}
       hitSlop={8}
-      className="ml-1.5 p-1"
+      className="ml-1.5 min-h-9 min-w-9 items-center justify-center"
     >
       <Icon name={showPassword ? 'eye-off-outline' : 'eye-outline'} size="sm" tone="muted" />
     </Pressable>
