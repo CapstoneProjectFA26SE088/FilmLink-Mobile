@@ -282,14 +282,14 @@ export function NotificationsScreen() {
     }
   };
 
-  const handlePressItem = async (item: NotificationItemResponse) => {
+  const handlePressItem = (item: NotificationItemResponse) => {
     setActionError(null);
-    if (!item.read && !markReadMutation.isPending) {
-      try {
-        await markReadMutation.mutateAsync(item.id);
-      } catch (error) {
-        setActionError(mapNotificationApiError(error));
-      }
+    if (!item.read) {
+      markReadMutation.mutate(item.id, {
+        onError: (error) => {
+          setActionError(mapNotificationApiError(error));
+        },
+      });
     }
     const route = resolveNotificationRoute(item);
     if (route) {
