@@ -128,6 +128,15 @@ export {
   setNetworkOnline,
 } from './network-status';
 export {
+  createOptimisticIdGenerator,
+  createOptimisticToggleCoalescer,
+  isOptimisticId,
+  OFFLINE_TOGGLE_MESSAGE,
+  type OptimisticToggleCoalescer,
+  type OptimisticToggleTriggerInput,
+  type TimerAdapter,
+} from './optimistic-toggle-coalescer';
+export {
   checkSensitivePermission,
   getPermissionRationaleCopy,
   normalizePermissionStatus,

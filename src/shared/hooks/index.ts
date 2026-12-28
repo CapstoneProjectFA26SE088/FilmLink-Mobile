@@ -27,6 +27,13 @@ export {
   useNotificationsInbox,
   useUnreadNotificationsCount,
 } from './useNotifications';
+export {
+  cancelAllOptimisticBuffers,
+  DEFAULT_TOGGLE_DEBOUNCE_MS,
+  flushAllOptimisticBuffers,
+  getScopedToggleCoalescer,
+  useOptimisticToggleBuffer,
+} from './useOptimisticToggleBuffer';
 export { usePermissionPrompt } from './usePermissionPrompt';
 export {
   applyConnectivityState,
