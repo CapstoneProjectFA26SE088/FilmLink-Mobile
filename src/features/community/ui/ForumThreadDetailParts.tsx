@@ -1,5 +1,5 @@
 import type { ForumAnswerResponse, ForumThreadResponse } from '@/shared/api';
-import { formatDateTimeVn } from '@/shared/lib';
+import { formatDateTimeVn, isOptimisticId } from '@/shared/lib';
 import {
   Alert,
   Badge,
@@ -13,6 +13,7 @@ import {
   VStack,
 } from '@/shared/ui';
 import { getForumTopicLabel, MAX_FORUM_CONTENT_CHARS } from '../model/forum';
+import { ForumAnswerActions } from './ForumAnswerActions';
 
 export function ForumThreadSummaryCard({
   thread,
@@ -90,7 +91,7 @@ export function ForumAnswerCard({
   answer,
   isThreadAuthor,
   isSelfAnswer,
-  acceptPending,
+  acceptPending: _acceptPending,
   deletePending,
   onAccept,
   onClearAccepted,
@@ -111,11 +112,13 @@ export function ForumAnswerCard({
   readonly onReport: (answer: ForumAnswerResponse) => void;
   readonly onOpenProfile: (accountId: number) => void;
 }) {
+  const isOptimistic = isOptimisticId(answer.id);
+
   return (
     <Card
       testID={`community.forum.answer.${answer.id}`}
       tone={answer.accepted ? 'brand' : 'muted'}
-      className="p-3"
+      className={isOptimistic ? 'p-3 opacity-75' : 'p-3'}
     >
       <VStack gap="xs">
         <HStack justify="between" align="center" gap="xs" className="flex-wrap">
@@ -128,66 +131,23 @@ export function ForumAnswerCard({
           {answer.accepted ? <Badge label="Câu trả lời hữu ích" tone="success" /> : null}
         </HStack>
         <Text variant="caption" tone="muted">
-          {formatDateTimeVn(answer.createdAt)}
+          {isOptimistic ? 'Đang gửi...' : formatDateTimeVn(answer.createdAt)}
         </Text>
         <Text variant="body">{answer.content}</Text>
-        <HStack gap="xs" align="center" className="flex-wrap pt-1">
-          <Button
-            testID={`community.forum.answer.author.${answer.id}`}
-            label="Xem hồ sơ"
-            size="sm"
-            variant="ghost"
-            onPress={() => onOpenProfile(answer.author.accountId)}
+        {!isOptimistic ? (
+          <ForumAnswerActions
+            answer={answer}
+            isThreadAuthor={isThreadAuthor}
+            isSelfAnswer={isSelfAnswer}
+            deletePending={deletePending}
+            onAccept={onAccept}
+            onClearAccepted={onClearAccepted}
+            onEdit={onEdit}
+            onDelete={onDelete}
+            onReport={onReport}
+            onOpenProfile={onOpenProfile}
           />
-          {isThreadAuthor && !isSelfAnswer ? (
-            answer.accepted ? (
-              <Button
-                testID={`community.forum.answer.unaccept.${answer.id}`}
-                label="Bỏ chọn"
-                size="sm"
-                variant="outline"
-                disabled={acceptPending}
-                onPress={onClearAccepted}
-              />
-            ) : (
-              <Button
-                testID={`community.forum.answer.accept.${answer.id}`}
-                label="Chọn hữu ích"
-                size="sm"
-                variant="outline"
-                disabled={acceptPending}
-                onPress={() => onAccept(answer.id)}
-              />
-            )
-          ) : null}
-          {answer.editable ? (
-            <Button
-              testID={`community.forum.answer.edit.${answer.id}`}
-              label="Sửa"
-              size="sm"
-              variant="ghost"
-              onPress={() => onEdit(answer)}
-            />
-          ) : null}
-          {answer.deletable ? (
-            <Button
-              testID={`community.forum.answer.delete.${answer.id}`}
-              label="Xóa"
-              size="sm"
-              variant="ghost"
-              disabled={deletePending}
-              onPress={() => onDelete(answer.id)}
-            />
-          ) : (
-            <Button
-              testID={`community.forum.answer.report.${answer.id}`}
-              label="Báo cáo"
-              size="sm"
-              variant="ghost"
-              onPress={() => onReport(answer)}
-            />
-          )}
-        </HStack>
+        ) : null}
       </VStack>
     </Card>
   );

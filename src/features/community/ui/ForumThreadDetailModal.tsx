@@ -1,20 +1,15 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type Href, router } from 'expo-router';
 import { useState } from 'react';
 import { Modal, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-  type ForumAnswerResponse,
-  type ForumThreadResponse,
-  filmLinkApi,
-  filmLinkQueryKeys,
-} from '@/shared/api';
+import type { ForumAnswerResponse, ForumThreadResponse } from '@/shared/api';
 import { authStore, type ReportableContentType } from '@/shared/domain';
 import { useStore } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
 import { Alert, Card, HStack, IconButton, Text, VStack } from '@/shared/ui';
 import { ReportContentModal } from '@/shared/widgets';
 import { mapForumApiError, validateForumAnswerInput } from '../model/forum';
+import { useForumThreadDetailQueries } from '../queries/useForumThreadDetailQueries';
 import { ForumThreadComposerModal } from './ForumThreadComposerModal';
 import {
   ForumAnswerComposerCard,
@@ -42,7 +37,6 @@ function ThreadDetailBody({
 }: Omit<ForumThreadDetailModalProps, 'visible'>) {
   const { palette } = useTheme();
   const insets = useSafeAreaInsets();
-  const queryClient = useQueryClient();
   const isAuthenticated = useStore(authStore, (state) => state.isAuthenticated);
   const currentUserId = useStore(authStore, (state) => state.user?.id ?? null);
 
@@ -56,69 +50,32 @@ function ThreadDetailBody({
 
   const safeThreadId = threadId ?? 0;
 
-  const threadQuery = useQuery({
-    queryKey: filmLinkQueryKeys.community.forumThreadDetail(safeThreadId),
-    queryFn: () => filmLinkApi.fetchPublicForumThreadDetail(safeThreadId),
-    enabled: safeThreadId > 0,
-  });
-
-  const answersQuery = useQuery({
-    queryKey: filmLinkQueryKeys.community.forumAnswers(safeThreadId, { page, size: 10 }),
-    queryFn: () => filmLinkApi.fetchPublicForumAnswers(safeThreadId, { page, size: 10 }),
-    enabled: safeThreadId > 0,
-  });
-
-  const invalidateForum = async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['community', 'forum'] }),
-      queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.community.myForumThreadsRoot }),
-    ]);
-  };
-
-  const deleteThreadMutation = useMutation({
-    mutationFn: () => filmLinkApi.deleteForumThread(safeThreadId),
-    onSuccess: async () => {
-      await invalidateForum();
-      onDeleted?.();
-      onClose();
-    },
-    onError: (err) => setActionError(mapForumApiError(err)),
-  });
-
-  const acceptMutation = useMutation({
-    mutationFn: (answerId: number | null) =>
-      answerId === null
-        ? filmLinkApi.clearAcceptedForumAnswer(safeThreadId)
-        : filmLinkApi.acceptForumAnswer(safeThreadId, { answerId }),
-    onSuccess: async () => {
-      setActionError(null);
-      await invalidateForum();
-    },
-    onError: (err) => setActionError(mapForumApiError(err)),
-  });
-
-  const saveAnswerMutation = useMutation({
-    mutationFn: () =>
-      editingAnswer
-        ? filmLinkApi.updateForumAnswer(editingAnswer.id, { content: answerText.trim() })
-        : filmLinkApi.createForumAnswer(safeThreadId, { content: answerText.trim() }),
-    onSuccess: async () => {
+  const {
+    threadQuery,
+    answersQuery,
+    invalidateForum,
+    deleteThreadMutation,
+    toggleAcceptedAnswer,
+    saveAnswerMutation,
+    deleteAnswerMutation,
+  } = useForumThreadDetailQueries({
+    threadId: safeThreadId,
+    page,
+    onDeleted,
+    onClose,
+    onAnswerStarted: () => {
       setAnswerText('');
       setEditingAnswer(null);
       setAnswerError(null);
-      setActionError(null);
-      await invalidateForum();
     },
-    onError: (err) => setAnswerError(mapForumApiError(err)),
-  });
-
-  const deleteAnswerMutation = useMutation({
-    mutationFn: (answerId: number) => filmLinkApi.deleteForumAnswer(answerId),
-    onSuccess: async () => {
-      setActionError(null);
-      await invalidateForum();
+    onAnswerRestore: (content, previousEditing) => {
+      setAnswerText((prev) => (prev.trim().length === 0 ? content : prev));
+      if (previousEditing) {
+        setEditingAnswer((prev) => prev ?? previousEditing);
+      }
     },
-    onError: (err) => setActionError(mapForumApiError(err)),
+    onAnswerError: setAnswerError,
+    onActionError: setActionError,
   });
 
   const openProfile = (accountId: number) => {
@@ -140,7 +97,7 @@ function ThreadDetailBody({
       return;
     }
     setAnswerError(null);
-    saveAnswerMutation.mutate();
+    saveAnswerMutation.mutate({ editingAnswer, content: answerText.trim() });
   };
 
   const thread: ForumThreadResponse | undefined = threadQuery.data;
@@ -226,13 +183,21 @@ function ThreadDetailBody({
               isLoading={answersQuery.isLoading}
               isThreadAuthor={isThreadAuthor}
               currentUserId={currentUserId}
-              acceptPending={acceptMutation.isPending}
-              deletePending={deleteAnswerMutation.isPending}
+              acceptPending={false}
+              deletePending={false}
               page={page}
               totalPages={totalPages}
               hasNext={Boolean(answersQuery.data?.hasNext)}
-              onAccept={(answerId) => acceptMutation.mutate(answerId)}
-              onClearAccepted={() => acceptMutation.mutate(null)}
+              onAccept={(answerId) => {
+                if (thread) {
+                  toggleAcceptedAnswer(thread, answerId);
+                }
+              }}
+              onClearAccepted={() => {
+                if (thread) {
+                  toggleAcceptedAnswer(thread, null);
+                }
+              }}
               onEdit={(target) => {
                 setEditingAnswer(target);
                 setAnswerText(target.content);
