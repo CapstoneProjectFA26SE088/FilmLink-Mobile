@@ -92,7 +92,7 @@ function PostAuthorHeader({
 
 function PostActionRow({
   post,
-  isLikePending,
+  isLikePending: _isLikePending,
   isDeletePending,
   onToggleLike,
   onOpenComments,
@@ -117,7 +117,7 @@ function PostActionRow({
           label={`${post.likeCount}`}
           size="sm"
           variant={post.likedByMe ? 'primary' : 'outline'}
-          disabled={isLikePending || post.status !== 'VISIBLE'}
+          disabled={post.status !== 'VISIBLE'}
           icon={
             <Icon
               name={post.likedByMe ? 'heart' : 'heart-outline'}

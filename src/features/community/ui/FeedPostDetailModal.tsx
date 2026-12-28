@@ -47,14 +47,17 @@ function FeedPostDetailBody({
 
   const safePostId = postId ?? 0;
 
-  const { detailQuery, commentsQuery, likeMutation, addCommentMutation, deleteCommentMutation } =
+  const { detailQuery, commentsQuery, toggleLike, addCommentMutation, deleteCommentMutation } =
     useFeedPostDetailQueries({
       postId: safePostId,
       initialPost,
       page,
-      onCommentCreated: () => {
+      onCommentStarted: () => {
         setCommentText('');
         setCommentError(null);
+      },
+      onCommentRestore: (content) => {
+        setCommentText((prev) => (prev.trim().length === 0 ? content : prev));
       },
       onActionError: setActionError,
     });
@@ -69,7 +72,7 @@ function FeedPostDetailBody({
       setActionError('Vui lòng đăng nhập để thả tim bài viết.');
       return;
     }
-    likeMutation.mutate(post);
+    toggleLike(post);
   };
 
   const handleSendComment = () => {
@@ -126,7 +129,7 @@ function FeedPostDetailBody({
           {post ? (
             <PostSummarySection
               post={post}
-              isLikePending={likeMutation.isPending}
+              isLikePending={false}
               onToggleLike={handleToggleLike}
               onReportPost={() =>
                 setReportTarget({
@@ -156,7 +159,7 @@ function FeedPostDetailBody({
               page={page}
               totalPages={commentsQuery.data?.totalPages ?? 0}
               hasNext={Boolean(commentsQuery.data?.hasNext)}
-              isDeleting={deleteCommentMutation.isPending}
+              isDeleting={false}
               onDelete={(commentId) => deleteCommentMutation.mutate(commentId)}
               onReport={(target) =>
                 setReportTarget({

@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 import type { FeedCommentResponse, FeedPostResponse } from '@/shared/api';
-import { formatDateTimeVn } from '@/shared/lib';
+import { formatDateTimeVn, isOptimisticId } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
 import {
   Alert,
@@ -37,9 +37,14 @@ export function CommentRow({
 }) {
   const { palette } = useTheme();
   const roleBadge = getRoleBadgeMeta(comment.author.role);
+  const isOptimistic = isOptimisticId(comment.id);
 
   return (
-    <Card testID={`community.comment.card.${comment.id}`} tone="muted" className="p-3">
+    <Card
+      testID={`community.comment.card.${comment.id}`}
+      tone="muted"
+      className={isOptimistic ? 'p-3 opacity-75' : 'p-3'}
+    >
       <VStack gap="xs">
         <HStack justify="between" align="center" gap="sm">
           <HStack align="center" gap="xs" className="min-w-0 flex-1">
@@ -67,29 +72,31 @@ export function CommentRow({
                 {roleBadge ? <Badge label={roleBadge.label} tone={roleBadge.tone} /> : null}
               </HStack>
               <Text variant="caption" tone="muted">
-                {formatDateTimeVn(comment.createdAt)}
+                {isOptimistic ? 'Đang gửi...' : formatDateTimeVn(comment.createdAt)}
               </Text>
             </VStack>
           </HStack>
 
-          {comment.deletable ? (
-            <Button
-              testID={`community.comment.delete.${comment.id}`}
-              label="Xóa"
-              size="sm"
-              variant="ghost"
-              disabled={isDeleting}
-              onPress={() => onDelete(comment.id)}
-            />
-          ) : (
-            <Button
-              testID={`community.comment.report.${comment.id}`}
-              label="Báo cáo"
-              size="sm"
-              variant="ghost"
-              onPress={() => onReport(comment)}
-            />
-          )}
+          {!isOptimistic ? (
+            comment.deletable ? (
+              <Button
+                testID={`community.comment.delete.${comment.id}`}
+                label="Xóa"
+                size="sm"
+                variant="ghost"
+                disabled={isDeleting}
+                onPress={() => onDelete(comment.id)}
+              />
+            ) : (
+              <Button
+                testID={`community.comment.report.${comment.id}`}
+                label="Báo cáo"
+                size="sm"
+                variant="ghost"
+                onPress={() => onReport(comment)}
+              />
+            )
+          ) : null}
         </HStack>
         <Text variant="body">{comment.content}</Text>
       </VStack>
@@ -99,7 +106,7 @@ export function CommentRow({
 
 export function PostSummarySection({
   post,
-  isLikePending,
+  isLikePending: _isLikePending,
   onToggleLike,
   onReportPost,
   onOpenAuthorProfile,
@@ -132,7 +139,6 @@ export function PostSummarySection({
             label={`${post.likedByMe ? 'Đã thích' : 'Thích'} (${post.likeCount})`}
             size="sm"
             variant={post.likedByMe ? 'primary' : 'outline'}
-            disabled={isLikePending}
             icon={
               <Icon
                 name={post.likedByMe ? 'heart' : 'heart-outline'}

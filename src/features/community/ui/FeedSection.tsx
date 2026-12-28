@@ -27,6 +27,7 @@ import {
   GUEST_FEED_FILTER_OPTIONS,
   mapCommunityApiError,
 } from '../model/community';
+import { useFeedLikeController } from '../queries/useFeedLikeController';
 import { FeedPostCard } from './FeedPostCard';
 import { FeedPostComposerModal } from './FeedPostComposerModal';
 import { FeedPostDetailModal } from './FeedPostDetailModal';
@@ -212,15 +213,7 @@ export function FeedSection() {
 
   const activeQuery = isMineMode ? myFeedQuery : publicFeedQuery;
 
-  const likeMutation = useMutation({
-    mutationFn: (post: FeedPostResponse) =>
-      post.likedByMe ? filmLinkApi.unlikeFeedPost(post.id) : filmLinkApi.likeFeedPost(post.id),
-    onSuccess: async () => {
-      setActionError(null);
-      await queryClient.invalidateQueries({ queryKey: filmLinkQueryKeys.community.all });
-    },
-    onError: (error) => setActionError(mapCommunityApiError(error)),
-  });
+  const { toggleLike } = useFeedLikeController({ onError: setActionError });
 
   const deleteMutation = useMutation({
     mutationFn: (postId: number) => filmLinkApi.deleteFeedPost(postId),
@@ -236,7 +229,7 @@ export function FeedSection() {
       setActionError('Vui lòng đăng nhập tài khoản FilmLink để thả tim bài viết.');
       return;
     }
-    likeMutation.mutate(post);
+    toggleLike(post);
   };
 
   const handleOpenCreate = () => {
@@ -290,7 +283,7 @@ export function FeedSection() {
         page={page}
         totalPages={activeQuery.data?.totalPages ?? 0}
         hasNext={Boolean(activeQuery.data?.hasNext)}
-        pendingLikeId={likeMutation.isPending ? (likeMutation.variables?.id ?? null) : null}
+        pendingLikeId={null}
         pendingDeleteId={deleteMutation.isPending ? (deleteMutation.variables ?? null) : null}
         onOpenCreate={handleOpenCreate}
         onToggleLike={handleToggleLike}
