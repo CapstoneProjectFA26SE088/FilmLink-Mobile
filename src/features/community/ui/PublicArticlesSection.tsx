@@ -126,14 +126,14 @@ export function PublicArticlesSection() {
                   </Text>
 
                   <HStack justify="between" align="center" gap="sm" className="pt-1">
-                    <Text
-                      variant="caption"
-                      tone="muted"
-                      className="min-w-0 flex-1"
-                      numberOfLines={1}
-                    >
-                      {article.author.displayName} · {formatDateVn(article.createdAt)}
-                    </Text>
+                    <VStack gap="none" className="min-w-0 flex-1">
+                      <Text variant="caption" tone="muted" numberOfLines={1}>
+                        {article.author.displayName}
+                      </Text>
+                      <Text variant="caption" tone="muted">
+                        {formatDateVn(article.createdAt)}
+                      </Text>
+                    </VStack>
                     <Button
                       testID={`community.articles.read.${article.id}`}
                       label="Đọc bài"

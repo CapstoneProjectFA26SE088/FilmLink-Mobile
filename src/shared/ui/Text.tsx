@@ -48,6 +48,8 @@ export type TextProps = {
   readonly className?: string;
   readonly testID?: string;
   readonly numberOfLines?: number;
+  readonly adjustsFontSizeToFit?: boolean;
+  readonly minimumFontScale?: number;
   readonly selectable?: boolean;
   readonly accessibilityRole?: 'header' | 'text' | 'alert';
 };
@@ -61,6 +63,8 @@ export function Text({
   className,
   testID,
   numberOfLines,
+  adjustsFontSizeToFit,
+  minimumFontScale,
   selectable,
   accessibilityRole = 'text',
 }: TextProps) {
@@ -92,6 +96,8 @@ export function Text({
     <NativeText
       testID={testID}
       numberOfLines={numberOfLines}
+      adjustsFontSizeToFit={adjustsFontSizeToFit}
+      minimumFontScale={minimumFontScale}
       selectable={selectable}
       accessibilityRole={accessibilityRole}
       className={cn(variantClass[variant], className)}

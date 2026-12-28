@@ -10,8 +10,59 @@ import {
   type ExpertArticleEditorState,
 } from './ExpertArticleCards';
 
+function ExpertArticlesEmptyState({
+  hasHiddenRemoved,
+  onCreate,
+}: {
+  readonly hasHiddenRemoved: boolean;
+  readonly onCreate: () => void;
+}) {
+  return (
+    <EmptyState
+      testID="expert.articles.empty"
+      actionTestID="expert.articles.empty-create"
+      title={
+        hasHiddenRemoved ? 'Không có bài viết đang hiển thị' : 'Chưa có bài viết chuyên môn nào'
+      }
+      description={
+        hasHiddenRemoved
+          ? 'Tất cả bài viết trên trang này đang ở trạng thái Đã gỡ.'
+          : 'Xuất bản bài viết kỹ thuật analog và gửi duyệt vào Knowledge Base cho cộng đồng FilmLink.'
+      }
+      actionLabel="Viết bài viết đầu tiên"
+      onAction={onCreate}
+    />
+  );
+}
+
+function RemovedArticlesToggle({
+  removedCount,
+  showRemoved,
+  onToggle,
+}: {
+  readonly removedCount: number;
+  readonly showRemoved: boolean;
+  readonly onToggle: () => void;
+}) {
+  if (removedCount === 0) {
+    return null;
+  }
+  return (
+    <HStack justify="end">
+      <Button
+        testID="expert.articles.toggle-removed"
+        label={showRemoved ? 'Ẩn bài đã gỡ' : `Xem bài đã gỡ (${removedCount})`}
+        variant="ghost"
+        size="sm"
+        onPress={onToggle}
+      />
+    </HStack>
+  );
+}
+
 export function ExpertArticlesSection() {
   const [page, setPage] = useState(0);
+  const [showRemoved, setShowRemoved] = useState(false);
   const [editor, setEditor] = useState<ExpertArticleEditorState | null>(null);
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<ExpertArticleCategory>('TUTORIAL');
@@ -139,6 +190,10 @@ export function ExpertArticlesSection() {
 
   const articlesPage = articlesQuery.data;
   const articles = articlesPage?.content ?? [];
+  const removedCount = articles.filter((article) => article.status === 'REMOVED').length;
+  const visibleArticles = showRemoved
+    ? articles
+    : articles.filter((article) => article.status !== 'REMOVED');
 
   return (
     <VStack gap="md">
@@ -243,18 +298,20 @@ export function ExpertArticlesSection() {
         </Card>
       ) : null}
 
-      {!articlesQuery.isLoading && !articlesQuery.isError && articles.length === 0 ? (
-        <EmptyState
-          testID="expert.articles.empty"
-          actionTestID="expert.articles.empty-create"
-          title="Chưa có bài viết chuyên môn nào"
-          description="Xuất bản bài viết kỹ thuật analog và gửi duyệt vào Knowledge Base cho cộng đồng FilmLink."
-          actionLabel="Viết bài viết đầu tiên"
-          onAction={handleOpenCreate}
+      {!articlesQuery.isLoading && !articlesQuery.isError && visibleArticles.length === 0 ? (
+        <ExpertArticlesEmptyState
+          hasHiddenRemoved={removedCount > 0 && !showRemoved}
+          onCreate={handleOpenCreate}
         />
       ) : null}
 
-      {articles.map((article) => (
+      <RemovedArticlesToggle
+        removedCount={removedCount}
+        showRemoved={showRemoved}
+        onToggle={() => setShowRemoved((prev) => !prev)}
+      />
+
+      {visibleArticles.map((article) => (
         <ExpertArticleCard
           key={article.id}
           article={article}

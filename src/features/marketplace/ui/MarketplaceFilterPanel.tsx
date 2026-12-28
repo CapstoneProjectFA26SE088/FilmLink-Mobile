@@ -139,7 +139,7 @@ export function MarketplaceFilterPanel({
       <HStack gap="xs" align="center">
         <Input
           testID="marketplace.search"
-          placeholder="Tìm theo tên máy, ống kính hoặc Film Lab..."
+          placeholder="Tìm máy ảnh, ống kính, Lab..."
           value={searchKeyword}
           onChangeText={onChangeSearch}
           icon={<Icon name="search-outline" size="sm" tone="muted" />}

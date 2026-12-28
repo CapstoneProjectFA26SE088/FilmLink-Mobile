@@ -1,8 +1,10 @@
 import { Image as ExpoImage } from 'expo-image';
 import { cssInterop } from 'nativewind';
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { cn, isAllowedMediaUri } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
+import { Icon } from './Icon';
 
 cssInterop(ExpoImage, { className: 'style' });
 
@@ -34,19 +36,32 @@ export function MediaImage({
   onPress,
 }: MediaImageProps) {
   const { palette } = useTheme();
+  const [failedUri, setFailedUri] = useState<string | null>(null);
   const resolvedClassName = resolveMediaClassName(className);
+  const hasError = failedUri === uri;
   if (!isAllowedMediaUri(uri)) {
     return (
       <View
         testID={testID}
         accessibilityLabel={accessibilityLabel}
-        className={resolvedClassName}
+        className={cn(resolvedClassName, 'items-center justify-center')}
         style={{ backgroundColor: palette.surfaceMuted }}
-      />
+      >
+        <Icon name="image-outline" size="lg" tone="muted" />
+      </View>
     );
   }
 
-  const imageNode = (
+  const imageNode = hasError ? (
+    <View
+      testID={testID}
+      accessibilityLabel={accessibilityLabel}
+      className={cn(resolvedClassName, 'items-center justify-center')}
+      style={{ backgroundColor: palette.surfaceMuted }}
+    >
+      <Icon name="image-outline" size="lg" tone="muted" />
+    </View>
+  ) : (
     <ExpoImage
       testID={testID}
       source={{ uri }}
@@ -54,7 +69,10 @@ export function MediaImage({
       contentFit={resizeMode}
       cachePolicy="memory-disk"
       transition={150}
-      onError={onError}
+      onError={() => {
+        setFailedUri(uri);
+        onError?.();
+      }}
       className={resolvedClassName}
       style={{ backgroundColor: palette.surfaceMuted }}
     />

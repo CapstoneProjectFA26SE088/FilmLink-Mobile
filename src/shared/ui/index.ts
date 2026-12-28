@@ -107,7 +107,13 @@ export {
   type SkeletonListVariant,
   type SkeletonProps,
 } from './Skeleton';
-export { HStack, type StackProps, VStack } from './Stack';
+export {
+  HorizontalScroll,
+  type HorizontalScrollProps,
+  HStack,
+  type StackProps,
+  VStack,
+} from './Stack';
 export { StepProgressBar, type StepProgressBarProps } from './StepProgressBar';
 export { Text, type TextProps, type TextTone, type TextVariant } from './Text';
 export { ToggleSwitch, type ToggleSwitchProps } from './ToggleSwitch';

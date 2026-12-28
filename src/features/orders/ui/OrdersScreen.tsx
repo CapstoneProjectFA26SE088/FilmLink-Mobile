@@ -9,7 +9,7 @@ import { authStore } from '@/shared/domain';
 import { useRefreshOnFocus, useScreenIsFocused } from '@/shared/hooks';
 import { useStore } from '@/shared/lib';
 import { type VirtualizedListRef, VirtualizedScreenList } from '@/shared/ui';
-import { MyComplaintsModal, MyReviewsModal } from '@/shared/widgets';
+import { MyComplaintsModal, MyReviewsModal, MyTransactionsModal } from '@/shared/widgets';
 import {
   countOrdersByTab,
   filterOrdersByTab,
@@ -35,6 +35,7 @@ export function OrdersScreen() {
   const [hasOpenedArchive, setHasOpenedArchive] = useState(false);
   const [myReviewsOpen, setMyReviewsOpen] = useState(false);
   const [myComplaintsOpen, setMyComplaintsOpen] = useState(false);
+  const [myTransactionsOpen, setMyTransactionsOpen] = useState(false);
 
   const isFocused = useScreenIsFocused();
   const listRef = useRef<VirtualizedListRef<OrdersListRow> | null>(null);
@@ -126,10 +127,12 @@ export function OrdersScreen() {
         ListHeaderComponent={
           <OrdersListHeader
             counts={counts}
+            archiveCount={archiveTotal}
             filterTab={filterTab}
             onChangeTab={handleChangeTab}
             onOpenMyReviews={() => setMyReviewsOpen(true)}
             onOpenMyComplaints={() => setMyComplaintsOpen(true)}
+            onOpenMyTransactions={() => setMyTransactionsOpen(true)}
             isArchiveTab={isArchiveTab}
             isLoading={activeLoading}
             error={activeError}
@@ -165,6 +168,9 @@ export function OrdersScreen() {
       {myReviewsOpen ? <MyReviewsModal visible onClose={() => setMyReviewsOpen(false)} /> : null}
       {myComplaintsOpen ? (
         <MyComplaintsModal visible onClose={() => setMyComplaintsOpen(false)} />
+      ) : null}
+      {myTransactionsOpen ? (
+        <MyTransactionsModal visible onClose={() => setMyTransactionsOpen(false)} />
       ) : null}
     </>
   );

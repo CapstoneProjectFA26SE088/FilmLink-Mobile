@@ -19,7 +19,6 @@ import {
   type GeocodeResponse,
   GeocodeResponseSchema,
   type LabPrintPriceTierResponse,
-  LabPrintPriceTierResponseSchema,
   type LabRecommendationCriteriaResponse,
   LabRecommendationCriteriaResponseSchema,
   type LabRecommendationParams,
@@ -54,7 +53,6 @@ const FilmProcessListSchema = z.array(FilmProcessResponseSchema);
 const ServiceTypeListSchema = z.array(ServiceTypeResponseSchema);
 const FilmStockListSchema = z.array(FilmStockResponseSchema);
 const PrintSizeListSchema = z.array(PrintSizeResponseSchema);
-const LabPrintPriceTierListSchema = z.array(LabPrintPriceTierResponseSchema);
 
 export type CatalogsLabsApi = {
   readonly fetchFilmFormats: () => Promise<readonly FilmFormatResponse[]>;
@@ -164,12 +162,19 @@ export function createCatalogsLabsApi(client: HttpClient): CatalogsLabsApi {
     },
     fetchLabRecommendationCriteria: () =>
       client.get('/ai/lab-recommendations/criteria', LabRecommendationCriteriaResponseSchema),
-    fetchPrintSizes: () => client.get('/public/print-sizes', PrintSizeListSchema, { auth: false }),
-    fetchLabPrintPrices: (labId) => {
+    fetchPrintSizes: () => client.get('/print-sizes', PrintSizeListSchema, { auth: false }),
+    fetchLabPrintPrices: async (labId) => {
       const id = PositiveIdSchema.parse(labId);
-      return client.get(`/public/film-labs/${id}/print-prices`, LabPrintPriceTierListSchema, {
+      const lab = await client.get(`/public/film-labs/${id}`, PublicFilmLabResponseSchema, {
         auth: false,
       });
+      return lab.printPrices.flatMap((size) =>
+        size.tiers.map((tier) => ({
+          printSizeId: size.printSizeId,
+          minQuantity: tier.minQuantity,
+          unitPriceVnd: tier.unitPriceVnd,
+        })),
+      );
     },
     fetchActivePrintSizes: () => client.get('/print-sizes', PrintSizeListSchema, { auth: false }),
   };

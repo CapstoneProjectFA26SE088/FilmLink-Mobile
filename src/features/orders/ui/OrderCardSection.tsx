@@ -76,20 +76,20 @@ export const OrderCardSection = memo(function OrderCardSection({
       onPress={() => onPress(order.id)}
     >
       <VStack gap="sm">
-        <HStack justify="between" align="center" gap="sm">
-          <VStack gap="none" className="flex-1 min-w-0">
-            <Text variant="heading" mono>
+        <VStack gap="xs">
+          <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+            <Text variant="heading" mono numberOfLines={1} className="shrink">
               {order.orderCode}
             </Text>
-            <Text variant="caption" tone="muted">
-              {order.labName ?? 'Phòng Lab đối tác'} · {formatOrderItemsSummary(order)}
-            </Text>
-          </VStack>
-          <Badge
-            label={SERVICE_ORDER_STATUS_LABELS[order.status]}
-            tone={resolveStatusBadgeTone(order.status)}
-          />
-        </HStack>
+            <Badge
+              label={SERVICE_ORDER_STATUS_LABELS[order.status]}
+              tone={resolveStatusBadgeTone(order.status)}
+            />
+          </HStack>
+          <Text variant="caption" tone="muted">
+            {order.labName ?? 'Phòng Lab đối tác'} · {formatOrderItemsSummary(order)}
+          </Text>
+        </VStack>
 
         <HStack justify="between" align="center" gap="xs" className="flex-wrap">
           <Text variant="secondary" className="flex-1 min-w-0" numberOfLines={1}>

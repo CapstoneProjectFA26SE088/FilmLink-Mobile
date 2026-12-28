@@ -318,7 +318,7 @@ export function PhoneInput({
             }
           }}
           hitSlop={6}
-          className="mr-2.5 flex-row items-center gap-1 border-r pr-2.5"
+          className="mr-2.5 min-h-10 flex-row items-center gap-1 border-r pr-2.5"
           style={{ borderRightColor: palette.borderStrong }}
         >
           <Text variant="caption" tone={disabled ? 'muted' : 'default'} tabularNums>

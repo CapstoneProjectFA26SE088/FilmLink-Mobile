@@ -14,6 +14,7 @@ import {
 } from '../model/orders';
 import { OrderCancelSection, OrderScheduleChangeSection } from './OrderCancelScheduleSections';
 import { formatOrderItemsSummary, resolveStatusBadgeTone } from './OrderCardSection';
+import { OrderPayAtLabSection } from './OrderPayAtLabSection';
 import {
   OrderConfirmReceiptSection,
   OrderLiveSyncBanner,
@@ -53,7 +54,13 @@ export function OrderDetailHeader({
           onPress={() => router.back()}
         />
         <VStack gap="none" className="flex-1 min-w-0">
-          <Text variant="title" numberOfLines={1}>
+          <Text
+            variant="heading"
+            mono
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.85}
+          >
             {title}
           </Text>
           <Text variant="caption" tone="muted" numberOfLines={1}>
@@ -137,20 +144,20 @@ export function OrderDetailSummaryCard({
   return (
     <Card tone="hero">
       <VStack gap="sm">
-        <HStack justify="between" align="center" gap="sm">
-          <VStack gap="none" className="flex-1 min-w-0">
-            <Text variant="heading" mono>
+        <VStack gap="xs">
+          <HStack justify="between" align="center" gap="xs" className="flex-wrap">
+            <Text variant="heading" mono numberOfLines={1} className="shrink">
               {detail.orderCode}
             </Text>
-            <Text variant="caption" tone="muted">
-              {detail.lab?.labName ?? 'Phòng Lab đối tác'} · {itemsLabel}
-            </Text>
-          </VStack>
-          <Badge
-            label={SERVICE_ORDER_STATUS_LABELS[detail.status]}
-            tone={resolveStatusBadgeTone(detail.status)}
-          />
-        </HStack>
+            <Badge
+              label={SERVICE_ORDER_STATUS_LABELS[detail.status]}
+              tone={resolveStatusBadgeTone(detail.status)}
+            />
+          </HStack>
+          <Text variant="caption" tone="muted">
+            {detail.lab?.labName ?? 'Phòng Lab đối tác'} · {itemsLabel}
+          </Text>
+        </VStack>
 
         {labAddress ? (
           <Text variant="caption" tone="secondary">
@@ -231,6 +238,10 @@ export function OrderDetailActionsCard({
           onPaymentNotice={onPaymentNotice}
           onStartSettlementPoll={onStartSettlementPoll}
         />
+      ) : null}
+
+      {detail.payAtLabCollection ? (
+        <OrderPayAtLabSection orderId={detail.id} collection={detail.payAtLabCollection} />
       ) : null}
 
       {canConfirmReceiptOrder(detail.status) ? (

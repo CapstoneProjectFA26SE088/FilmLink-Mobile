@@ -131,9 +131,7 @@ export function ProvinceAutocompleteField({
         }}
         onFocus={() => setIsOpen(true)}
         placeholder={
-          selectedProvince
-            ? 'Đổi tỉnh/thành khác...'
-            : 'Nhập tên tỉnh/thành (hỗ trợ tên cũ trước sáp nhập)...'
+          selectedProvince ? 'Đổi tỉnh/thành khác...' : 'Nhập tỉnh/thành (gồm tên cũ)...'
         }
         icon={<Icon name="location-outline" size="sm" tone="muted" />}
       />
