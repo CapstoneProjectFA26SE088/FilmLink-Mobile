@@ -39,7 +39,14 @@ export function PermissionRationaleModal({
   const isBlocked = mode === 'blocked';
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      statusBarTranslucent
+      navigationBarTranslucent
+      animationType="fade"
+      onRequestClose={onClose}
+    >
       <View className="flex-1 items-center justify-center px-5">
         <View className="absolute inset-0 opacity-50" style={{ backgroundColor: palette.ink }} />
         <Card testID="permission.rationale.modal" className="w-full max-w-md p-5">

@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Modal, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View } from 'react-native';
 import { useTheme } from '@/shared/theme';
 import { Button } from './Button';
+import { FullScreenModal } from './FullScreenModal';
 import { IconButton } from './IconButton';
 import { MediaImage } from './MediaImage';
 import { HStack, VStack } from './Stack';
@@ -38,7 +38,6 @@ function ImageLightboxContent({
   testIDPrefix,
 }: Omit<ImageLightboxModalProps, 'visible'> & { readonly testIDPrefix: string }) {
   const { palette } = useTheme();
-  const insets = useSafeAreaInsets();
   const [activeIndex, setActiveIndex] = useState(() => clampIndex(initialIndex, items.length));
 
   const safeIndex = clampIndex(activeIndex, items.length);
@@ -48,19 +47,13 @@ function ImageLightboxContent({
   }
 
   return (
-    <View
+    <FullScreenModal
+      visible
+      animationType="fade"
+      onClose={onClose}
       testID={`${testIDPrefix}.modal`}
-      className="flex-1"
-      style={{
-        backgroundColor: palette.background,
-        paddingTop: insets.top,
-        paddingBottom: insets.bottom,
-      }}
-    >
-      <View
-        className="border-b px-4 py-3"
-        style={{ borderColor: palette.border, backgroundColor: palette.surface }}
-      >
+      padBottom
+      header={
         <HStack justify="between" align="center" gap="sm">
           <VStack gap="none" className="flex-1 min-w-0">
             {title ? (
@@ -79,8 +72,8 @@ function ImageLightboxContent({
             onPress={onClose}
           />
         </HStack>
-      </View>
-
+      }
+    >
       <View className="flex-1 items-center justify-center px-4 py-3">
         <MediaImage
           testID={`${testIDPrefix}.image`}
@@ -132,7 +125,7 @@ function ImageLightboxContent({
           </VStack>
         </View>
       ) : null}
-    </View>
+    </FullScreenModal>
   );
 }
 
@@ -149,21 +142,13 @@ export function ImageLightboxModal({
   }
 
   return (
-    <Modal
-      visible
-      animationType="fade"
-      presentationStyle="fullScreen"
-      transparent={false}
-      onRequestClose={onClose}
-    >
-      <ImageLightboxContent
-        key={String(initialIndex)}
-        items={items}
-        initialIndex={initialIndex}
-        title={title}
-        onClose={onClose}
-        testIDPrefix={testIDPrefix}
-      />
-    </Modal>
+    <ImageLightboxContent
+      key={String(initialIndex)}
+      items={items}
+      initialIndex={initialIndex}
+      title={title}
+      onClose={onClose}
+      testIDPrefix={testIDPrefix}
+    />
   );
 }

@@ -93,7 +93,14 @@ function CountryPickerModal({
   }
 
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+    <Modal
+      visible
+      transparent
+      statusBarTranslucent
+      navigationBarTranslucent
+      animationType="slide"
+      onRequestClose={onClose}
+    >
       <View
         testID={`${testID}.modal`}
         className="flex-1 justify-end"

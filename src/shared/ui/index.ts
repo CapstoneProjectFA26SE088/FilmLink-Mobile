@@ -44,6 +44,7 @@ export {
   type FilterChipOption,
 } from './FilterChipGroup';
 export { FilterTriggerButton, type FilterTriggerButtonProps } from './FilterTriggerButton';
+export { FullScreenModal, type FullScreenModalProps } from './FullScreenModal';
 export {
   Icon,
   type IconName,
