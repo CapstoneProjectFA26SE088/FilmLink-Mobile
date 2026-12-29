@@ -334,28 +334,22 @@ export function DetailModalHeader({
   readonly post: FeedPostResponse | null;
   readonly onClose: () => void;
 }) {
-  const { palette } = useTheme();
   return (
-    <View
-      className="border-b px-4 py-3"
-      style={{ borderColor: palette.border, backgroundColor: palette.surface }}
-    >
-      <HStack justify="between" align="center" gap="sm">
-        <VStack gap="none" className="min-w-0 flex-1">
-          <Text variant="heading">Chi tiết bài đăng</Text>
-          {post ? (
-            <Text variant="caption" tone="muted" numberOfLines={1}>
-              {post.author.displayName} · {post.commentCount} bình luận
-            </Text>
-          ) : null}
-        </VStack>
-        <IconButton
-          testID="community.post-detail.close"
-          icon="close-outline"
-          accessibilityLabel="Đóng chi tiết bài đăng"
-          onPress={onClose}
-        />
-      </HStack>
-    </View>
+    <HStack justify="between" align="center" gap="sm">
+      <VStack gap="none" className="min-w-0 flex-1">
+        <Text variant="heading">Chi tiết bài đăng</Text>
+        {post ? (
+          <Text variant="caption" tone="muted" numberOfLines={1}>
+            {post.author.displayName} · {post.commentCount} bình luận
+          </Text>
+        ) : null}
+      </VStack>
+      <IconButton
+        testID="community.post-detail.close"
+        icon="close-outline"
+        accessibilityLabel="Đóng chi tiết bài đăng"
+        onPress={onClose}
+      />
+    </HStack>
   );
 }

@@ -1,12 +1,11 @@
 import { type Href, router } from 'expo-router';
 import { useState } from 'react';
-import { Modal, ScrollView, View } from 'react-native';
+import { ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { FeedPostResponse } from '@/shared/api';
 import { authStore, type ReportableContentType } from '@/shared/domain';
 import { useStore } from '@/shared/lib';
-import { useTheme } from '@/shared/theme';
-import { Alert, Card, Text, VStack } from '@/shared/ui';
+import { Alert, Card, FullScreenModal, Text, VStack } from '@/shared/ui';
 import { ReportContentModal } from '@/shared/widgets';
 import { mapCommunityApiError, validateFeedCommentDraft } from '../model/community';
 import { useFeedPostDetailQueries } from '../queries/useFeedPostDetailQueries';
@@ -35,7 +34,6 @@ function FeedPostDetailBody({
   initialPost,
   onClose,
 }: Omit<FeedPostDetailModalProps, 'visible'>) {
-  const { palette } = useTheme();
   const insets = useSafeAreaInsets();
   const isAuthenticated = useStore(authStore, (state) => state.isAuthenticated);
 
@@ -90,13 +88,13 @@ function FeedPostDetailBody({
   };
 
   return (
-    <View
+    <FullScreenModal
+      visible
+      onClose={onClose}
       testID="community.post-detail.container"
-      className="flex-1"
-      style={{ backgroundColor: palette.background, paddingTop: insets.top }}
+      keyboardAvoiding
+      header={<DetailModalHeader post={post} onClose={onClose} />}
     >
-      <DetailModalHeader post={post} onClose={onClose} />
-
       <ScrollView
         className="flex-1 px-4 py-4"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
@@ -198,7 +196,7 @@ function FeedPostDetailBody({
         targetSummary={reportTarget?.summary ?? null}
         onClose={() => setReportTarget(null)}
       />
-    </View>
+    </FullScreenModal>
   );
 }
 
@@ -208,11 +206,8 @@ export function FeedPostDetailModal({
   initialPost,
   onClose,
 }: FeedPostDetailModalProps) {
-  return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      {visible ? (
-        <FeedPostDetailBody postId={postId} initialPost={initialPost} onClose={onClose} />
-      ) : null}
-    </Modal>
-  );
+  if (!visible) {
+    return null;
+  }
+  return <FeedPostDetailBody postId={postId} initialPost={initialPost} onClose={onClose} />;
 }

@@ -1,7 +1,5 @@
-import { View } from 'react-native';
 import type { FilmStockResponse } from '@/shared/api';
 import type { PickedNegativeAsset } from '@/shared/lib';
-import { useTheme } from '@/shared/theme';
 import {
   Alert,
   Badge,
@@ -197,26 +195,20 @@ export function ComposerHeader({
   readonly isEditing: boolean;
   readonly onClose: () => void;
 }) {
-  const { palette } = useTheme();
   return (
-    <View
-      className="border-b px-4 py-3"
-      style={{ borderColor: palette.border, backgroundColor: palette.surface }}
-    >
-      <HStack justify="between" align="center" gap="sm">
-        <VStack gap="none" className="min-w-0 flex-1">
-          <Text variant="heading">{isEditing ? 'Chỉnh sửa bài đăng' : 'Đăng ảnh mới'}</Text>
-          <Text variant="caption" tone="muted">
-            {isEditing ? 'Cập nhật chú thích và thông số chụp' : 'Chia sẻ 1–10 ảnh JPEG/PNG'}
-          </Text>
-        </VStack>
-        <IconButton
-          testID="community.composer.close"
-          icon="close-outline"
-          accessibilityLabel="Đóng biểu mẫu bài đăng"
-          onPress={onClose}
-        />
-      </HStack>
-    </View>
+    <HStack justify="between" align="center" gap="sm">
+      <VStack gap="none" className="min-w-0 flex-1">
+        <Text variant="heading">{isEditing ? 'Chỉnh sửa bài đăng' : 'Đăng ảnh mới'}</Text>
+        <Text variant="caption" tone="muted">
+          {isEditing ? 'Cập nhật chú thích và thông số chụp' : 'Chia sẻ 1–10 ảnh JPEG/PNG'}
+        </Text>
+      </VStack>
+      <IconButton
+        testID="community.composer.close"
+        icon="close-outline"
+        accessibilityLabel="Đóng biểu mẫu bài đăng"
+        onPress={onClose}
+      />
+    </HStack>
   );
 }

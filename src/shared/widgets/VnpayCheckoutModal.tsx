@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Platform, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, Platform, View } from 'react-native';
 import { WebView, type WebViewNavigation } from 'react-native-webview';
 import type { PaymentReturnResponse } from '@/shared/api';
 import { env } from '@/shared/config';
@@ -16,7 +15,18 @@ import {
   sanitizeVnpayCheckoutUrl,
 } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
-import { Alert, Badge, Button, Card, HStack, Icon, IconButton, Text, VStack } from '@/shared/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  FullScreenModal,
+  HStack,
+  Icon,
+  IconButton,
+  Text,
+  VStack,
+} from '@/shared/ui';
 
 export type VnpayCheckoutModalProps = {
   readonly visible: boolean;
@@ -43,27 +53,21 @@ function VnpayModalHeader({
   readonly title: string;
   readonly onClose: () => void;
 }) {
-  const { palette } = useTheme();
   return (
-    <View
-      className="border-b px-4 py-3"
-      style={{ borderColor: palette.border, backgroundColor: palette.surface }}
-    >
-      <HStack justify="between" align="center">
-        <VStack gap="none" className="flex-1">
-          <Text variant="heading">{title}</Text>
-          <Text variant="caption" tone="muted">
-            Cổng thanh toán VNPay Sandbox
-          </Text>
-        </VStack>
-        <IconButton
-          testID="vnpay.close"
-          icon="close-outline"
-          accessibilityLabel="Đóng cổng thanh toán VNPay"
-          onPress={onClose}
-        />
-      </HStack>
-    </View>
+    <HStack justify="between" align="center">
+      <VStack gap="none" className="flex-1">
+        <Text variant="heading">{title}</Text>
+        <Text variant="caption" tone="muted">
+          Cổng thanh toán VNPay Sandbox
+        </Text>
+      </VStack>
+      <IconButton
+        testID="vnpay.close"
+        icon="close-outline"
+        accessibilityLabel="Đóng cổng thanh toán VNPay"
+        onPress={onClose}
+      />
+    </HStack>
   );
 }
 
@@ -383,8 +387,6 @@ function VnpayCheckoutContent({
   readonly onRefreshStatus?: () => Promise<void>;
   readonly onClose: () => void;
 }) {
-  const { palette } = useTheme();
-  const insets = useSafeAreaInsets();
   const [phase, setPhase] = useState<CheckoutPhase>({ kind: 'checkout' });
   const [isRefreshing, setIsRefreshing] = useState(false);
   const interceptedUrlRef = useRef<string | null>(null);
@@ -445,16 +447,14 @@ function VnpayCheckoutContent({
   };
 
   return (
-    <View
+    <FullScreenModal
+      visible
+      onClose={onClose}
       testID="vnpay.modal"
-      className="flex-1"
-      style={{
-        backgroundColor: palette.background,
-        paddingTop: insets.top,
-        paddingBottom: insets.bottom,
-      }}
+      padBottom
+      keyboardAvoiding
+      header={<VnpayModalHeader title={title} onClose={onClose} />}
     >
-      <VnpayModalHeader title={title} onClose={onClose} />
       <VnpayCheckoutBody
         phase={phase}
         paymentUrl={paymentUrl}
@@ -473,7 +473,7 @@ function VnpayCheckoutContent({
         onManualRefresh={() => void handleManualRefresh()}
         onClose={onClose}
       />
-    </View>
+    </FullScreenModal>
   );
 }
 
@@ -493,18 +493,16 @@ export function VnpayCheckoutModal({
   }
 
   return (
-    <Modal visible animationType="slide" onRequestClose={onClose}>
-      <VnpayCheckoutContent
-        key={paymentUrl}
-        paymentUrl={paymentUrl}
-        trustedReturnOrigin={trustedReturnOrigin}
-        title={title}
-        isSandboxSpike={isSandboxSpike}
-        onVerifyReturn={onVerifyReturn}
-        onCompleted={onCompleted}
-        onRefreshStatus={onRefreshStatus}
-        onClose={onClose}
-      />
-    </Modal>
+    <VnpayCheckoutContent
+      key={paymentUrl}
+      paymentUrl={paymentUrl}
+      trustedReturnOrigin={trustedReturnOrigin}
+      title={title}
+      isSandboxSpike={isSandboxSpike}
+      onVerifyReturn={onVerifyReturn}
+      onCompleted={onCompleted}
+      onRefreshStatus={onRefreshStatus}
+      onClose={onClose}
+    />
   );
 }

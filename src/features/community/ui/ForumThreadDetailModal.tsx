@@ -1,12 +1,11 @@
 import { type Href, router } from 'expo-router';
 import { useState } from 'react';
-import { Modal, ScrollView, View } from 'react-native';
+import { ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ForumAnswerResponse, ForumThreadResponse } from '@/shared/api';
 import { authStore, type ReportableContentType } from '@/shared/domain';
 import { useStore } from '@/shared/lib';
-import { useTheme } from '@/shared/theme';
-import { Alert, Card, HStack, IconButton, Text, VStack } from '@/shared/ui';
+import { Alert, Card, FullScreenModal, HStack, IconButton, Text, VStack } from '@/shared/ui';
 import { ReportContentModal } from '@/shared/widgets';
 import { mapForumApiError, validateForumAnswerInput } from '../model/forum';
 import { useForumThreadDetailQueries } from '../queries/useForumThreadDetailQueries';
@@ -35,7 +34,6 @@ function ThreadDetailBody({
   onDeleted,
   onClose,
 }: Omit<ForumThreadDetailModalProps, 'visible'>) {
-  const { palette } = useTheme();
   const insets = useSafeAreaInsets();
   const isAuthenticated = useStore(authStore, (state) => state.isAuthenticated);
   const currentUserId = useStore(authStore, (state) => state.user?.id ?? null);
@@ -108,15 +106,12 @@ function ThreadDetailBody({
   const totalPages = answersQuery.data?.totalPages ?? 0;
 
   return (
-    <View
+    <FullScreenModal
+      visible
+      onClose={onClose}
       testID="community.forum.detail.container"
-      className="flex-1"
-      style={{ backgroundColor: palette.background, paddingTop: insets.top }}
-    >
-      <View
-        className="border-b px-4 py-3"
-        style={{ borderColor: palette.border, backgroundColor: palette.surface }}
-      >
+      keyboardAvoiding
+      header={
         <HStack justify="between" align="center" gap="sm">
           <Text variant="heading" className="flex-1 min-w-0" numberOfLines={1}>
             Chi tiết câu hỏi
@@ -128,8 +123,8 @@ function ThreadDetailBody({
             onPress={onClose}
           />
         </HStack>
-      </View>
-
+      }
+    >
       <ScrollView
         className="flex-1 px-4 py-4"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
@@ -267,7 +262,7 @@ function ThreadDetailBody({
         targetSummary={reportTarget?.summary ?? null}
         onClose={() => setReportTarget(null)}
       />
-    </View>
+    </FullScreenModal>
   );
 }
 
@@ -277,11 +272,8 @@ export function ForumThreadDetailModal({
   onDeleted,
   onClose,
 }: ForumThreadDetailModalProps) {
-  return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      {visible ? (
-        <ThreadDetailBody threadId={threadId} onDeleted={onDeleted} onClose={onClose} />
-      ) : null}
-    </Modal>
-  );
+  if (!visible) {
+    return null;
+  }
+  return <ThreadDetailBody threadId={threadId} onDeleted={onDeleted} onClose={onClose} />;
 }

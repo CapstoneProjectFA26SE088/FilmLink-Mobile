@@ -24,27 +24,21 @@ export function CompareModalHeader({
   readonly labCount: number;
   readonly onClose: () => void;
 }) {
-  const { palette } = useTheme();
   return (
-    <View
-      className="border-b px-4 py-3"
-      style={{ borderColor: palette.border, backgroundColor: palette.surface }}
-    >
-      <HStack justify="between" align="center">
-        <VStack gap="none" className="flex-1">
-          <Text variant="heading">So sánh Phòng Lab ({labCount})</Text>
-          <Text variant="caption" tone="muted">
-            Đánh giá, tỉ lệ đúng hạn, Express & bảng giá theo từng cặp khổ/quy trình
-          </Text>
-        </VStack>
-        <IconButton
-          testID="services.compare.close"
-          icon="close-outline"
-          accessibilityLabel="Đóng bảng so sánh Phòng Lab"
-          onPress={onClose}
-        />
-      </HStack>
-    </View>
+    <HStack justify="between" align="center">
+      <VStack gap="none" className="flex-1">
+        <Text variant="heading">So sánh Phòng Lab ({labCount})</Text>
+        <Text variant="caption" tone="muted">
+          Đánh giá, tỉ lệ đúng hạn, Express & bảng giá theo từng cặp khổ/quy trình
+        </Text>
+      </VStack>
+      <IconButton
+        testID="services.compare.close"
+        icon="close-outline"
+        accessibilityLabel="Đóng bảng so sánh Phòng Lab"
+        onPress={onClose}
+      />
+    </HStack>
   );
 }
 

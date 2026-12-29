@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Modal, ScrollView, View } from 'react-native';
+import { ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { FeedPostResponse } from '@/shared/api';
 import { useDebouncedValue, usePermissionPrompt } from '@/shared/hooks';
@@ -9,8 +9,15 @@ import {
   pickFeedPhotoFromLibrary,
   removeDraftMediaFile,
 } from '@/shared/lib';
-import { useTheme } from '@/shared/theme';
-import { Alert, Button, HStack, Input, PermissionRationaleModal, VStack } from '@/shared/ui';
+import {
+  Alert,
+  Button,
+  FullScreenModal,
+  HStack,
+  Input,
+  PermissionRationaleModal,
+  VStack,
+} from '@/shared/ui';
 import {
   MAX_FEED_CAMERA_CHARS,
   MAX_FEED_CAPTION_CHARS,
@@ -50,7 +57,6 @@ function FeedPostComposerBody({
   onClose,
   onSaved,
 }: Omit<FeedPostComposerModalProps, 'visible'>) {
-  const { palette } = useTheme();
   const insets = useSafeAreaInsets();
   const isEditing = editingPost !== null;
 
@@ -207,13 +213,13 @@ function FeedPostComposerBody({
   };
 
   return (
-    <View
+    <FullScreenModal
+      visible
+      onClose={handleClose}
       testID="community.composer.container"
-      className="flex-1"
-      style={{ backgroundColor: palette.background, paddingTop: insets.top }}
+      keyboardAvoiding
+      header={<ComposerHeader isEditing={isEditing} onClose={handleClose} />}
     >
-      <ComposerHeader isEditing={isEditing} onClose={handleClose} />
-
       <ScrollView
         className="flex-1 px-4 py-4"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
@@ -318,7 +324,7 @@ function FeedPostComposerBody({
         </VStack>
       </ScrollView>
       <PermissionRationaleModal {...permissionModalProps} />
-    </View>
+    </FullScreenModal>
   );
 }
 
@@ -328,11 +334,8 @@ export function FeedPostComposerModal({
   onClose,
   onSaved,
 }: FeedPostComposerModalProps) {
-  return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      {visible ? (
-        <FeedPostComposerBody editingPost={editingPost} onClose={onClose} onSaved={onSaved} />
-      ) : null}
-    </Modal>
-  );
+  if (!visible) {
+    return null;
+  }
+  return <FeedPostComposerBody editingPost={editingPost} onClose={onClose} onSaved={onSaved} />;
 }

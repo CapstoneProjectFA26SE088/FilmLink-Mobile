@@ -1,10 +1,20 @@
 import { useState } from 'react';
-import { Modal, ScrollView, View } from 'react-native';
+import { ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ScanPrintProfile, ScanPrintProfileResponse } from '@/shared/api';
 import { PaperSurface, ProfileSource } from '@/shared/domain';
-import { useTheme } from '@/shared/theme';
-import { Alert, Badge, Button, Card, HStack, IconButton, Input, Text, VStack } from '@/shared/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  FullScreenModal,
+  HStack,
+  IconButton,
+  Input,
+  Text,
+  VStack,
+} from '@/shared/ui';
 import {
   DEFAULT_SCAN_PRINT_PROFILE_RANGES,
   formatPrintProfileSummary,
@@ -35,7 +45,6 @@ function ScanPrintProfileModal({
   readonly onApply: (next: LiveBookingProfileDraft) => void;
 }) {
   const insets = useSafeAreaInsets();
-  const { palette } = useTheme();
   const [prompt, setPrompt] = useState('');
   const [draftProfile, setDraftProfile] = useState<ScanPrintProfile>(
     () => initialValue?.profile ?? NEUTRAL_SCAN_PRINT_PROFILE,
@@ -85,140 +94,135 @@ function ScanPrintProfileModal({
   const ranges = rangesQuery.data ?? DEFAULT_SCAN_PRINT_PROFILE_RANGES;
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <View
-        testID="services.booking.profile-modal"
-        className="flex-1"
-        style={{ backgroundColor: palette.background, paddingTop: insets.top }}
+    <FullScreenModal
+      visible={visible}
+      onClose={onClose}
+      testID="services.booking.profile-modal"
+      keyboardAvoiding
+      header={
+        <HStack justify="between" align="center">
+          <VStack gap="none" className="flex-1 min-w-0">
+            <Text variant="heading">Gợi ý & Chỉnh Profile Scan/In</Text>
+            <Text variant="caption" tone="muted">
+              Không làm thay đổi giá đơn hàng
+            </Text>
+          </VStack>
+          <IconButton
+            testID="services.booking.profile-close"
+            icon="close-outline"
+            accessibilityLabel="Đóng chỉnh profile"
+            onPress={onClose}
+          />
+        </HStack>
+      }
+    >
+      <ScrollView
+        className="flex-1 px-4 py-4"
+        contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
       >
-        <View
-          className="border-b px-4 py-3"
-          style={{ borderColor: palette.border, backgroundColor: palette.surface }}
-        >
-          <HStack justify="between" align="center">
-            <VStack gap="none" className="flex-1 min-w-0">
-              <Text variant="heading">Gợi ý & Chỉnh Profile Scan/In</Text>
-              <Text variant="caption" tone="muted">
-                Không làm thay đổi giá đơn hàng
-              </Text>
-            </VStack>
-            <IconButton
-              testID="services.booking.profile-close"
-              icon="close-outline"
-              accessibilityLabel="Đóng chỉnh profile"
-              onPress={onClose}
+        <VStack gap="md">
+          <Input
+            testID="services.booking.profile-prompt"
+            label="Mô tả gu màu & chất liệu giấy (tối đa 300 ký tự)"
+            value={prompt}
+            onChangeText={(val) => {
+              setErrorText(null);
+              setPrompt(val);
+            }}
+            placeholder="Ví dụ: tông ấm nhẹ, tương phản mềm, in giấy mờ..."
+          />
+          <HStack gap="xs">
+            <Button
+              testID="services.booking.profile-suggest"
+              label={suggestMutation.isPending ? 'Đang hỏi AI...' : 'Xin gợi ý AI'}
+              variant="secondary"
+              size="sm"
+              className="flex-1"
+              loading={suggestMutation.isPending}
+              onPress={() => void handleSuggest()}
+            />
+            <Button
+              testID="services.booking.profile-reset"
+              label="Trung tính"
+              variant="outline"
+              size="sm"
+              onPress={() => {
+                setSource(ProfileSource.MANUAL);
+                setDraftProfile(NEUTRAL_SCAN_PRINT_PROFILE);
+                setMeta(null);
+                setErrorText(null);
+              }}
             />
           </HStack>
-        </View>
 
-        <ScrollView
-          className="flex-1 px-4 py-4"
-          contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
-        >
-          <VStack gap="md">
-            <Input
-              testID="services.booking.profile-prompt"
-              label="Mô tả gu màu & chất liệu giấy (tối đa 300 ký tự)"
-              value={prompt}
-              onChangeText={(val) => {
-                setErrorText(null);
-                setPrompt(val);
-              }}
-              placeholder="Ví dụ: tông ấm nhẹ, tương phản mềm, in giấy mờ..."
+          {errorText ? (
+            <Alert testID="services.booking.profile-error" tone="danger" message={errorText} />
+          ) : null}
+
+          {meta?.fallbackMessage ? (
+            <Alert
+              testID="services.booking.profile-fallback"
+              tone="warning"
+              message={meta.fallbackMessage}
             />
-            <HStack gap="xs">
-              <Button
-                testID="services.booking.profile-suggest"
-                label={suggestMutation.isPending ? 'Đang hỏi AI...' : 'Xin gợi ý AI'}
-                variant="secondary"
-                size="sm"
-                className="flex-1"
-                loading={suggestMutation.isPending}
-                onPress={() => void handleSuggest()}
-              />
-              <Button
-                testID="services.booking.profile-reset"
-                label="Trung tính"
-                variant="outline"
-                size="sm"
-                onPress={() => {
-                  setSource(ProfileSource.MANUAL);
-                  setDraftProfile(NEUTRAL_SCAN_PRINT_PROFILE);
-                  setMeta(null);
-                  setErrorText(null);
-                }}
-              />
-            </HStack>
+          ) : null}
 
-            {errorText ? (
-              <Alert testID="services.booking.profile-error" tone="danger" message={errorText} />
-            ) : null}
-
-            {meta?.fallbackMessage ? (
-              <Alert
-                testID="services.booking.profile-fallback"
-                tone="warning"
-                message={meta.fallbackMessage}
-              />
-            ) : null}
-
-            {meta && meta.clampedFields.length > 0 ? (
-              <Alert
-                testID="services.booking.profile-clamped"
-                tone="info"
-                message={`Đã giới hạn các thông số về biên an toàn: ${meta.clampedFields
-                  .map((f) => PROFILE_FIELD_LABELS[f] ?? f)
-                  .join(', ')}.`}
-              />
-            ) : null}
-
-            <HStack justify="between" align="center">
-              <Text variant="caption" tone="secondary">
-                Nguồn cấu hình hiện tại
-              </Text>
-              <Badge label={PROFILE_SOURCE_LABELS[source]} tone="info" />
-            </HStack>
-
-            <ProfileParametersEditor
-              profile={draftProfile}
-              ranges={ranges}
-              explanations={meta?.explanations ?? {}}
-              onUpdateScan={(field, value) =>
-                setDraftProfile((prev) => ({ ...prev, scan: { ...prev.scan, [field]: value } }))
-              }
-              onUpdatePrint={(field, value) =>
-                setDraftProfile((prev) => ({ ...prev, print: { ...prev.print, [field]: value } }))
-              }
-              onUpdatePaper={(surface) =>
-                setDraftProfile((prev) => ({
-                  ...prev,
-                  print: { ...prev.print, paperSurface: surface },
-                }))
-              }
+          {meta && meta.clampedFields.length > 0 ? (
+            <Alert
+              testID="services.booking.profile-clamped"
+              tone="info"
+              message={`Đã giới hạn các thông số về biên an toàn: ${meta.clampedFields
+                .map((f) => PROFILE_FIELD_LABELS[f] ?? f)
+                .join(', ')}.`}
             />
+          ) : null}
 
-            <Button
-              testID="services.booking.profile-apply"
-              label="Xác nhận hồ sơ Scan & In"
-              variant="primary"
-              size="lg"
-              onPress={() =>
-                onApply({
-                  source,
-                  profile: {
-                    scan: draftProfile.scan,
-                    print: {
-                      ...draftProfile.print,
-                      paperSurface: draftProfile.print.paperSurface ?? PaperSurface.LUSTRE,
-                    },
+          <HStack justify="between" align="center">
+            <Text variant="caption" tone="secondary">
+              Nguồn cấu hình hiện tại
+            </Text>
+            <Badge label={PROFILE_SOURCE_LABELS[source]} tone="info" />
+          </HStack>
+
+          <ProfileParametersEditor
+            profile={draftProfile}
+            ranges={ranges}
+            explanations={meta?.explanations ?? {}}
+            onUpdateScan={(field, value) =>
+              setDraftProfile((prev) => ({ ...prev, scan: { ...prev.scan, [field]: value } }))
+            }
+            onUpdatePrint={(field, value) =>
+              setDraftProfile((prev) => ({ ...prev, print: { ...prev.print, [field]: value } }))
+            }
+            onUpdatePaper={(surface) =>
+              setDraftProfile((prev) => ({
+                ...prev,
+                print: { ...prev.print, paperSurface: surface },
+              }))
+            }
+          />
+
+          <Button
+            testID="services.booking.profile-apply"
+            label="Xác nhận hồ sơ Scan & In"
+            variant="primary"
+            size="lg"
+            onPress={() =>
+              onApply({
+                source,
+                profile: {
+                  scan: draftProfile.scan,
+                  print: {
+                    ...draftProfile.print,
+                    paperSurface: draftProfile.print.paperSurface ?? PaperSurface.LUSTRE,
                   },
-                })
-              }
-            />
-          </VStack>
-        </ScrollView>
-      </View>
-    </Modal>
+                },
+              })
+            }
+          />
+        </VStack>
+      </ScrollView>
+    </FullScreenModal>
   );
 }
 

@@ -1,14 +1,14 @@
-import { Modal, ScrollView, View } from 'react-native';
+import { ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { CommunityPhotoResponse, LabReviewResponse } from '@/shared/api';
 import { ContentStatus } from '@/shared/domain';
 import { formatDateTimeVn, formatDateVn, type PickedNegativeAsset } from '@/shared/lib';
-import { useTheme } from '@/shared/theme';
 import {
   Alert,
   Badge,
   Button,
   Card,
+  FullScreenModal,
   HStack,
   Icon,
   IconButton,
@@ -209,87 +209,81 @@ export function ReviewComposerModal({
   readonly onSubmit: () => void;
   readonly onClose: () => void;
 }) {
-  const { palette } = useTheme();
   const insets = useSafeAreaInsets();
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <View
-        testID="orders.review.composer"
-        className="flex-1"
-        style={{ backgroundColor: palette.background, paddingTop: insets.top }}
-      >
-        <View
-          className="border-b px-4 py-3"
-          style={{ borderColor: palette.border, backgroundColor: palette.surface }}
-        >
-          <HStack justify="between" align="center" gap="sm">
-            <VStack gap="none" className="min-w-0 flex-1">
-              <Text variant="heading">
-                {isEdit ? 'Chỉnh sửa đánh giá Phòng Lab' : 'Đánh giá Phòng Lab'}
-              </Text>
-              <Text variant="caption" tone="muted" numberOfLines={1}>
-                {labLabel}
-              </Text>
-            </VStack>
-            <IconButton
-              testID="orders.review.cancel"
-              icon="close-outline"
-              accessibilityLabel="Đóng biểu mẫu đánh giá"
-              onPress={onClose}
-            />
-          </HStack>
-        </View>
-
-        <ScrollView
-          className="flex-1 px-4 py-4"
-          contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
-        >
-          <VStack gap="md" className="w-full max-w-lg self-center">
-            {formError ? (
-              <Alert testID="orders.review.form-error" tone="danger" message={formError} />
-            ) : null}
-
-            <StarRatingPicker rating={rating} disabled={isPending} onSelect={onChangeRating} />
-
-            <Input
-              testID="orders.review.content"
-              label="Nhận xét chi tiết (từ 20 ký tự)"
-              placeholder="Chia sẻ trải nghiệm về chất lượng tráng, scan, đóng gói và thời gian trả ảnh..."
-              value={content}
-              onChangeText={onChangeContent}
-              multiline
-              helperText={`${content.trim().length}/${MAX_LAB_REVIEW_CONTENT_CHARS} ký tự`}
-            />
-
-            <ReviewPhotoEditor
-              existingPhotos={existingPhotos}
-              newPhotos={newPhotos}
-              disabled={isPending}
-              onCapturePhoto={onCapturePhoto}
-              onPickPhoto={onPickPhoto}
-              onRemoveExisting={onRemoveExistingPhoto}
-              onRemoveNew={onRemoveNewPhoto}
-            />
-
-            <Button
-              testID="orders.review.submit"
-              label={
-                isPending
-                  ? 'Đang lưu...'
-                  : isEdit
-                    ? 'Lưu thay đổi đánh giá'
-                    : 'Gửi đánh giá Phòng Lab'
-              }
-              variant="primary"
-              loading={isPending}
-              disabled={isPending}
-              onPress={onSubmit}
-            />
+    <FullScreenModal
+      visible={visible}
+      onClose={onClose}
+      testID="orders.review.composer"
+      keyboardAvoiding
+      header={
+        <HStack justify="between" align="center" gap="sm">
+          <VStack gap="none" className="min-w-0 flex-1">
+            <Text variant="heading">
+              {isEdit ? 'Chỉnh sửa đánh giá Phòng Lab' : 'Đánh giá Phòng Lab'}
+            </Text>
+            <Text variant="caption" tone="muted" numberOfLines={1}>
+              {labLabel}
+            </Text>
           </VStack>
-        </ScrollView>
-      </View>
-    </Modal>
+          <IconButton
+            testID="orders.review.cancel"
+            icon="close-outline"
+            accessibilityLabel="Đóng biểu mẫu đánh giá"
+            onPress={onClose}
+          />
+        </HStack>
+      }
+    >
+      <ScrollView
+        className="flex-1 px-4 py-4"
+        contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
+      >
+        <VStack gap="md" className="w-full max-w-lg self-center">
+          {formError ? (
+            <Alert testID="orders.review.form-error" tone="danger" message={formError} />
+          ) : null}
+
+          <StarRatingPicker rating={rating} disabled={isPending} onSelect={onChangeRating} />
+
+          <Input
+            testID="orders.review.content"
+            label="Nhận xét chi tiết (từ 20 ký tự)"
+            placeholder="Chia sẻ trải nghiệm về chất lượng tráng, scan, đóng gói và thời gian trả ảnh..."
+            value={content}
+            onChangeText={onChangeContent}
+            multiline
+            helperText={`${content.trim().length}/${MAX_LAB_REVIEW_CONTENT_CHARS} ký tự`}
+          />
+
+          <ReviewPhotoEditor
+            existingPhotos={existingPhotos}
+            newPhotos={newPhotos}
+            disabled={isPending}
+            onCapturePhoto={onCapturePhoto}
+            onPickPhoto={onPickPhoto}
+            onRemoveExisting={onRemoveExistingPhoto}
+            onRemoveNew={onRemoveNewPhoto}
+          />
+
+          <Button
+            testID="orders.review.submit"
+            label={
+              isPending
+                ? 'Đang lưu...'
+                : isEdit
+                  ? 'Lưu thay đổi đánh giá'
+                  : 'Gửi đánh giá Phòng Lab'
+            }
+            variant="primary"
+            loading={isPending}
+            disabled={isPending}
+            onPress={onSubmit}
+          />
+        </VStack>
+      </ScrollView>
+    </FullScreenModal>
   );
 }
 

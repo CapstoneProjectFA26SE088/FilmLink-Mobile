@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Modal, ScrollView, View } from 'react-native';
+import { ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ConsignmentReturnRequestResponse } from '@/shared/api';
 import { usePermissionPrompt } from '@/shared/hooks';
@@ -8,11 +8,11 @@ import {
   type MediaPickOutcome,
   pickConsignmentReturnPhotoFromLibrary,
 } from '@/shared/lib';
-import { useTheme } from '@/shared/theme';
 import {
   Alert,
   Button,
   Card,
+  FullScreenModal,
   HStack,
   Icon,
   IconButton,
@@ -46,7 +46,6 @@ function BuyerReturnRequestModalContent({
   readonly onClose: () => void;
   readonly onSubmitted: (result: ConsignmentReturnRequestResponse) => void;
 }) {
-  const { palette } = useTheme();
   const insets = useSafeAreaInsets();
   const [reason, setReason] = useState('');
   const [photos, setPhotos] = useState<readonly SelectedReturnPhoto[]>([]);
@@ -128,15 +127,12 @@ function BuyerReturnRequestModalContent({
   };
 
   return (
-    <View
+    <FullScreenModal
+      visible
+      onClose={onClose}
       testID="marketplace.mine.return-modal"
-      className="flex-1"
-      style={{ backgroundColor: palette.background, paddingTop: insets.top }}
-    >
-      <View
-        className="border-b px-4 py-3"
-        style={{ borderColor: palette.border, backgroundColor: palette.surface }}
-      >
+      keyboardAvoiding
+      header={
         <HStack justify="between" align="center" gap="sm">
           <VStack gap="none" className="min-w-0 flex-1">
             <Text variant="heading">Yêu cầu trả hàng</Text>
@@ -151,8 +147,8 @@ function BuyerReturnRequestModalContent({
             onPress={onClose}
           />
         </HStack>
-      </View>
-
+      }
+    >
       <ScrollView
         className="flex-1 px-4 py-4"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
@@ -248,7 +244,7 @@ function BuyerReturnRequestModalContent({
         </VStack>
       </ScrollView>
       <PermissionRationaleModal {...permissionModalProps} />
-    </View>
+    </FullScreenModal>
   );
 }
 
@@ -265,17 +261,16 @@ export function BuyerReturnRequestModal({
   readonly onClose: () => void;
   readonly onSubmitted: (result: ConsignmentReturnRequestResponse) => void;
 }) {
+  if (!visible || saleId === null) {
+    return null;
+  }
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      {visible && saleId !== null ? (
-        <BuyerReturnRequestModalContent
-          key={saleId}
-          saleId={saleId}
-          saleCode={saleCode}
-          onClose={onClose}
-          onSubmitted={onSubmitted}
-        />
-      ) : null}
-    </Modal>
+    <BuyerReturnRequestModalContent
+      key={saleId}
+      saleId={saleId}
+      saleCode={saleCode}
+      onClose={onClose}
+      onSubmitted={onSubmitted}
+    />
   );
 }

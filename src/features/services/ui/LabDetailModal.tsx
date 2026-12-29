@@ -1,5 +1,5 @@
 import { type Href, router } from 'expo-router';
-import { Modal, ScrollView, View } from 'react-native';
+import { ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type {
   PublicFilmLabResponse,
@@ -8,12 +8,12 @@ import type {
 } from '@/shared/api';
 import { useDeferredMount } from '@/shared/hooks';
 import { formatVnd, type UserCoordinates } from '@/shared/lib';
-import { useTheme } from '@/shared/theme';
 import {
   Alert,
   Button,
   Card,
   FilmCanisterChip,
+  FullScreenModal,
   HStack,
   Icon,
   IconButton,
@@ -303,82 +303,75 @@ export function LabDetailModal({
   onSelectPackage,
   onClose,
 }: LabDetailModalProps) {
-  const { palette } = useTheme();
   const insets = useSafeAreaInsets();
   const isDeferredReady = useDeferredMount(visible);
   const { title, address } = resolveLabHeaderMeta(labDetail, labSummary);
   const activeLabId = labDetail?.id ?? labSummary?.id ?? 0;
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <View
-        testID="services.lab-detail.modal"
-        className="flex-1"
-        style={{ backgroundColor: palette.background, paddingTop: insets.top }}
-      >
-        <View
-          className="border-b px-4 py-3"
-          style={{ borderColor: palette.border, backgroundColor: palette.surface }}
-        >
-          <HStack justify="between" align="center" gap="sm">
-            <VStack gap="none" className="flex-1 min-w-0">
-              <HStack gap="xs" align="center" className="min-w-0">
-                <Text variant="heading" className="min-w-0 shrink" numberOfLines={1}>
-                  {title}
-                </Text>
-                <Icon name="checkmark-circle" size="xs" tone="brand" />
-              </HStack>
-              {address ? (
-                <Text variant="caption" tone="muted" numberOfLines={1}>
-                  {address}
-                </Text>
-              ) : null}
-              <HStack gap="xs" align="center" className="pt-1">
-                <LabRatingBadge
-                  labId={activeLabId}
-                  testID="services.lab-detail.rating"
-                  variant="detail"
-                />
-              </HStack>
-            </VStack>
-            <IconButton
-              testID="services.lab-detail.close"
-              icon="close-outline"
-              accessibilityLabel="Đóng chi tiết Phòng Lab"
-              onPress={onClose}
-            />
-          </HStack>
-        </View>
-
-        <ScrollView
-          className="flex-1 px-4 py-4"
-          contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
-        >
-          <VStack gap="md" className="w-full max-w-lg self-center">
-            <LabDetailModalContent
-              visible={visible}
-              labDetail={labDetail}
-              distanceKm={labSummary?.distanceKm ?? null}
-              userCoords={userCoords}
-              locating={locating}
-              onRequestCurrentLocation={onRequestCurrentLocation}
-              isLoading={isLoading}
-              error={error}
-              isDeferredReady={isDeferredReady}
-              selectedPackageId={selectedPackageId}
-              onRetry={onRetry}
-              onSelectPackage={onSelectPackage}
-              onOpenAuthorProfile={(accountId) => {
-                onClose();
-                router.push({
-                  pathname: '/users/[accountId]' as string,
-                  params: { accountId: String(accountId) },
-                } as Href);
-              }}
-            />
+    <FullScreenModal
+      visible={visible}
+      onClose={onClose}
+      testID="services.lab-detail.modal"
+      header={
+        <HStack justify="between" align="center" gap="sm">
+          <VStack gap="none" className="flex-1 min-w-0">
+            <HStack gap="xs" align="center" className="min-w-0">
+              <Text variant="heading" className="min-w-0 shrink" numberOfLines={1}>
+                {title}
+              </Text>
+              <Icon name="checkmark-circle" size="xs" tone="brand" />
+            </HStack>
+            {address ? (
+              <Text variant="caption" tone="muted" numberOfLines={1}>
+                {address}
+              </Text>
+            ) : null}
+            <HStack gap="xs" align="center" className="pt-1">
+              <LabRatingBadge
+                labId={activeLabId}
+                testID="services.lab-detail.rating"
+                variant="detail"
+              />
+            </HStack>
           </VStack>
-        </ScrollView>
-      </View>
-    </Modal>
+          <IconButton
+            testID="services.lab-detail.close"
+            icon="close-outline"
+            accessibilityLabel="Đóng chi tiết Phòng Lab"
+            onPress={onClose}
+          />
+        </HStack>
+      }
+    >
+      <ScrollView
+        className="flex-1 px-4 py-4"
+        contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
+      >
+        <VStack gap="md" className="w-full max-w-lg self-center">
+          <LabDetailModalContent
+            visible={visible}
+            labDetail={labDetail}
+            distanceKm={labSummary?.distanceKm ?? null}
+            userCoords={userCoords}
+            locating={locating}
+            onRequestCurrentLocation={onRequestCurrentLocation}
+            isLoading={isLoading}
+            error={error}
+            isDeferredReady={isDeferredReady}
+            selectedPackageId={selectedPackageId}
+            onRetry={onRetry}
+            onSelectPackage={onSelectPackage}
+            onOpenAuthorProfile={(accountId) => {
+              onClose();
+              router.push({
+                pathname: '/users/[accountId]' as string,
+                params: { accountId: String(accountId) },
+              } as Href);
+            }}
+          />
+        </VStack>
+      </ScrollView>
+    </FullScreenModal>
   );
 }

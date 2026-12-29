@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { Modal, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View } from 'react-native';
 import type {
   CatalogItemResponse,
   PublicFilmLabResponse,
@@ -9,7 +8,7 @@ import type {
 } from '@/shared/api';
 import { useDeferredMount } from '@/shared/hooks';
 import { useTheme } from '@/shared/theme';
-import { Alert, Button, Card, Icon, Text, VStack } from '@/shared/ui';
+import { Alert, Button, Card, FullScreenModal, Icon, Text, VStack } from '@/shared/ui';
 import type { CompareFilterContext } from '../model/directory-filters';
 import { buildCompareFooterLabel, MIN_COMPARE_LABS } from '../model/lab-compare';
 import { mapServiceApiError } from '../model/services';
@@ -43,7 +42,6 @@ function LabCompareModalContent({
   onClose,
 }: Omit<LabCompareModalProps, 'visible' | 'serviceTypes' | 'processes' | 'formats'>) {
   const { palette } = useTheme();
-  const insets = useSafeAreaInsets();
   const fetchLabDetail = useFetchLabDetailForCompare();
   const isDeferredReady = useDeferredMount(true);
   const [bookingLabId, setBookingLabId] = useState<number | null>(null);
@@ -73,17 +71,13 @@ function LabCompareModalContent({
   const items = compareQuery.data?.labs ?? [];
 
   return (
-    <View
+    <FullScreenModal
+      visible
+      onClose={onClose}
       testID="services.compare.modal"
-      className="flex-1"
-      style={{
-        backgroundColor: palette.background,
-        paddingTop: insets.top,
-        paddingBottom: insets.bottom,
-      }}
+      padBottom
+      header={<CompareModalHeader labCount={items.length || labs.length} onClose={onClose} />}
     >
-      <CompareModalHeader labCount={items.length || labs.length} onClose={onClose} />
-
       {handoffError ? (
         <View className="px-4 pt-3">
           <Alert testID="services.compare.error" tone="danger" message={handoffError} />
@@ -142,7 +136,7 @@ function LabCompareModalContent({
           </View>
         </>
       )}
-    </View>
+    </FullScreenModal>
   );
 }
 
@@ -156,21 +150,20 @@ export function LabCompareModal({
   onClose,
 }: LabCompareModalProps) {
   const isReady = visible && labs.length >= MIN_COMPARE_LABS;
+  if (!isReady) {
+    return null;
+  }
   const sessionKey = `${labs.map((lab) => lab.id).join(',')}-${coords?.lat ?? ''}-${coords?.lng ?? ''}`;
 
   return (
-    <Modal visible={isReady} animationType="slide" onRequestClose={onClose}>
-      {isReady ? (
-        <LabCompareModalContent
-          key={sessionKey}
-          labs={labs}
-          initialContext={initialContext}
-          coords={coords}
-          onRemoveLab={onRemoveLab}
-          onSelectPackage={onSelectPackage}
-          onClose={onClose}
-        />
-      ) : null}
-    </Modal>
+    <LabCompareModalContent
+      key={sessionKey}
+      labs={labs}
+      initialContext={initialContext}
+      coords={coords}
+      onRemoveLab={onRemoveLab}
+      onSelectPackage={onSelectPackage}
+      onClose={onClose}
+    />
   );
 }

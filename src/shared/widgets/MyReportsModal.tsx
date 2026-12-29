@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Modal, ScrollView, View } from 'react-native';
+import { ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { filmLinkApi, filmLinkQueryKeys, type MyContentReportResponse } from '@/shared/api';
 import {
@@ -11,13 +11,13 @@ import {
   mapContentReportApiError,
 } from '@/shared/domain';
 import { formatDateTimeVn, useStore } from '@/shared/lib';
-import { useTheme } from '@/shared/theme';
 import {
   Alert,
   Badge,
   Button,
   Card,
   EmptyState,
+  FullScreenModal,
   HStack,
   Icon,
   IconButton,
@@ -59,7 +59,6 @@ function MyReportCard({ report }: { readonly report: MyContentReportResponse }) 
 }
 
 function MyReportsModalContent({ onClose }: { readonly onClose: () => void }) {
-  const { palette } = useTheme();
   const insets = useSafeAreaInsets();
   const isAuthenticated = useStore(authStore, (state) => state.isAuthenticated);
   const [page, setPage] = useState(0);
@@ -74,15 +73,11 @@ function MyReportsModalContent({ onClose }: { readonly onClose: () => void }) {
   const totalPages = reportsQuery.data?.totalPages ?? 0;
 
   return (
-    <View
+    <FullScreenModal
+      visible
+      onClose={onClose}
       testID="my-reports.modal"
-      className="flex-1"
-      style={{ backgroundColor: palette.background, paddingTop: insets.top }}
-    >
-      <View
-        className="border-b px-4 py-3"
-        style={{ borderColor: palette.border, backgroundColor: palette.surface }}
-      >
+      header={
         <HStack justify="between" align="center" gap="sm">
           <VStack gap="none" className="min-w-0 flex-1">
             <Text variant="heading">Báo cáo đã gửi</Text>
@@ -97,8 +92,8 @@ function MyReportsModalContent({ onClose }: { readonly onClose: () => void }) {
             onPress={onClose}
           />
         </HStack>
-      </View>
-
+      }
+    >
       <ScrollView
         className="flex-1 px-4 py-4"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
@@ -167,14 +162,13 @@ function MyReportsModalContent({ onClose }: { readonly onClose: () => void }) {
           ) : null}
         </VStack>
       </ScrollView>
-    </View>
+    </FullScreenModal>
   );
 }
 
 export function MyReportsModal({ visible, onClose }: MyReportsModalProps) {
-  return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      {visible ? <MyReportsModalContent onClose={onClose} /> : null}
-    </Modal>
-  );
+  if (!visible) {
+    return null;
+  }
+  return <MyReportsModalContent onClose={onClose} />;
 }

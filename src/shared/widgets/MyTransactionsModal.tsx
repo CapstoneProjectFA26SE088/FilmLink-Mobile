@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Modal, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   filmLinkApi,
@@ -23,7 +23,6 @@ import {
   type TransactionPeriodPreset,
 } from '@/shared/domain';
 import { formatDateTimeVn, formatVnd, useStore } from '@/shared/lib';
-import { useTheme } from '@/shared/theme';
 import {
   Alert,
   Badge,
@@ -32,6 +31,7 @@ import {
   CardPressArea,
   EmptyState,
   FilterChipGroup,
+  FullScreenModal,
   HStack,
   Icon,
   IconButton,
@@ -181,7 +181,6 @@ function TransactionSummaryCard({
 }
 
 function MyTransactionsModalContent({ onClose }: { readonly onClose: () => void }) {
-  const { palette } = useTheme();
   const insets = useSafeAreaInsets();
   const isAuthenticated = useStore(authStore, (state) => state.isAuthenticated);
   const [period, setPeriod] = useState<TransactionPeriodPreset>('ALL');
@@ -225,15 +224,11 @@ function MyTransactionsModalContent({ onClose }: { readonly onClose: () => void 
   };
 
   return (
-    <View
+    <FullScreenModal
+      visible
+      onClose={onClose}
       testID="my-transactions.modal"
-      className="flex-1"
-      style={{ backgroundColor: palette.background, paddingTop: insets.top }}
-    >
-      <View
-        className="border-b px-4 py-3"
-        style={{ borderColor: palette.border, backgroundColor: palette.surface }}
-      >
+      header={
         <HStack justify="between" align="center" gap="sm">
           <VStack gap="none" className="min-w-0 flex-1">
             <Text variant="heading">Lịch sử giao dịch</Text>
@@ -248,8 +243,8 @@ function MyTransactionsModalContent({ onClose }: { readonly onClose: () => void 
             onPress={onClose}
           />
         </HStack>
-      </View>
-
+      }
+    >
       <ScrollView
         className="flex-1 px-4 py-4"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
@@ -366,14 +361,13 @@ function MyTransactionsModalContent({ onClose }: { readonly onClose: () => void 
           ) : null}
         </VStack>
       </ScrollView>
-    </View>
+    </FullScreenModal>
   );
 }
 
 export function MyTransactionsModal({ visible, onClose }: MyTransactionsModalProps) {
-  return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      {visible ? <MyTransactionsModalContent onClose={onClose} /> : null}
-    </Modal>
-  );
+  if (!visible) {
+    return null;
+  }
+  return <MyTransactionsModalContent onClose={onClose} />;
 }

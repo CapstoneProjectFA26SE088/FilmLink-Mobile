@@ -1,17 +1,17 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Modal, ScrollView, View } from 'react-native';
+import { ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { type ForumThreadResponse, filmLinkApi, filmLinkQueryKeys } from '@/shared/api';
 import { authStore, type ForumTopic } from '@/shared/domain';
 import { useDraftPersistence } from '@/shared/hooks';
 import { useStore } from '@/shared/lib';
-import { useTheme } from '@/shared/theme';
 import {
   Alert,
   Button,
   DraftRecoveryBanner,
   FilterChipGroup,
+  FullScreenModal,
   HStack,
   IconButton,
   Input,
@@ -42,7 +42,6 @@ function ComposerBody({
   onSaved,
   onClose,
 }: Omit<ForumThreadComposerModalProps, 'visible'>) {
-  const { palette } = useTheme();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const userId = useStore(authStore, (state) => state.user?.id ?? null);
@@ -135,15 +134,12 @@ function ComposerBody({
   };
 
   return (
-    <View
+    <FullScreenModal
+      visible
+      onClose={onClose}
       testID="community.forum.composer.container"
-      className="flex-1"
-      style={{ backgroundColor: palette.background, paddingTop: insets.top }}
-    >
-      <View
-        className="border-b px-4 py-3"
-        style={{ borderColor: palette.border, backgroundColor: palette.surface }}
-      >
+      keyboardAvoiding
+      header={
         <HStack justify="between" align="center" gap="sm">
           <Text variant="heading" className="flex-1 min-w-0">
             {isEditing ? 'Chỉnh sửa chủ đề' : 'Đặt câu hỏi mới'}
@@ -155,8 +151,8 @@ function ComposerBody({
             onPress={onClose}
           />
         </HStack>
-      </View>
-
+      }
+    >
       <ScrollView
         className="flex-1 px-4 py-4"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
@@ -224,7 +220,7 @@ function ComposerBody({
           />
         </VStack>
       </ScrollView>
-    </View>
+    </FullScreenModal>
   );
 }
 
@@ -234,11 +230,8 @@ export function ForumThreadComposerModal({
   onSaved,
   onClose,
 }: ForumThreadComposerModalProps) {
-  return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      {visible ? (
-        <ComposerBody editingThread={editingThread} onSaved={onSaved} onClose={onClose} />
-      ) : null}
-    </Modal>
-  );
+  if (!visible) {
+    return null;
+  }
+  return <ComposerBody editingThread={editingThread} onSaved={onSaved} onClose={onClose} />;
 }

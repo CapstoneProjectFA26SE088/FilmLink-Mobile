@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Modal, ScrollView, View } from 'react-native';
+import { ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { filmLinkApi, filmLinkQueryKeys, type MyContentReportResponse } from '@/shared/api';
 import {
@@ -15,8 +15,17 @@ import {
   validateContentReportDraft,
 } from '@/shared/domain';
 import { useStore } from '@/shared/lib';
-import { useTheme } from '@/shared/theme';
-import { Alert, Button, Card, HStack, IconButton, Input, Text, VStack } from '@/shared/ui';
+import {
+  Alert,
+  Button,
+  Card,
+  FullScreenModal,
+  HStack,
+  IconButton,
+  Input,
+  Text,
+  VStack,
+} from '@/shared/ui';
 
 export type ReportContentModalProps = {
   readonly visible: boolean;
@@ -34,7 +43,6 @@ function ReportContentModalBody({
   onClose,
   onSubmitted,
 }: Omit<ReportContentModalProps, 'visible'>) {
-  const { palette } = useTheme();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const isAuthenticated = useStore(authStore, (state) => state.isAuthenticated);
@@ -82,15 +90,12 @@ function ReportContentModalBody({
   const targetLabel = targetType ? formatReportTargetTypeLabel(targetType) : 'Nội dung';
 
   return (
-    <View
+    <FullScreenModal
+      visible
+      onClose={onClose}
       testID="report-modal.container"
-      className="flex-1"
-      style={{ backgroundColor: palette.background, paddingTop: insets.top }}
-    >
-      <View
-        className="border-b px-4 py-3"
-        style={{ borderColor: palette.border, backgroundColor: palette.surface }}
-      >
+      keyboardAvoiding
+      header={
         <HStack justify="between" align="center" gap="sm">
           <VStack gap="none" className="min-w-0 flex-1">
             <Text variant="heading">Báo cáo vi phạm</Text>
@@ -105,8 +110,8 @@ function ReportContentModalBody({
             onPress={onClose}
           />
         </HStack>
-      </View>
-
+      }
+    >
       <ScrollView
         className="flex-1 px-4 py-4"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
@@ -220,7 +225,7 @@ function ReportContentModalBody({
           )}
         </VStack>
       </ScrollView>
-    </View>
+    </FullScreenModal>
   );
 }
 
@@ -232,17 +237,16 @@ export function ReportContentModal({
   onClose,
   onSubmitted,
 }: ReportContentModalProps) {
+  if (!visible) {
+    return null;
+  }
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      {visible ? (
-        <ReportContentModalBody
-          targetType={targetType}
-          targetId={targetId}
-          targetSummary={targetSummary}
-          onClose={onClose}
-          onSubmitted={onSubmitted}
-        />
-      ) : null}
-    </Modal>
+    <ReportContentModalBody
+      targetType={targetType}
+      targetId={targetId}
+      targetSummary={targetSummary}
+      onClose={onClose}
+      onSubmitted={onSubmitted}
+    />
   );
 }

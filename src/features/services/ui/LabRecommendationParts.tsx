@@ -1,5 +1,4 @@
-import { Modal, ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ScrollView, View } from 'react-native';
 import type {
   LabRecommendationCriteriaResponse,
   LabRecommendationItemResponse,
@@ -7,7 +6,17 @@ import type {
 } from '@/shared/api';
 import { formatVnd } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
-import { Alert, Badge, Button, Card, HStack, IconButton, Text, VStack } from '@/shared/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  FullScreenModal,
+  HStack,
+  IconButton,
+  Text,
+  VStack,
+} from '@/shared/ui';
 import {
   computeCriterionBarPercent,
   formatOnTimeRatePercent,
@@ -191,60 +200,50 @@ export function CriteriaModal({
   readonly visible: boolean;
   readonly onClose: () => void;
 }) {
-  const { palette } = useTheme();
-  const insets = useSafeAreaInsets();
   const criteriaQuery = useLabRecommendationCriteriaQuery(visible);
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <View
-        testID="services.recommendations.criteria-modal"
-        className="flex-1"
-        style={{
-          backgroundColor: palette.background,
-          paddingTop: insets.top,
-          paddingBottom: insets.bottom,
-        }}
-      >
-        <View
-          className="border-b px-4 py-3"
-          style={{ borderColor: palette.border, backgroundColor: palette.surface }}
-        >
-          <HStack justify="between" align="center">
-            <VStack gap="none" className="flex-1">
-              <Text variant="heading">Cách AI chấm điểm Lab</Text>
-              <Text variant="caption" tone="muted">
-                Minh bạch trọng số & tiêu chí xếp hạng
-              </Text>
-            </VStack>
-            <IconButton
-              testID="services.recommendations.criteria-close"
-              icon="close-outline"
-              accessibilityLabel="Đóng hướng dẫn cách AI chấm điểm"
-              onPress={onClose}
-            />
-          </HStack>
-        </View>
-        <ScrollView className="flex-1" contentContainerClassName="px-4 py-3">
-          <VStack gap="sm" className="w-full max-w-lg self-center">
-            {criteriaQuery.isLoading ? (
-              <Card tone="muted">
-                <Text variant="caption" tone="muted">
-                  Đang tải quy tắc chấm điểm...
-                </Text>
-              </Card>
-            ) : null}
-            {criteriaQuery.isError ? (
-              <Alert
-                testID="services.recommendations.criteria-error"
-                tone="danger"
-                message={mapRecommendationApiError(criteriaQuery.error)}
-              />
-            ) : null}
-            {criteriaQuery.data ? <CriteriaDetailsContent data={criteriaQuery.data} /> : null}
+    <FullScreenModal
+      visible={visible}
+      onClose={onClose}
+      testID="services.recommendations.criteria-modal"
+      padBottom
+      header={
+        <HStack justify="between" align="center">
+          <VStack gap="none" className="flex-1">
+            <Text variant="heading">Cách AI chấm điểm Lab</Text>
+            <Text variant="caption" tone="muted">
+              Minh bạch trọng số & tiêu chí xếp hạng
+            </Text>
           </VStack>
-        </ScrollView>
-      </View>
-    </Modal>
+          <IconButton
+            testID="services.recommendations.criteria-close"
+            icon="close-outline"
+            accessibilityLabel="Đóng hướng dẫn cách AI chấm điểm"
+            onPress={onClose}
+          />
+        </HStack>
+      }
+    >
+      <ScrollView className="flex-1" contentContainerClassName="px-4 py-3">
+        <VStack gap="sm" className="w-full max-w-lg self-center">
+          {criteriaQuery.isLoading ? (
+            <Card tone="muted">
+              <Text variant="caption" tone="muted">
+                Đang tải quy tắc chấm điểm...
+              </Text>
+            </Card>
+          ) : null}
+          {criteriaQuery.isError ? (
+            <Alert
+              testID="services.recommendations.criteria-error"
+              tone="danger"
+              message={mapRecommendationApiError(criteriaQuery.error)}
+            />
+          ) : null}
+          {criteriaQuery.data ? <CriteriaDetailsContent data={criteriaQuery.data} /> : null}
+        </VStack>
+      </ScrollView>
+    </FullScreenModal>
   );
 }

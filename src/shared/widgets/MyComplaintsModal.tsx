@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Modal, ScrollView, View } from 'react-native';
+import { ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { type ComplaintSummaryResponse, filmLinkApi, filmLinkQueryKeys } from '@/shared/api';
 import {
@@ -12,7 +12,6 @@ import {
   mapComplaintApiError,
 } from '@/shared/domain';
 import { formatDateTimeVn, formatVnd, useStore } from '@/shared/lib';
-import { useTheme } from '@/shared/theme';
 import {
   Alert,
   Badge,
@@ -20,6 +19,7 @@ import {
   Card,
   CardPressArea,
   EmptyState,
+  FullScreenModal,
   HStack,
   Icon,
   IconButton,
@@ -100,7 +100,6 @@ function MyComplaintsModalContent({
   readonly initialComplaintId?: number | null;
   readonly onClose: () => void;
 }) {
-  const { palette } = useTheme();
   const insets = useSafeAreaInsets();
   const isAuthenticated = useStore(authStore, (state) => state.isAuthenticated);
   const [selectedComplaintId, setSelectedComplaintId] = useState<number | null>(initialComplaintId);
@@ -116,15 +115,11 @@ function MyComplaintsModalContent({
   const totalPages = complaintsQuery.data?.totalPages ?? 0;
 
   return (
-    <View
+    <FullScreenModal
+      visible
+      onClose={onClose}
       testID="my-complaints.modal"
-      className="flex-1"
-      style={{ backgroundColor: palette.background, paddingTop: insets.top }}
-    >
-      <View
-        className="border-b px-4 py-3"
-        style={{ borderColor: palette.border, backgroundColor: palette.surface }}
-      >
+      header={
         <HStack justify="between" align="center" gap="sm">
           <VStack gap="none" className="min-w-0 flex-1">
             <Text variant="heading">
@@ -141,8 +136,8 @@ function MyComplaintsModalContent({
             onPress={onClose}
           />
         </HStack>
-      </View>
-
+      }
+    >
       {selectedComplaintId !== null ? (
         <MyComplaintDetailView
           complaintId={selectedComplaintId}
@@ -222,7 +217,7 @@ function MyComplaintsModalContent({
           </VStack>
         </ScrollView>
       )}
-    </View>
+    </FullScreenModal>
   );
 }
 
@@ -231,15 +226,14 @@ export function MyComplaintsModal({
   initialComplaintId = null,
   onClose,
 }: MyComplaintsModalProps) {
+  if (!visible) {
+    return null;
+  }
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      {visible ? (
-        <MyComplaintsModalContent
-          key={initialComplaintId ?? 'list'}
-          initialComplaintId={initialComplaintId}
-          onClose={onClose}
-        />
-      ) : null}
-    </Modal>
+    <MyComplaintsModalContent
+      key={initialComplaintId ?? 'list'}
+      initialComplaintId={initialComplaintId}
+      onClose={onClose}
+    />
   );
 }

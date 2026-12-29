@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Modal, ScrollView, View } from 'react-native';
+import { ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { type ComplaintDetailResponse, filmLinkApi, filmLinkQueryKeys } from '@/shared/api';
 import {
@@ -18,10 +18,10 @@ import {
   pickComplaintEvidenceFromLibrary,
   removeDraftMediaFile,
 } from '@/shared/lib';
-import { useTheme } from '@/shared/theme';
 import {
   Alert,
   Button,
+  FullScreenModal,
   HStack,
   IconButton,
   Input,
@@ -53,7 +53,6 @@ function OrderComplaintModalContent({
   readonly onClose: () => void;
   readonly onSubmitted: (complaint: ComplaintDetailResponse) => void;
 }) {
-  const { palette } = useTheme();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const { permissionModalProps, ensurePermission } = usePermissionPrompt();
@@ -161,15 +160,12 @@ function OrderComplaintModalContent({
   };
 
   return (
-    <View
+    <FullScreenModal
+      visible
+      onClose={handleClose}
       testID="orders.complaint.modal"
-      className="flex-1"
-      style={{ backgroundColor: palette.background, paddingTop: insets.top }}
-    >
-      <View
-        className="border-b px-4 py-3"
-        style={{ borderColor: palette.border, backgroundColor: palette.surface }}
-      >
+      keyboardAvoiding
+      header={
         <HStack justify="between" align="center" gap="sm">
           <VStack gap="none" className="min-w-0 flex-1">
             <Text variant="heading">Khiếu nại đơn hàng</Text>
@@ -184,8 +180,8 @@ function OrderComplaintModalContent({
             onPress={handleClose}
           />
         </HStack>
-      </View>
-
+      }
+    >
       <ScrollView
         className="flex-1 px-4 py-4"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
@@ -272,7 +268,7 @@ function OrderComplaintModalContent({
         </VStack>
       </ScrollView>
       <PermissionRationaleModal {...permissionModalProps} />
-    </View>
+    </FullScreenModal>
   );
 }
 
@@ -282,11 +278,8 @@ export function OrderComplaintModal({
   onClose,
   onSubmitted,
 }: OrderComplaintModalProps) {
-  return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      {visible && order ? (
-        <OrderComplaintModalContent order={order} onClose={onClose} onSubmitted={onSubmitted} />
-      ) : null}
-    </Modal>
-  );
+  if (!visible || !order) {
+    return null;
+  }
+  return <OrderComplaintModalContent order={order} onClose={onClose} onSubmitted={onSubmitted} />;
 }

@@ -1,12 +1,22 @@
 import { useQuery } from '@tanstack/react-query';
 import { type Href, router } from 'expo-router';
-import { Modal, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { type ExpertArticleResponse, filmLinkApi, filmLinkQueryKeys } from '@/shared/api';
 import { authStore, Role } from '@/shared/domain';
 import { formatDateVn, useStore } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
-import { Alert, Badge, Button, Card, HStack, IconButton, Text, VStack } from '@/shared/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  FullScreenModal,
+  HStack,
+  IconButton,
+  Text,
+  VStack,
+} from '@/shared/ui';
 import {
   getPublicArticleCategoryLabel,
   getPublicArticleKbBadgeMeta,
@@ -149,7 +159,6 @@ function ArticleReaderBody({
   initialArticle,
   onClose,
 }: Omit<ArticleReaderModalProps, 'visible'>) {
-  const { palette } = useTheme();
   const insets = useSafeAreaInsets();
   const userRole = useStore(authStore, (state) => state.user?.role ?? Role.PHOTOGRAPHER);
 
@@ -166,15 +175,11 @@ function ArticleReaderBody({
     Boolean(article?.editable) && (userRole === Role.PHOTOGRAPHY_EXPERT || userRole === Role.ADMIN);
 
   return (
-    <View
+    <FullScreenModal
+      visible
+      onClose={onClose}
       testID="community.article-reader.container"
-      className="flex-1"
-      style={{ backgroundColor: palette.background, paddingTop: insets.top }}
-    >
-      <View
-        className="border-b px-4 py-3"
-        style={{ borderColor: palette.border, backgroundColor: palette.surface }}
-      >
+      header={
         <HStack justify="between" align="center" gap="sm">
           <VStack gap="none" className="min-w-0 flex-1">
             <Text variant="heading" numberOfLines={1}>
@@ -194,8 +199,8 @@ function ArticleReaderBody({
             onPress={onClose}
           />
         </HStack>
-      </View>
-
+      }
+    >
       <ScrollView
         className="flex-1 px-4 py-4"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
@@ -238,7 +243,7 @@ function ArticleReaderBody({
           ) : null}
         </VStack>
       </ScrollView>
-    </View>
+    </FullScreenModal>
   );
 }
 
@@ -248,15 +253,10 @@ export function ArticleReaderModal({
   initialArticle,
   onClose,
 }: ArticleReaderModalProps) {
+  if (!visible) {
+    return null;
+  }
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      {visible ? (
-        <ArticleReaderBody
-          articleId={articleId}
-          initialArticle={initialArticle}
-          onClose={onClose}
-        />
-      ) : null}
-    </Modal>
+    <ArticleReaderBody articleId={articleId} initialArticle={initialArticle} onClose={onClose} />
   );
 }

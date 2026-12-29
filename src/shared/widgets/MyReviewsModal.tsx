@@ -1,17 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Modal, ScrollView, View } from 'react-native';
+import { ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { filmLinkApi, filmLinkQueryKeys, type LabReviewResponse } from '@/shared/api';
 import { authStore } from '@/shared/domain';
 import { formatDateTimeVn, getErrorMessage, useStore } from '@/shared/lib';
-import { useTheme } from '@/shared/theme';
 import {
   Alert,
   Badge,
   Button,
   Card,
   EmptyState,
+  FullScreenModal,
   HStack,
   Icon,
   IconButton,
@@ -81,7 +81,6 @@ function MyReviewCard({ review }: { readonly review: LabReviewResponse }) {
 }
 
 function MyReviewsModalContent({ onClose }: { readonly onClose: () => void }) {
-  const { palette } = useTheme();
   const insets = useSafeAreaInsets();
   const isAuthenticated = useStore(authStore, (state) => state.isAuthenticated);
   const [page, setPage] = useState(0);
@@ -96,15 +95,11 @@ function MyReviewsModalContent({ onClose }: { readonly onClose: () => void }) {
   const totalPages = reviewsQuery.data?.totalPages ?? 0;
 
   return (
-    <View
+    <FullScreenModal
+      visible
+      onClose={onClose}
       testID="my-reviews.modal"
-      className="flex-1"
-      style={{ backgroundColor: palette.background, paddingTop: insets.top }}
-    >
-      <View
-        className="border-b px-4 py-3"
-        style={{ borderColor: palette.border, backgroundColor: palette.surface }}
-      >
+      header={
         <HStack justify="between" align="center" gap="sm">
           <VStack gap="none" className="min-w-0 flex-1">
             <Text variant="heading">Đánh giá của tôi</Text>
@@ -119,8 +114,8 @@ function MyReviewsModalContent({ onClose }: { readonly onClose: () => void }) {
             onPress={onClose}
           />
         </HStack>
-      </View>
-
+      }
+    >
       <ScrollView
         className="flex-1 px-4 py-4"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
@@ -189,14 +184,13 @@ function MyReviewsModalContent({ onClose }: { readonly onClose: () => void }) {
           ) : null}
         </VStack>
       </ScrollView>
-    </View>
+    </FullScreenModal>
   );
 }
 
 export function MyReviewsModal({ visible, onClose }: MyReviewsModalProps) {
-  return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      {visible ? <MyReviewsModalContent onClose={onClose} /> : null}
-    </Modal>
-  );
+  if (!visible) {
+    return null;
+  }
+  return <MyReviewsModalContent onClose={onClose} />;
 }
