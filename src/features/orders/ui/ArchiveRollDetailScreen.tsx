@@ -291,7 +291,7 @@ export function ArchiveRollDetailScreen() {
               onPress={() => router.back()}
             />
             <VStack gap="none" className="flex-1 min-w-0">
-              <Text variant="title">Lưu trữ số cuộn phim</Text>
+              <Text variant="title">Kho ảnh cuộn phim</Text>
               <Text variant="caption" tone="muted">
                 Contact sheet & thông tin cuộn phim
               </Text>

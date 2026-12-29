@@ -79,7 +79,7 @@ export function NegativeSourceStep({
           <Badge label="Bước 1 · Chọn ảnh âm bản" tone="brand" />
           <Text variant="heading">Chụp hoặc chọn ảnh phim âm bản</Text>
           <Text variant="secondary" tone="secondary">
-            Hỗ trợ JPEG/PNG tối đa 10 MB từ máy ảnh, thư viện ảnh hoặc Lưu trữ số của bạn.
+            Hỗ trợ JPEG/PNG tối đa 10 MB từ máy ảnh, thư viện ảnh hoặc Kho ảnh của bạn.
           </Text>
           <VStack gap="xs">
             <Button
@@ -100,7 +100,7 @@ export function NegativeSourceStep({
             />
             <Button
               testID="neg-preview.pick-archive"
-              label={showArchive ? 'Ẩn Lưu trữ số' : 'Chọn từ Lưu trữ số'}
+              label={showArchive ? 'Ẩn Kho ảnh' : 'Chọn từ Kho ảnh'}
               variant="outline"
               icon={<Icon name="albums-outline" size="sm" tone="brand" />}
               disabled={isSubmitting}

@@ -109,7 +109,7 @@ export function ArchiveSection({
         <EmptyState
           testID="orders.archive.empty"
           actionTestID="orders.archive.go-services"
-          title="Chưa có cuộn phim nào trong Lưu trữ số"
+          title="Chưa có cuộn phim nào trong Kho ảnh"
           description="Khi Phòng Lab giao file scan ở bước QC, ảnh xem trước và link full-res sẽ tự động xuất hiện tại đây."
           actionLabel="Đặt tráng & scan ngay"
           icon={<Icon name="images-outline" size="xl" tone="muted" />}

@@ -261,7 +261,7 @@ function buildFinalStatusHeadline(order: OrderHeadlineInput): HeadlineBase | nul
     return {
       title: 'Ảnh đã sẵn sàng · Chờ nhận phim/file',
       detail: order.keepNegativesAtLab
-        ? 'Bạn đã chọn để Lab lưu giữ âm bản vật lý. File scan sẽ được giao qua Lưu trữ số.'
+        ? 'Bạn đã chọn để Lab lưu giữ âm bản vật lý. File scan sẽ được giao qua Kho ảnh.'
         : 'Phòng Lab đã hoàn tất xử lý và sẵn sàng bàn giao phim cùng file scan.',
       isActionRequired: false,
     };
@@ -269,7 +269,7 @@ function buildFinalStatusHeadline(order: OrderHeadlineInput): HeadlineBase | nul
   if (order.status === ServiceOrderStatus.DELIVERED) {
     return {
       title: 'Đã giao file · Hãy xác nhận đã nhận phim',
-      detail: 'Kiểm tra ảnh trong Lưu trữ số và nhấn xác nhận để hoàn tất đơn hàng.',
+      detail: 'Kiểm tra ảnh trong Kho ảnh và nhấn xác nhận để hoàn tất đơn hàng.',
       isActionRequired: true,
     };
   }
@@ -277,8 +277,8 @@ function buildFinalStatusHeadline(order: OrderHeadlineInput): HeadlineBase | nul
     return {
       title: 'Đơn hàng đã hoàn tất trọn vẹn',
       detail: order.keepNegativesAtLab
-        ? 'Âm bản đang được Lab lưu giữ. File scan được bảo toàn trong Lưu trữ số.'
-        : 'File scan đã được lưu trữ trọn đời trong Lưu trữ số của bạn.',
+        ? 'Âm bản đang được Lab lưu giữ. File scan được bảo toàn trong Kho ảnh.'
+        : 'File scan đã được lưu trữ trọn đời trong Kho ảnh của bạn.',
       isActionRequired: false,
     };
   }

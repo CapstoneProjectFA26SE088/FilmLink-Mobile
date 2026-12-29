@@ -163,7 +163,7 @@ export function HomeOrderMetricsRow({
         <VStack gap="xs">
           <HStack justify="between" align="center" gap="xs">
             <Text variant="caption" tone="muted" className="min-w-0 shrink">
-              Lưu trữ số trọn đời
+              Kho ảnh trọn đời
             </Text>
             <Icon name="cloud-done-outline" size="xs" tone="success" />
           </HStack>

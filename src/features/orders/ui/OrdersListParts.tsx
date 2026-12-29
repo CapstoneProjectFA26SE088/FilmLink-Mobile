@@ -123,9 +123,9 @@ export function OrdersListHeader({
     <VStack gap="md" className="pb-3">
       <VStack gap="xs" className="pt-2">
         <VStack gap="none">
-          <Text variant="title">Đơn hàng & Lưu trữ số</Text>
+          <Text variant="title">Đơn hàng & Kho ảnh</Text>
           <Text variant="caption" tone="muted">
-            Theo dõi tiến trình đơn hàng & Lưu trữ ảnh số
+            Theo dõi tiến trình đơn hàng & Kho ảnh
           </Text>
         </VStack>
         <HorizontalScroll testID="orders.quick-actions">
@@ -161,7 +161,7 @@ export function OrdersListHeader({
           { value: 'active', label: 'Đang xử lý', count: counts.active },
           {
             value: 'archive',
-            label: 'Lưu trữ số',
+            label: 'Kho ảnh',
             ...(archiveCount !== undefined ? { count: archiveCount } : {}),
           },
           { value: 'all', label: 'Tất cả', count: counts.all },
@@ -197,7 +197,7 @@ export function OrdersListEmpty({
       <EmptyState
         testID="orders.archive.empty"
         actionTestID="orders.archive.go-services"
-        title="Chưa có cuộn phim nào trong Lưu trữ số"
+        title="Chưa có cuộn phim nào trong Kho ảnh"
         description="Khi Phòng Lab giao file scan ở bước QC, ảnh xem trước và link full-res sẽ tự động xuất hiện tại đây."
         actionLabel="Đặt tráng & scan ngay"
         icon={<Icon name="images-outline" size="xl" tone="muted" />}

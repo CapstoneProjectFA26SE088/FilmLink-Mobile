@@ -71,7 +71,7 @@ function OrderRollRowItem({
       {archiveRollId !== null ? (
         <Button
           testID={`orders.roll-archive.${archiveRollId}`}
-          label="Mở Lưu trữ số cuộn này"
+          label="Mở Kho ảnh cuộn này"
           size="sm"
           variant="secondary"
           onPress={() =>

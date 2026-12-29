@@ -253,7 +253,7 @@ const ORDER_ERROR_MAP: Readonly<Record<string, string>> = {
   [ErrorCode.ORDER_STATUS_CONFLICT]: 'Trạng thái đơn hàng đã thay đổi. Vui lòng làm mới danh sách.',
   [ErrorCode.ORDER_NOT_FOUND]: 'Không tìm thấy đơn hàng yêu cầu.',
   [ErrorCode.ARCHIVE_ROLL_NOT_FOUND]:
-    'Không tìm thấy cuộn phim trong Lưu trữ số hoặc đơn chưa giao file scan.',
+    'Không tìm thấy cuộn phim trong Kho ảnh hoặc đơn chưa giao file scan.',
 };
 
 export function mapOrderApiError(error: unknown): string {

@@ -41,7 +41,7 @@ export function SelectedSourceCard({
       <VStack gap="sm">
         <HStack justify="between" align="center" gap="xs" className="flex-wrap">
           <Badge
-            label={hasArchiveFile ? `Lưu trữ số · Khung #${activeScanFileId}` : 'Âm bản vừa chọn'}
+            label={hasArchiveFile ? `Kho ảnh · Khung #${activeScanFileId}` : 'Âm bản vừa chọn'}
             tone="brand"
           />
           <Button
@@ -69,7 +69,7 @@ export function SelectedSourceCard({
           </VStack>
         ) : (
           <Text variant="secondary" tone="secondary">
-            Sẵn sàng phân tích khung ảnh #{activeScanFileId} từ Lưu trữ số FilmLink.
+            Sẵn sàng phân tích khung ảnh #{activeScanFileId} từ Kho ảnh FilmLink.
           </Text>
         )}
 
@@ -121,7 +121,7 @@ export function ArchivePickerCard({
   return (
     <Card tone="muted">
       <VStack gap="sm">
-        <Text variant="heading">Chọn khung từ Lưu trữ số</Text>
+        <Text variant="heading">Chọn khung từ Kho ảnh</Text>
         {archiveLoading ? (
           <Text variant="caption" tone="muted">
             Đang tải danh sách cuộn phim đã lưu trữ...
@@ -134,7 +134,7 @@ export function ArchivePickerCard({
         ) : null}
         {!archiveLoading && !archiveError && archiveRolls.length === 0 ? (
           <Text variant="caption" tone="muted">
-            Bạn chưa có cuộn phim nào trong Lưu trữ số.
+            Bạn chưa có cuộn phim nào trong Kho ảnh.
           </Text>
         ) : null}
         {archiveRolls.map((roll) => (
