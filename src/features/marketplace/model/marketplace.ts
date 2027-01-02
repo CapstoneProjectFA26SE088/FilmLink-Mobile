@@ -45,6 +45,7 @@ export const CONSIGNMENT_ITEM_TYPE_OPTIONS: readonly {
   { value: ConsignmentItemType.CAMERA_BODY, label: 'Thân máy' },
   { value: ConsignmentItemType.LENS, label: 'Ống kính' },
   { value: ConsignmentItemType.FILM, label: 'Phim cuộn' },
+  { value: ConsignmentItemType.ACCESSORY, label: 'Phụ kiện' },
 ];
 
 export const CONSIGNMENT_CATALOG_TYPE_FILTERS: readonly {
@@ -237,6 +238,7 @@ const ITEM_TYPE_LABELS: Readonly<Record<ConsignmentItemType, string>> = {
   [ConsignmentItemType.CAMERA_BODY]: 'Thân máy',
   [ConsignmentItemType.LENS]: 'Ống kính',
   [ConsignmentItemType.FILM]: 'Phim cuộn',
+  [ConsignmentItemType.ACCESSORY]: 'Phụ kiện',
 };
 
 const GRADE_LABELS: Readonly<Record<ConditionGrade, string>> = {
@@ -267,6 +269,9 @@ const CHECK_CODE_LABELS: Readonly<Record<ConditionCheckCode, string>> = {
   [ConditionCheckCode.EXPIRY_DATE]: 'Hạn sử dụng phim',
   [ConditionCheckCode.STORAGE_CONDITIONS]: 'Điều kiện bảo quản',
   [ConditionCheckCode.FACTORY_SEAL]: 'Tem niêm phong hãng',
+  [ConditionCheckCode.COSMETIC_CONDITION]: 'Ngoại hình phụ kiện',
+  [ConditionCheckCode.FUNCTIONALITY]: 'Chức năng hoạt động',
+  [ConditionCheckCode.COMPATIBILITY_MOUNT]: 'Tương thích / Ngàm gắn',
 };
 
 const CHECK_RESULT_LABELS: Readonly<Record<ConditionCheckResult, string>> = {

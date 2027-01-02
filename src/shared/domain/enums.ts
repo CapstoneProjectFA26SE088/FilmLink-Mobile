@@ -398,6 +398,7 @@ export const ConsignmentItemType = {
   CAMERA_BODY: 'CAMERA_BODY',
   LENS: 'LENS',
   FILM: 'FILM',
+  ACCESSORY: 'ACCESSORY',
 } as const;
 export type ConsignmentItemType = (typeof ConsignmentItemType)[keyof typeof ConsignmentItemType];
 
@@ -471,6 +472,9 @@ export const ConditionCheckCode = {
   EXPIRY_DATE: 'EXPIRY_DATE',
   STORAGE_CONDITIONS: 'STORAGE_CONDITIONS',
   FACTORY_SEAL: 'FACTORY_SEAL',
+  COSMETIC_CONDITION: 'COSMETIC_CONDITION',
+  FUNCTIONALITY: 'FUNCTIONALITY',
+  COMPATIBILITY_MOUNT: 'COMPATIBILITY_MOUNT',
 } as const;
 export type ConditionCheckCode = (typeof ConditionCheckCode)[keyof typeof ConditionCheckCode];
 

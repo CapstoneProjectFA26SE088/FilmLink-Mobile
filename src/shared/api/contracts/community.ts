@@ -102,7 +102,7 @@ const ROLE_VALUES = [
 ] as const;
 
 export const FeedAuthorResponseSchema = z.object({
-  accountId: PositiveIdSchema.optional(),
+  accountId: PositiveIdSchema.nullable().optional(),
   displayName: z.string().min(1),
   avatarUrl: z.string().nullable(),
   role: z.enum(ROLE_VALUES),
