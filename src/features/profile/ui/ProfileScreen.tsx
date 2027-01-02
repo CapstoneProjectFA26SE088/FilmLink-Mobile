@@ -33,6 +33,7 @@ import {
 } from './ProfileSecondarySections';
 import { ProfileHeroCard } from './ProfileSections';
 import { ProfileThemeSelector } from './ProfileThemeSelector';
+import { ProfileUpdateCard } from './ProfileUpdateCard';
 
 export function ProfileScreen() {
   const params = useLocalSearchParams<{ openPassword?: RawRouteParam }>();
@@ -301,6 +302,8 @@ export function ProfileScreen() {
           passwordOpen={passwordOpen}
           onTogglePassword={() => setPasswordOpen((prev) => !prev)}
         />
+
+        <ProfileUpdateCard />
 
         <Button
           testID="profile.logout"

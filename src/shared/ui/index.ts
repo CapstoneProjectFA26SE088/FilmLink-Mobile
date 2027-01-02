@@ -78,6 +78,7 @@ export {
   TabBarButton,
   tabScreenOptions,
   useModalScreenOptions,
+  useProfileTabOptions,
   useRootStackOptions,
   useTabScreenTheme,
 } from './navigation';

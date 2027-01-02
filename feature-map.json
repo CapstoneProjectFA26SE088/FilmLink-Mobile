@@ -802,7 +802,13 @@
         "profile.my-reviews.open",
         "profile.my-reports.open",
         "profile.my-complaints.open",
-        "profile.my-transactions.open"
+        "profile.my-transactions.open",
+        "profile.update.card",
+        "profile.update.check",
+        "profile.update.download",
+        "profile.update.progress",
+        "profile.update.restart",
+        "profile.update.error"
       ],
       "invariants": [
         "Persists Light, Dark, and System color mode selection on-device across restarts and sign-out",

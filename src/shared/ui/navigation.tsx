@@ -1,9 +1,10 @@
 import type { Tabs } from 'expo-router';
 import { type ComponentProps, useMemo } from 'react';
-import type { ViewStyle } from 'react-native';
+import { View, type ViewStyle } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { triggerLightHaptic } from '@/shared/lib';
+import { hasOtaUpdateBadge, otaUpdateStore } from '@/shared/domain';
+import { triggerLightHaptic, useStore } from '@/shared/lib';
 import { FONT_FAMILIES, useTheme } from '@/shared/theme';
 import { Icon, type IconName } from './Icon';
 import { ReanimatedPressable, usePressableMotionStyle } from './pressable-motion';
@@ -95,6 +96,34 @@ export function tabScreenOptions(title: string, icon: IconName, href?: null): Sc
       <Icon name={icon} color={color ? String(color) : null} size={size} />
     ),
   };
+}
+
+export function useProfileTabOptions(): ScreenOptions {
+  const { palette } = useTheme();
+  const showUpdateDot = useStore(otaUpdateStore, hasOtaUpdateBadge);
+
+  return useMemo<ScreenOptions>(
+    () => ({
+      title: 'Hồ sơ',
+      tabBarAccessibilityLabel: showUpdateDot ? 'Hồ sơ, có bản cập nhật mới' : 'Hồ sơ',
+      tabBarIcon: ({ color, size }: { readonly color: unknown; readonly size: number }) => (
+        <View className="relative items-center justify-center">
+          <Icon name="person-outline" color={color ? String(color) : null} size={size} />
+          {showUpdateDot ? (
+            <View
+              testID="tab.profile.update-dot"
+              className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full border"
+              style={{
+                backgroundColor: palette.brand,
+                borderColor: palette.surface,
+              }}
+            />
+          ) : null}
+        </View>
+      ),
+    }),
+    [palette.brand, palette.surface, showUpdateDot],
+  );
 }
 
 export function useTabScreenTheme(): TabsOptions {

@@ -35,6 +35,19 @@ export {
   getScopedToggleCoalescer,
   useOptimisticToggleBuffer,
 } from './useOptimisticToggleBuffer';
+export {
+  checkForOtaUpdate,
+  downloadOtaUpdate,
+  getOtaRuntimeMetadata,
+  isOtaRuntimeSupported,
+  OTA_CHECK_COOLDOWN_MS,
+  type OtaRuntimeMetadata,
+  reloadToApplyOtaUpdate,
+  resetOtaUpdateSyncState,
+  syncNativeUpdatesSnapshot,
+  useOtaUpdateActions,
+  useOtaUpdateSync,
+} from './useOtaUpdateSync';
 export { usePermissionPrompt } from './usePermissionPrompt';
 export {
   applyConnectivityState,
