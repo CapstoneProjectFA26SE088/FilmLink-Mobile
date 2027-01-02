@@ -1,5 +1,6 @@
 import { createStore } from '@/shared/lib';
 import type { UserAccount } from '../types';
+import { clearHandoffStore } from './handoff-store';
 
 export type AuthStoreState = {
   readonly user: UserAccount | null;
@@ -14,6 +15,7 @@ export const authStore = createStore<AuthStoreState>({
 });
 
 export function logoutUser(): void {
+  clearHandoffStore();
   authStore.setState((prev) => ({
     ...prev,
     user: null,
@@ -22,6 +24,9 @@ export function logoutUser(): void {
 }
 
 export function setAuthUser(user: UserAccount | null): void {
+  if (user === null) {
+    clearHandoffStore();
+  }
   authStore.setState((prev) => ({
     ...prev,
     user,

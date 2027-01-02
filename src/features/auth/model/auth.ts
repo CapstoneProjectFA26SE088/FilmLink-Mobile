@@ -135,6 +135,7 @@ export function userAccountFromResponse(res: UserAccountResponse): UserAccount {
     role: res.role,
     status: res.status,
     ...(res.avatarUrl ? { avatarUrl: res.avatarUrl } : {}),
+    ...(res.mustChangePassword !== undefined ? { mustChangePassword: res.mustChangePassword } : {}),
     joinedAt: res.createdAt,
   };
 }
@@ -146,6 +147,9 @@ export function userAccountFromSession(session: AuthSession): UserAccount {
     fullName: session.email,
     role: session.role,
     status: AccountStatus.ACTIVE,
+    ...(session.mustChangePassword !== undefined
+      ? { mustChangePassword: session.mustChangePassword }
+      : {}),
     joinedAt: session.accessTokenExpiresAt,
   };
 }

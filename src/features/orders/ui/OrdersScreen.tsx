@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import {
   type FilmArchiveRollSummaryResponse,
@@ -6,15 +6,17 @@ import {
   type ServiceOrderSummaryResponse,
 } from '@/shared/api';
 import { authStore } from '@/shared/domain';
-import { useRefreshOnFocus, useScreenIsFocused } from '@/shared/hooks';
-import { useStore } from '@/shared/lib';
+import { useOnSignal, useRefreshOnFocus, useScreenIsFocused } from '@/shared/hooks';
+import { firstRouteParam, type RawRouteParam, useStore } from '@/shared/lib';
 import { type VirtualizedListRef, VirtualizedScreenList } from '@/shared/ui';
 import { MyComplaintsModal, MyReviewsModal, MyTransactionsModal } from '@/shared/widgets';
 import {
   countOrdersByTab,
+  filterArchiveRolls,
   filterOrdersByTab,
   flattenPages,
   type OrderFilterTab,
+  parseOrderTabParam,
 } from '../model/orders';
 import { useOrdersListQuery } from '../queries/useOrdersListQuery';
 import { ArchiveRollSummaryCard } from './ArchiveSection';
@@ -30,8 +32,10 @@ type OrdersListRow =
     };
 
 export function OrdersScreen() {
+  const params = useLocalSearchParams<{ tab?: RawRouteParam }>();
   const isAuthenticated = useStore(authStore, (state) => state.isAuthenticated);
   const [filterTab, setFilterTab] = useState<OrderFilterTab>('active');
+  const [archiveSearch, setArchiveSearch] = useState('');
   const [hasOpenedArchive, setHasOpenedArchive] = useState(false);
   const [myReviewsOpen, setMyReviewsOpen] = useState(false);
   const [myComplaintsOpen, setMyComplaintsOpen] = useState(false);
@@ -69,6 +73,8 @@ export function OrdersScreen() {
     }
   }, []);
 
+  useOnSignal(parseOrderTabParam(firstRouteParam(params.tab)), handleChangeTab);
+
   const handleRefresh = () => {
     if (!isAuthenticated) {
       return;
@@ -86,6 +92,7 @@ export function OrdersScreen() {
 
   const orders = flattenPages(ordersQuery.data?.pages);
   const archiveRolls = flattenPages(archiveQuery.data?.pages);
+  const filteredArchiveRolls = filterArchiveRolls(archiveRolls, archiveSearch);
   const archiveTotal = archiveQuery.data?.pages[0]?.totalElements;
   const counts = countOrdersByTab(orders, archiveTotal);
   const displayedOrders = filterOrdersByTab(orders, filterTab);
@@ -94,7 +101,7 @@ export function OrdersScreen() {
   const isOrdersLoading = isAuthenticated && ordersQuery.isLoading;
   const isArchiveLoading = isAuthenticated && archiveQuery.isLoading;
   const listData: readonly OrdersListRow[] = isArchiveTab
-    ? archiveRolls.map((roll) => ({
+    ? filteredArchiveRolls.map((roll) => ({
         kind: 'archive' as const,
         key: `archive-${roll.archiveRollId}`,
         roll,
@@ -120,7 +127,7 @@ export function OrdersScreen() {
         edges="top"
         itemGap="lg"
         data={listData}
-        extraData={{ filterTab }}
+        extraData={{ filterTab, archiveSearch }}
         keyExtractor={(row) => row.key}
         refreshing={isArchiveTab ? archiveQuery.isRefetching : ordersQuery.isRefetching}
         onRefresh={handleRefresh}
@@ -129,6 +136,8 @@ export function OrdersScreen() {
             counts={counts}
             archiveCount={archiveTotal}
             filterTab={filterTab}
+            archiveSearch={archiveSearch}
+            onChangeArchiveSearch={setArchiveSearch}
             onChangeTab={handleChangeTab}
             onOpenMyReviews={() => setMyReviewsOpen(true)}
             onOpenMyComplaints={() => setMyComplaintsOpen(true)}
@@ -142,6 +151,7 @@ export function OrdersScreen() {
         ListEmptyComponent={
           <OrdersListEmpty
             isArchiveTab={isArchiveTab}
+            hasArchiveSearch={archiveSearch.trim().length > 0}
             isLoading={activeLoading}
             hasError={Boolean(activeError)}
           />

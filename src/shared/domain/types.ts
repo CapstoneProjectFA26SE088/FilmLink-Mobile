@@ -20,6 +20,7 @@ export type UserAccount = {
   readonly avatarUrl?: string;
   readonly coverUrl?: string;
   readonly bio?: string;
+  readonly mustChangePassword?: boolean;
   readonly joinedAt: string;
 };
 

@@ -1,3 +1,4 @@
+export { ArticleReaderModal, type ArticleReaderModalProps } from './ArticleReaderModal';
 export { MyComplaintDetailView } from './MyComplaintDetailView';
 export { MyComplaintsModal, type MyComplaintsModalProps } from './MyComplaintsModal';
 export { MyReportsModal, type MyReportsModalProps } from './MyReportsModal';

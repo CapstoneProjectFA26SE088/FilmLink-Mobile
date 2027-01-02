@@ -12,6 +12,7 @@ import {
   Button,
   Card,
   HStack,
+  Icon,
   Screen,
   SkeletonListPlaceholder,
   Text,
@@ -19,6 +20,7 @@ import {
 } from '@/shared/ui';
 import { extractFirstName, mapHomeApiError, summarizeDashboardOrders } from '../model/home';
 import { useHomeDashboardQueries } from '../queries/useHomeDashboardQueries';
+import { HomeMustChangePasswordBanner, HomeRecentArchiveStrip } from './HomeArchiveStrip';
 import {
   HomeActiveOrderCard,
   HomeFeaturedLabCard,
@@ -87,12 +89,16 @@ export function HomeScreen() {
   const user = useStore(authStore, (state) => state.user);
   const isAuthenticated = useStore(authStore, (state) => state.isAuthenticated);
   const isFocused = useScreenIsFocused();
-  const { labsQuery, ordersQuery } = useHomeDashboardQueries(isAuthenticated, isFocused);
+  const { labsQuery, ordersQuery, recentArchiveQuery } = useHomeDashboardQueries(
+    isAuthenticated,
+    isFocused,
+  );
 
   const handleRefresh = () => {
     void labsQuery.refetch();
     if (isAuthenticated) {
       void ordersQuery.refetch();
+      void recentArchiveQuery.refetch();
     }
   };
 
@@ -104,12 +110,16 @@ export function HomeScreen() {
       if (isAuthenticated && ordersQuery.isStale) {
         void ordersQuery.refetch();
       }
+      if (isAuthenticated && recentArchiveQuery.isStale) {
+        void recentArchiveQuery.refetch();
+      }
     },
     { minIntervalMs: ORDER_STALE_TIME_MS },
   );
 
   const labs = labsQuery.data?.content ?? [];
   const orders = ordersQuery.data?.pages[0]?.content ?? [];
+  const recentRolls = recentArchiveQuery.data?.content ?? [];
   const { isExpert } = checkRoleCapabilities(user?.role ?? Role.PHOTOGRAPHER);
   const firstName = extractFirstName(user?.fullName);
   const { activeOrdersCount, completedOrdersCount, primaryActiveOrder } =
@@ -137,11 +147,28 @@ export function HomeScreen() {
       testID="home.screen"
       scroll
       edges="top"
-      refreshing={labsQuery.isRefetching || (isAuthenticated && ordersQuery.isRefetching)}
+      refreshing={
+        labsQuery.isRefetching ||
+        (isAuthenticated && (ordersQuery.isRefetching || recentArchiveQuery.isRefetching))
+      }
       onRefresh={handleRefresh}
     >
       <VStack gap="md" className="pt-2">
+        <HomeMustChangePasswordBanner visible={user?.mustChangePassword === true} />
         <HomeHeroCard firstName={firstName} isExpert={isExpert} />
+        <Button
+          testID="home.open-recommendations"
+          label="AI Gợi ý Lab phù hợp"
+          size="sm"
+          variant="secondary"
+          icon={<Icon name="sparkles-outline" size="xs" tone="brand" />}
+          onPress={() =>
+            router.push({
+              pathname: '/(tabs)/services',
+              params: { recommendations: String(Date.now()) },
+            })
+          }
+        />
         <HomeProcessChipsRow />
         <HomeOrderMetricsRow
           activeOrdersCount={activeOrdersCount}
@@ -166,6 +193,13 @@ export function HomeScreen() {
           isLabsLoading={isLabsLoading}
           primaryActiveOrder={primaryActiveOrder}
         />
+
+        {isAuthenticated ? (
+          <HomeRecentArchiveStrip
+            rolls={recentRolls}
+            isLoading={recentArchiveQuery.isLoading && !recentArchiveQuery.data}
+          />
+        ) : null}
 
         <HStack justify="between" align="center" gap="xs" className="flex-wrap pt-1">
           <Text variant="section" className="min-w-0 shrink">

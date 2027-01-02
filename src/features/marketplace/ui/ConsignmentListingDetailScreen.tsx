@@ -9,7 +9,14 @@ import {
 } from '@/shared/api';
 import { authStore, ConsignmentSaleStatus } from '@/shared/domain';
 import { useConsignmentHistory, useDeferredMount, useRefreshOnFocus } from '@/shared/hooks';
-import { createIdempotencyKey, firstRouteParam, type RawRouteParam, useStore } from '@/shared/lib';
+import {
+  createIdempotencyKey,
+  firstRouteParam,
+  formatVnd,
+  type RawRouteParam,
+  shareTextContent,
+  useStore,
+} from '@/shared/lib';
 import { Alert, HStack, IconButton, Screen, Text, VStack } from '@/shared/ui';
 import { VnpayCheckoutModal } from '@/shared/widgets';
 import { mapConsignmentApiError } from '../model/marketplace';
@@ -124,6 +131,19 @@ export function ConsignmentListingDetailScreen() {
           <Text variant="heading" className="flex-1">
             Chi tiết thiết bị ký gửi
           </Text>
+          {detail ? (
+            <IconButton
+              testID="marketplace.detail.share"
+              icon="share-outline"
+              accessibilityLabel="Chia sẻ thiết bị ký gửi"
+              onPress={() =>
+                void shareTextContent({
+                  title: detail.title,
+                  message: `${detail.title}\n${formatVnd(detail.priceVnd)}${detail.labName ? ` · ${detail.labName}` : ''}`,
+                })
+              }
+            />
+          ) : null}
         </HStack>
 
         {resolveListingDetailStateView({

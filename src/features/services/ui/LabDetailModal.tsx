@@ -7,7 +7,7 @@ import type {
   PublicServicePackage,
 } from '@/shared/api';
 import { useDeferredMount } from '@/shared/hooks';
-import { formatVnd, type UserCoordinates } from '@/shared/lib';
+import { formatVnd, shareTextContent, type UserCoordinates } from '@/shared/lib';
 import {
   Alert,
   Button,
@@ -308,6 +308,13 @@ export function LabDetailModal({
   const { title, address } = resolveLabHeaderMeta(labDetail, labSummary);
   const activeLabId = labDetail?.id ?? labSummary?.id ?? 0;
 
+  const handleShareLab = () => {
+    const locationPart = address ? `\n${address}` : '';
+    const minPrice = labDetail?.packages[0]?.priceVnd ?? labSummary?.minPriceVnd;
+    const pricePart = minPrice !== undefined ? `\nTừ ${formatVnd(minPrice)}` : '';
+    void shareTextContent({ title, message: `${title}${locationPart}${pricePart}` });
+  };
+
   return (
     <FullScreenModal
       visible={visible}
@@ -335,12 +342,20 @@ export function LabDetailModal({
               />
             </HStack>
           </VStack>
-          <IconButton
-            testID="services.lab-detail.close"
-            icon="close-outline"
-            accessibilityLabel="Đóng chi tiết Phòng Lab"
-            onPress={onClose}
-          />
+          <HStack gap="xs" align="center">
+            <IconButton
+              testID="services.lab-detail.share"
+              icon="share-outline"
+              accessibilityLabel="Chia sẻ Phòng Lab"
+              onPress={handleShareLab}
+            />
+            <IconButton
+              testID="services.lab-detail.close"
+              icon="close-outline"
+              accessibilityLabel="Đóng chi tiết Phòng Lab"
+              onPress={onClose}
+            />
+          </HStack>
         </HStack>
       }
     >

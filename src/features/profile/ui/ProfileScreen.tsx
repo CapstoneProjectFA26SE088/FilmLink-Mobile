@@ -1,23 +1,26 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { filmLinkApi, sessionManager } from '@/shared/api';
 import { authStore, checkRoleCapabilities, draftStore, Role, setAuthUser } from '@/shared/domain';
 import {
   raceTimeout,
   useDeferredMount,
+  useOnSignal,
   usePermissionPrompt,
   useRefreshOnFocus,
 } from '@/shared/hooks';
 import {
   captureAvatarFromCamera,
   captureCoverFromCamera,
+  firstRouteParam,
   pickAvatarFromLibrary,
   pickCoverFromLibrary,
   purgeAccountLocalData,
+  type RawRouteParam,
   useStore,
 } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
-import { Button, HStack, PermissionRationaleModal, Screen, Text, VStack } from '@/shared/ui';
+import { Alert, Button, HStack, PermissionRationaleModal, Screen, Text, VStack } from '@/shared/ui';
 import { NotificationBellButton } from '@/shared/widgets';
 import { extractProfileInitials, resolveProfileDisplayFields } from '../model/profile';
 import { type ProfileUpdateValues, useProfileQueries } from '../queries/useProfileQueries';
@@ -32,6 +35,7 @@ import { ProfileHeroCard } from './ProfileSections';
 import { ProfileThemeSelector } from './ProfileThemeSelector';
 
 export function ProfileScreen() {
+  const params = useLocalSearchParams<{ openPassword?: RawRouteParam }>();
   const { preference, resolvedTheme, setPreference } = useTheme();
   const user = useStore(authStore, (state) => state.user);
   const isAuthenticated = useStore(authStore, (state) => state.isAuthenticated);
@@ -39,6 +43,12 @@ export function ProfileScreen() {
 
   const [personalInfoOpen, setPersonalInfoOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
+
+  useOnSignal(firstRouteParam(params.openPassword), (flag) => {
+    if (flag === '1' || flag === 'true') {
+      setPasswordOpen(true);
+    }
+  });
   const [myReviewsOpen, setMyReviewsOpen] = useState(false);
   const [myReportsOpen, setMyReportsOpen] = useState(false);
   const [myComplaintsOpen, setMyComplaintsOpen] = useState(false);
@@ -91,6 +101,9 @@ export function ProfileScreen() {
   });
 
   const accountProfile = accountQuery.data;
+  const mustChangePassword = Boolean(
+    accountProfile?.mustChangePassword ?? user?.mustChangePassword,
+  );
   const handleRefetchAccount = () => {
     if (isAuthenticated) {
       void accountQuery.refetch();
@@ -171,6 +184,15 @@ export function ProfileScreen() {
           </VStack>
           <NotificationBellButton testID="profile.open-notifications" />
         </HStack>
+
+        {mustChangePassword ? (
+          <Alert
+            testID="profile.must-change-password"
+            tone="warning"
+            title="Cần đổi mật khẩu"
+            message="Tài khoản đang sử dụng mật khẩu tạm thời. Vui lòng cập nhật mật khẩu mới bên dưới để đảm bảo an toàn."
+          />
+        ) : null}
 
         <ProfileHeroCard
           displayName={displayName}

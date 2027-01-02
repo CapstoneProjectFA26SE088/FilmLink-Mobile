@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { FeedPostResponse } from '@/shared/api';
+import type { FeedComposerSeed } from '@/shared/domain';
 import { useDebouncedValue, usePermissionPrompt } from '@/shared/hooks';
 import {
   captureFeedPhotoFromCamera,
@@ -34,6 +35,7 @@ import { ComposerHeader, PhotoPickerSection, StockPickerCard } from './FeedCompo
 export type FeedPostComposerModalProps = {
   readonly visible: boolean;
   readonly editingPost: FeedPostResponse | null;
+  readonly initialSeed?: FeedComposerSeed | null;
   readonly onClose: () => void;
   readonly onSaved?: (post: FeedPostResponse) => void;
 };
@@ -54,6 +56,7 @@ function resolveInitialCustomStock(editingPost: FeedPostResponse | null): string
 
 function FeedPostComposerBody({
   editingPost,
+  initialSeed,
   onClose,
   onSaved,
 }: Omit<FeedPostComposerModalProps, 'visible'>) {
@@ -61,16 +64,18 @@ function FeedPostComposerBody({
   const isEditing = editingPost !== null;
 
   const [caption, setCaption] = useState(editingPost?.caption ?? '');
-  const [camera, setCamera] = useState(editingPost?.camera ?? '');
+  const [camera, setCamera] = useState(editingPost?.camera ?? initialSeed?.camera ?? '');
   const [selectedStock, setSelectedStock] = useState<{
     readonly id: number;
     readonly name: string;
   } | null>(editingPost?.filmStock ?? null);
-  const [customStockText, setCustomStockText] = useState(() =>
-    resolveInitialCustomStock(editingPost),
+  const [customStockText, setCustomStockText] = useState(
+    () => resolveInitialCustomStock(editingPost) || initialSeed?.filmStockName || '',
   );
   const [stockSearch, setStockSearch] = useState('');
-  const [pickedAssets, setPickedAssets] = useState<readonly PickedNegativeAsset[]>([]);
+  const [pickedAssets, setPickedAssets] = useState<readonly PickedNegativeAsset[]>(() =>
+    !editingPost && initialSeed ? [initialSeed.asset] : [],
+  );
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<ComposerFieldErrors>({});
   const { permissionModalProps, ensurePermission } = usePermissionPrompt();
@@ -331,11 +336,21 @@ function FeedPostComposerBody({
 export function FeedPostComposerModal({
   visible,
   editingPost,
+  initialSeed = null,
   onClose,
   onSaved,
 }: FeedPostComposerModalProps) {
   if (!visible) {
     return null;
   }
-  return <FeedPostComposerBody editingPost={editingPost} onClose={onClose} onSaved={onSaved} />;
+  const bodyKey = editingPost ? `edit-${editingPost.id}` : (initialSeed?.asset.uri ?? 'new');
+  return (
+    <FeedPostComposerBody
+      key={bodyKey}
+      editingPost={editingPost}
+      initialSeed={initialSeed}
+      onClose={onClose}
+      onSaved={onSaved}
+    />
+  );
 }

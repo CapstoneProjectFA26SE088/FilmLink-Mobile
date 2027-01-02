@@ -15,6 +15,7 @@ import {
   BrandMark,
   Button,
   Card,
+  CardPressArea,
   HStack,
   Icon,
   MiniFilmStrip,
@@ -129,7 +130,9 @@ export function HomeProcessChipsRow() {
             testID={`home.process.${chip.key.toLowerCase()}`}
             label={chip.label}
             color={chip.color}
-            onPress={() => router.push('/(tabs)/services')}
+            onPress={() =>
+              router.push({ pathname: '/(tabs)/services', params: { process: chip.key } })
+            }
           />
         ))}
       </HStack>
@@ -146,32 +149,46 @@ export function HomeOrderMetricsRow({
 }) {
   return (
     <HStack gap="sm">
-      <Card className="flex-1 min-w-0">
-        <VStack gap="xs">
-          <HStack justify="between" align="center" gap="xs">
-            <Text variant="caption" tone="muted" className="min-w-0 shrink">
-              Đơn đang xử lý
+      <CardPressArea
+        testID="home.metrics.active"
+        accessibilityLabel={`Xem ${activeOrdersCount} đơn đang xử lý`}
+        className="flex-1 min-w-0"
+        onPress={() => router.push({ pathname: '/(tabs)/orders', params: { tab: 'active' } })}
+      >
+        <Card className="flex-1 min-w-0">
+          <VStack gap="xs">
+            <HStack justify="between" align="center" gap="xs">
+              <Text variant="caption" tone="muted" className="min-w-0 shrink">
+                Đơn đang xử lý
+              </Text>
+              <Icon name="time-outline" size="xs" tone="brand" />
+            </HStack>
+            <Text variant="title" tone="brand" tabularNums>
+              {activeOrdersCount}
             </Text>
-            <Icon name="time-outline" size="xs" tone="brand" />
-          </HStack>
-          <Text variant="title" tone="brand" tabularNums>
-            {activeOrdersCount}
-          </Text>
-        </VStack>
-      </Card>
-      <Card className="flex-1 min-w-0">
-        <VStack gap="xs">
-          <HStack justify="between" align="center" gap="xs">
-            <Text variant="caption" tone="muted" className="min-w-0 shrink">
-              Kho ảnh trọn đời
+          </VStack>
+        </Card>
+      </CardPressArea>
+      <CardPressArea
+        testID="home.metrics.completed"
+        accessibilityLabel={`Xem ${completedOrdersCount} đơn hoàn thành`}
+        className="flex-1 min-w-0"
+        onPress={() => router.push({ pathname: '/(tabs)/orders', params: { tab: 'all' } })}
+      >
+        <Card className="flex-1 min-w-0">
+          <VStack gap="xs">
+            <HStack justify="between" align="center" gap="xs">
+              <Text variant="caption" tone="muted" className="min-w-0 shrink">
+                Kho ảnh trọn đời
+              </Text>
+              <Icon name="cloud-done-outline" size="xs" tone="success" />
+            </HStack>
+            <Text variant="title" tone="success" tabularNums>
+              {completedOrdersCount}
             </Text>
-            <Icon name="cloud-done-outline" size="xs" tone="success" />
-          </HStack>
-          <Text variant="title" tone="success" tabularNums>
-            {completedOrdersCount}
-          </Text>
-        </VStack>
-      </Card>
+          </VStack>
+        </Card>
+      </CardPressArea>
     </HStack>
   );
 }

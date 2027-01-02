@@ -24,6 +24,7 @@ export {
   sendMultipartXhr,
   type TokenProvider,
 } from './http';
+export { fetchSafeRemoteImageBlob, type RemoteImageBlobResult } from './media-download';
 export {
   createQueryClient,
   DEFAULT_GC_TIME_MS,

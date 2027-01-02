@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useTheme } from '@/shared/theme';
@@ -20,6 +21,8 @@ export type ImageLightboxModalProps = {
   readonly title?: string;
   readonly onClose: () => void;
   readonly testIDPrefix?: string;
+  readonly renderFooterActions?: (item: ImageLightboxItem, index: number) => ReactNode;
+  readonly feedbackBanner?: ReactNode;
 };
 
 function clampIndex(index: number, length: number): number {
@@ -36,6 +39,8 @@ function ImageLightboxContent({
   title,
   onClose,
   testIDPrefix,
+  renderFooterActions,
+  feedbackBanner,
 }: Omit<ImageLightboxModalProps, 'visible'> & { readonly testIDPrefix: string }) {
   const { palette } = useTheme();
   const [activeIndex, setActiveIndex] = useState(() => clampIndex(initialIndex, items.length));
@@ -45,6 +50,10 @@ function ImageLightboxContent({
   if (!currentItem) {
     return null;
   }
+  const footerActions = renderFooterActions?.(currentItem, safeIndex);
+  const showFooter = Boolean(
+    currentItem.caption || items.length > 1 || footerActions || feedbackBanner,
+  );
 
   return (
     <FullScreenModal
@@ -86,12 +95,13 @@ function ImageLightboxContent({
         />
       </View>
 
-      {currentItem.caption || items.length > 1 ? (
+      {showFooter ? (
         <View
           className="border-t px-4 py-3"
           style={{ borderColor: palette.border, backgroundColor: palette.surface }}
         >
           <VStack gap="sm">
+            {feedbackBanner}
             {currentItem.caption ? (
               <Text
                 testID={`${testIDPrefix}.caption`}
@@ -102,6 +112,7 @@ function ImageLightboxContent({
                 {currentItem.caption}
               </Text>
             ) : null}
+            {footerActions}
             {items.length > 1 ? (
               <HStack justify="between" align="center" gap="sm">
                 <Button
@@ -136,6 +147,8 @@ export function ImageLightboxModal({
   title,
   onClose,
   testIDPrefix = 'lightbox',
+  renderFooterActions,
+  feedbackBanner,
 }: ImageLightboxModalProps) {
   if (!visible || items.length === 0) {
     return null;
@@ -149,6 +162,8 @@ export function ImageLightboxModal({
       title={title}
       onClose={onClose}
       testIDPrefix={testIDPrefix}
+      renderFooterActions={renderFooterActions}
+      feedbackBanner={feedbackBanner}
     />
   );
 }

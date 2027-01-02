@@ -10,6 +10,7 @@ import {
 
 export const HOME_FEATURED_LABS_LIMIT = 3;
 export const HOME_DASHBOARD_ORDERS_LIMIT = ORDERS_LIST_PAGE_SIZE;
+export const HOME_RECENT_ARCHIVE_LIMIT = 4;
 
 export function useHomeDashboardQueries(isAuthenticated: boolean, isFocused = true) {
   const labsQuery = useQuery({
@@ -33,5 +34,12 @@ export function useHomeDashboardQueries(isAuthenticated: boolean, isFocused = tr
     refetchIntervalInBackground: false,
   });
 
-  return { labsQuery, ordersQuery };
+  const recentArchiveQuery = useQuery({
+    queryKey: filmLinkQueryKeys.archive.list({ page: 0, size: HOME_RECENT_ARCHIVE_LIMIT }),
+    queryFn: () => filmLinkApi.fetchFilmArchive({ page: 0, size: HOME_RECENT_ARCHIVE_LIMIT }),
+    enabled: isAuthenticated,
+    staleTime: SIGNED_URL_STALE_TIME_MS,
+  });
+
+  return { labsQuery, ordersQuery, recentArchiveQuery };
 }

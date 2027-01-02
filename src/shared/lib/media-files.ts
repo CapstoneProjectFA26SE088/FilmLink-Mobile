@@ -575,3 +575,153 @@ export async function saveRemotePositiveToLibrary(
   }
   return saveNativePositiveToLibrary(downloadUrl, fileName);
 }
+
+export const saveRemoteImageToLibrary = saveRemotePositiveToLibrary;
+
+export type WebBlobFetchResult =
+  | { readonly ok: true; readonly blob: Blob; readonly mimeType: string | null }
+  | {
+      readonly ok: false;
+      readonly status: number | null;
+      readonly isExpired: boolean;
+      readonly message: string;
+    };
+
+export type WebBlobFetcher = (url: string) => Promise<WebBlobFetchResult>;
+
+export type RemoteImageDownloadOutcome =
+  | { readonly kind: 'ready'; readonly asset: PickedNegativeAsset }
+  | { readonly kind: 'expired'; readonly message: string }
+  | { readonly kind: 'failed'; readonly message: string };
+
+export type DownloadRemoteImageOptions = {
+  readonly platform?: string;
+  readonly webBlobFetcher?: WebBlobFetcher;
+};
+
+function isExpiredDownloadError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error ?? '');
+  return /\b403\b|forbidden|expired/i.test(message);
+}
+
+function createWebObjectUrl(blob: Blob, fallbackUrl: string): string {
+  const urlApi = globalThis.URL;
+  if (urlApi && typeof urlApi.createObjectURL === 'function') {
+    try {
+      return urlApi.createObjectURL(blob);
+    } catch {
+      return fallbackUrl;
+    }
+  }
+  return fallbackUrl;
+}
+
+async function downloadWebImageToDraftAsset(
+  url: string,
+  fileName: string,
+  webBlobFetcher: WebBlobFetcher | undefined,
+): Promise<RemoteImageDownloadOutcome> {
+  if (!webBlobFetcher) {
+    return {
+      kind: 'failed',
+      message:
+        'Không thể tải ảnh tự động trên trình duyệt. Vui lòng lưu ảnh về máy rồi đăng thủ công.',
+    };
+  }
+  const fetched = await webBlobFetcher(url);
+  if (!fetched.ok) {
+    return fetched.isExpired
+      ? { kind: 'expired', message: fetched.message }
+      : { kind: 'failed', message: fetched.message };
+  }
+  const validation = validateImageAsset(
+    fetched.mimeType,
+    fileName,
+    fetched.blob.size,
+    'ảnh bài đăng',
+    NEGATIVE_MAX_FILE_BYTES,
+  );
+  if (!validation.ok) {
+    return { kind: 'failed', message: validation.message };
+  }
+  const fallbackExt = validation.mimeType === 'image/png' ? 'png' : 'jpg';
+  const safeName = sanitizeMediaFileName(fileName, fallbackExt);
+  return {
+    kind: 'ready',
+    asset: {
+      uri: createWebObjectUrl(fetched.blob, url),
+      name: safeName,
+      mimeType: validation.mimeType,
+      sizeBytes: fetched.blob.size,
+      blob: fetched.blob,
+    },
+  };
+}
+
+async function downloadNativeImageToDraftAsset(
+  url: string,
+  fileName: string,
+): Promise<RemoteImageDownloadOutcome> {
+  const mediaDir = getDraftMediaDirectory();
+  if (!mediaDir.exists) {
+    mediaDir.create({ intermediates: true, idempotent: true });
+  }
+  const safeName = sanitizeMediaFileName(`archive-${Date.now()}-${fileName}`, 'jpg');
+  const targetFile = new File(mediaDir, safeName);
+  let downloaded: File | null = null;
+  try {
+    downloaded = await File.downloadFileAsync(url, targetFile, { idempotent: true });
+    const meta = downloaded as unknown as {
+      readonly type?: string | null;
+      readonly size?: number | null;
+    };
+    const rawSize = typeof meta.size === 'number' && Number.isFinite(meta.size) ? meta.size : null;
+    const validation = validateImageAsset(
+      meta.type ?? null,
+      safeName,
+      rawSize,
+      'ảnh bài đăng',
+      NEGATIVE_MAX_FILE_BYTES,
+    );
+    if (!validation.ok) {
+      deleteFileQuietly(downloaded);
+      return { kind: 'failed', message: validation.message };
+    }
+    return {
+      kind: 'ready',
+      asset: {
+        uri: downloaded.uri,
+        name: safeName,
+        mimeType: validation.mimeType,
+        sizeBytes: rawSize,
+      },
+    };
+  } catch (error) {
+    deleteFileQuietly(downloaded ?? targetFile);
+    if (isExpiredDownloadError(error)) {
+      return {
+        kind: 'expired',
+        message: 'Liên kết ảnh đã hết hạn. Đang làm mới liên kết, vui lòng thử lại.',
+      };
+    }
+    return {
+      kind: 'failed',
+      message: 'Không thể tải ảnh từ kho để đăng lên Cộng đồng.',
+    };
+  }
+}
+
+export async function downloadRemoteImageToDraftAsset(
+  url: string,
+  fileName: string,
+  options?: DownloadRemoteImageOptions,
+): Promise<RemoteImageDownloadOutcome> {
+  if (!isSafeExternalUrl(url)) {
+    return { kind: 'failed', message: 'Liên kết ảnh không hợp lệ.' };
+  }
+  const platform = options?.platform ?? Platform.OS;
+  if (platform === 'web') {
+    return downloadWebImageToDraftAsset(url, fileName, options?.webBlobFetcher);
+  }
+  return downloadNativeImageToDraftAsset(url, fileName);
+}

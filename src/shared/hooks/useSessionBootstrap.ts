@@ -29,6 +29,9 @@ export function sessionToUserAccount(session: AuthSession): UserAccount {
     fullName: emailName,
     role: session.role,
     status: AccountStatus.ACTIVE,
+    ...(session.mustChangePassword !== undefined
+      ? { mustChangePassword: session.mustChangePassword }
+      : {}),
     joinedAt: new Date().toISOString(),
   };
 }
@@ -42,6 +45,9 @@ export function accountResponseToUser(account: UserAccountResponse): UserAccount
     role: account.role,
     status: account.status,
     ...(account.avatarUrl ? { avatarUrl: account.avatarUrl } : {}),
+    ...(account.mustChangePassword !== undefined
+      ? { mustChangePassword: account.mustChangePassword }
+      : {}),
     joinedAt: account.createdAt,
   };
 }

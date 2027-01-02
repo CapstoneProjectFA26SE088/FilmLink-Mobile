@@ -84,6 +84,7 @@ export {
   reverseGeocodeWithFallback,
   type UserCoordinates,
 } from './location';
+export { type MarkdownBlock, parseMarkdownBlocks } from './markdown-blocks';
 export {
   ALLOWED_NEGATIVE_MIME_TYPES,
   type AllowedNegativeMimeType,
@@ -98,7 +99,9 @@ export {
   captureReviewPhotoFromCamera,
   captureSimulationImageFromCamera,
   clearAllDraftMediaFiles,
+  type DownloadRemoteImageOptions,
   DRAFT_MEDIA_SUBDIR,
+  downloadRemoteImageToDraftAsset,
   type MediaPickOutcome,
   type MediaSaveOutcome,
   NEGATIVE_MAX_FILE_BYTES,
@@ -114,12 +117,16 @@ export {
   pickNegativeFromLibrary,
   pickReviewPhotoFromLibrary,
   pickSimulationImageFromLibrary,
+  type RemoteImageDownloadOutcome,
   removeDraftMediaFile,
+  saveRemoteImageToLibrary,
   saveRemotePositiveToLibrary,
   validateAvatarAsset,
   validateCoverAsset,
   validateImageAsset,
   validateNegativeAsset,
+  type WebBlobFetcher,
+  type WebBlobFetchResult,
 } from './media-files';
 export {
   isNetworkOnline,
@@ -180,6 +187,11 @@ export {
   type SecureKeyValueStore,
   type WebStorageLike,
 } from './secure-kv-storage';
+export {
+  type ShareContentInput,
+  type ShareContentOutcome,
+  shareTextContent,
+} from './share-content';
 export { createStore, type Store, type StoreListener, useStore } from './store';
 export {
   createThemePreferenceStorage,

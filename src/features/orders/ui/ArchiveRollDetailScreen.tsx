@@ -1,43 +1,46 @@
 import { useQuery } from '@tanstack/react-query';
-import { type Href, router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import {
   type FilmArchiveRollResponse,
+  fetchSafeRemoteImageBlob,
   filmLinkApi,
   filmLinkQueryKeys,
   SIGNED_URL_STALE_TIME_MS,
 } from '@/shared/api';
-import { isFeatureEnabled } from '@/shared/config';
-import { useDeferredMount, useRefreshOnFocus } from '@/shared/hooks';
+import { setPendingFeedComposerSeed } from '@/shared/domain';
+import { useDeferredMount, usePermissionPrompt, useRefreshOnFocus } from '@/shared/hooks';
 import {
+  downloadRemoteImageToDraftAsset,
   firstRouteParam,
-  formatDateTimeVn,
-  formatDateVn,
-  openSafeExternalUrl,
   type RawRouteParam,
+  saveRemoteImageToLibrary,
 } from '@/shared/lib';
 import {
   Alert,
-  Badge,
   Button,
   Card,
-  ContactSheetFrame,
-  ContactSheetGrid,
   HStack,
+  Icon,
   IconButton,
   ImageLightboxModal,
-  MediaImage,
+  PermissionRationaleModal,
   Screen,
   Text,
   VStack,
 } from '@/shared/ui';
+import { isSignedUrlExpiredError, mapOrderApiError } from '../model/orders';
 import {
-  formatFileSizeLabel,
-  formatSha256Short,
-  isSignedUrlExpiredError,
-  mapOrderApiError,
-} from '../model/orders';
+  ArchiveFullResolutionCard,
+  ArchiveMetadataCard,
+  ArchivePreviewFramesSection,
+} from './ArchiveRollDetailParts';
 import { SampleConsentSection } from './SampleConsentSection';
+
+type LightboxFeedback = {
+  readonly tone: 'success' | 'warning' | 'danger' | 'info';
+  readonly message: string;
+};
 
 function parseArchiveRollId(raw: string | undefined): number | null {
   if (!raw) {
@@ -47,195 +50,14 @@ function parseArchiveRollId(raw: string | undefined): number | null {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
-function ArchiveMetadataCard({ detail }: { readonly detail: FilmArchiveRollResponse }) {
-  const stockTitle = detail.filmStockName ?? 'Dòng phim không còn trong danh mục';
-  const formatTitle = detail.filmFormatName ?? 'Không xác định';
-
-  return (
-    <Card tone="hero">
-      <VStack gap="xs">
-        <HStack justify="between" align="center" gap="xs" className="flex-wrap">
-          <Badge label={`${detail.orderCode} · Cuộn #${detail.rollSequence}`} tone="brand" />
-          <Badge label={`${detail.exposureCount} kiểu`} tone="neutral" />
-        </HStack>
-        <Text variant="title">{stockTitle}</Text>
-        <Text variant="secondary" tone="secondary">
-          {detail.labName} · Khổ {formatTitle}
-        </Text>
-        <Text variant="caption" tone="muted" mono>
-          Giao file lúc {formatDateTimeVn(detail.deliveredAt)}
-        </Text>
-        {detail.camera || detail.lens ? (
-          <Text variant="caption" tone="secondary">
-            Thiết bị: {[detail.camera, detail.lens].filter(Boolean).join(' · ')}
-          </Text>
-        ) : null}
-        {detail.shotOn || detail.location ? (
-          <Text variant="caption" tone="secondary">
-            Ghi chú chụp:{' '}
-            {[detail.shotOn ? formatDateVn(detail.shotOn) : null, detail.location]
-              .filter(Boolean)
-              .join(' · ')}
-          </Text>
-        ) : null}
-        {detail.note ? <Text variant="caption">{detail.note}</Text> : null}
-        {detail.frameCountDiscrepancyNote ? (
-          <Alert
-            testID={`orders.archive-detail.discrepancy.${detail.archiveRollId}`}
-            tone="warning"
-            message={`Ghi chú Lab: ${detail.frameCountDiscrepancyNote}`}
-          />
-        ) : null}
-      </VStack>
-    </Card>
-  );
-}
-
-function ArchiveFullResolutionCard({ detail }: { readonly detail: FilmArchiveRollResponse }) {
-  const link = detail.fullResolutionLink?.trim() || null;
-  const [openError, setOpenError] = useState(false);
-
-  const handleOpenLink = (url: string) => {
-    void openSafeExternalUrl(url).then((opened) => {
-      setOpenError(!opened);
-    });
-  };
-
-  return (
-    <Card>
-      <VStack gap="sm">
-        <Text variant="heading">File gốc độ phân giải cao (Full-Resolution)</Text>
-        {link ? (
-          <>
-            <Text variant="caption" tone="muted">
-              {detail.linkVerifiedAt
-                ? `Đã kiểm tra link lúc ${formatDateTimeVn(detail.linkVerifiedAt)}`
-                : 'Link tải file gốc từ Phòng Lab'}
-            </Text>
-            <Text
-              testID="orders.archive-detail.full-res-url"
-              variant="caption"
-              tone="link"
-              mono
-              selectable
-            >
-              {link}
-            </Text>
-            <Button
-              testID="orders.archive-detail.open-full-res"
-              label="Mở liên kết tải Full-Res"
-              variant="primary"
-              onPress={() => handleOpenLink(link)}
-            />
-            {openError ? (
-              <Alert
-                testID="orders.archive-detail.full-res-error"
-                tone="warning"
-                message="Không thể mở liên kết trên thiết bị này. Vui lòng giữ vào đường dẫn phía trên để sao chép."
-              />
-            ) : null}
-          </>
-        ) : (
-          <Text testID="orders.archive-detail.full-res-empty" variant="caption" tone="muted">
-            Chưa có liên kết file Full-Resolution cho cuộn phim này.
-          </Text>
-        )}
-      </VStack>
-    </Card>
-  );
-}
-
-function ArchivePreviewFramesSection({
-  sortedPreviews,
-  filmFormatName,
-  isFramesReady,
-  onSelectFrame,
-  onImageError,
-}: {
-  readonly sortedPreviews: FilmArchiveRollResponse['previews'];
-  readonly filmFormatName: string | null;
-  readonly isFramesReady: boolean;
-  readonly onSelectFrame: (index: number) => void;
-  readonly onImageError: (url: string) => void;
-}) {
-  const isUnperforated = (filmFormatName ?? '').includes('120');
-  const showNegativePreviewEntry = isFeatureEnabled('negativePreviewEntry');
-
-  if (!isFramesReady) {
-    return (
-      <Card tone="muted">
-        <Text variant="caption" tone="muted">
-          Đang chuẩn bị danh sách khung ảnh xem trước...
-        </Text>
-      </Card>
-    );
-  }
-  if (sortedPreviews.length === 0) {
-    return (
-      <Card tone="muted">
-        <Text variant="secondary" tone="muted">
-          Chưa có khung ảnh xem trước nào được tải lên.
-        </Text>
-      </Card>
-    );
-  }
-  return (
-    <ContactSheetGrid
-      testID="orders.archive-detail.contact-sheet"
-      accessibilityLabel={
-        isUnperforated ? 'Bảng contact sheet phim 120' : 'Bảng contact sheet phim 35mm'
-      }
-    >
-      {sortedPreviews.map((frame, index) => {
-        const frameNo = String(frame.frameNumber).padStart(2, '0');
-        const dimensionsLabel = `${frame.widthPx}×${frame.heightPx} · ${formatFileSizeLabel(frame.sizeBytes)}`;
-        const checksumLabel = `SHA-256: ${formatSha256Short(frame.checksumSha256)}`;
-        return (
-          <ContactSheetFrame key={frame.id} unperforated={isUnperforated}>
-            <HStack justify="between" align="center" gap="xs" className="flex-wrap">
-              <Text variant="caption" tone="filmAccent" mono>
-                {frameNo}
-              </Text>
-              <Text variant="caption" tone="filmMuted" mono>
-                {dimensionsLabel}
-              </Text>
-            </HStack>
-            <MediaImage
-              testID={`orders.archive-detail.preview.${frame.id}`}
-              uri={frame.url}
-              accessibilityLabel={`Khung ảnh ${frame.frameNumber}`}
-              onPress={() => onSelectFrame(index)}
-              onError={() => onImageError(frame.url)}
-            />
-            <HStack justify="between" align="center" gap="xs" className="flex-wrap">
-              <Text variant="caption" tone="filmMuted" mono>
-                {checksumLabel}
-              </Text>
-              {showNegativePreviewEntry ? (
-                <Button
-                  testID={`orders.archive-detail.preview-ai.${frame.id}`}
-                  label="Xem thử dương bản AI"
-                  size="sm"
-                  variant="secondary"
-                  onPress={() =>
-                    router.push({
-                      pathname: '/(modals)/negative-preview' as string,
-                      params: { scanFileId: String(frame.id) },
-                    } as Href)
-                  }
-                />
-              ) : null}
-            </HStack>
-          </ContactSheetFrame>
-        );
-      })}
-    </ContactSheetGrid>
-  );
+function buildArchiveFrameFileName(detail: FilmArchiveRollResponse, frameNumber: number): string {
+  return `${detail.orderCode}-roll-${detail.rollSequence}-frame-${String(frameNumber).padStart(2, '0')}.jpg`;
 }
 
 export function ArchiveRollDetailScreen() {
   const params = useLocalSearchParams<{ archiveRollId?: RawRouteParam }>();
   const archiveRollId = parseArchiveRollId(firstRouteParam(params.archiveRollId));
+  const { permissionModalProps, ensurePermission } = usePermissionPrompt();
 
   const detailQuery = useQuery({
     queryKey: filmLinkQueryKeys.archive.roll(archiveRollId ?? 0),
@@ -251,6 +73,9 @@ export function ArchiveRollDetailScreen() {
   });
   const retriedPreviewUrlsRef = useRef<Set<string>>(new Set());
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [savingFrame, setSavingFrame] = useState(false);
+  const [sharingFrame, setSharingFrame] = useState(false);
+  const [lightboxFeedback, setLightboxFeedback] = useState<LightboxFeedback | null>(null);
   const isFramesReady = useDeferredMount(Boolean(detailQuery.data));
 
   const sortedPreviews = [...(detailQuery.data?.previews ?? [])].sort(
@@ -267,6 +92,90 @@ export function ArchiveRollDetailScreen() {
     }
     retriedPreviewUrlsRef.current.add(url);
     void detailQuery.refetch();
+  };
+
+  const handleCloseLightbox = () => {
+    setLightboxIndex(null);
+    setLightboxFeedback(null);
+  };
+
+  const handleSaveFrame = (index: number) => {
+    const detail = detailQuery.data;
+    const frame = sortedPreviews[index];
+    if (!detail || !frame || savingFrame) {
+      return;
+    }
+    const fileName = buildArchiveFrameFileName(detail, frame.frameNumber);
+    void ensurePermission(
+      'photoLibrary',
+      () => {
+        setSavingFrame(true);
+        setLightboxFeedback(null);
+        void saveRemoteImageToLibrary(frame.url, fileName)
+          .then((outcome) => {
+            if (outcome.kind === 'saved') {
+              setLightboxFeedback({
+                tone: 'success',
+                message: 'Đã lưu khung ảnh vào thư viện máy.',
+              });
+              return;
+            }
+            if (outcome.kind === 'opened-browser') {
+              setLightboxFeedback({
+                tone: 'info',
+                message: 'Đã mở liên kết tải ảnh trên trình duyệt.',
+              });
+              return;
+            }
+            setLightboxFeedback({ tone: 'danger', message: outcome.message });
+          })
+          .finally(() => setSavingFrame(false));
+      },
+      (blocked) => {
+        if (!blocked) {
+          setLightboxFeedback({
+            tone: 'warning',
+            message: 'Cần cấp quyền thư viện ảnh để lưu ảnh về máy.',
+          });
+        }
+      },
+    );
+  };
+
+  const handleShareFrameToFeed = (index: number) => {
+    const detail = detailQuery.data;
+    const frame = sortedPreviews[index];
+    if (!detail || !frame || sharingFrame) {
+      return;
+    }
+    const fileName = buildArchiveFrameFileName(detail, frame.frameNumber);
+    setSharingFrame(true);
+    setLightboxFeedback(null);
+    void downloadRemoteImageToDraftAsset(frame.url, fileName, {
+      webBlobFetcher: fetchSafeRemoteImageBlob,
+    })
+      .then((outcome) => {
+        if (outcome.kind === 'expired') {
+          void detailQuery.refetch();
+          setLightboxFeedback({ tone: 'warning', message: outcome.message });
+          return;
+        }
+        if (outcome.kind === 'failed') {
+          setLightboxFeedback({ tone: 'danger', message: outcome.message });
+          return;
+        }
+        setPendingFeedComposerSeed({
+          asset: outcome.asset,
+          filmStockName: detail.filmStockName,
+          camera: detail.camera,
+        });
+        handleCloseLightbox();
+        router.push({
+          pathname: '/(tabs)/community',
+          params: { section: 'feed', compose: String(Date.now()) },
+        });
+      })
+      .finally(() => setSharingFrame(false));
   };
 
   return (
@@ -363,7 +272,10 @@ export function ArchiveRollDetailScreen() {
               sortedPreviews={sortedPreviews}
               filmFormatName={detailQuery.data.filmFormatName}
               isFramesReady={isFramesReady}
-              onSelectFrame={setLightboxIndex}
+              onSelectFrame={(idx) => {
+                setLightboxFeedback(null);
+                setLightboxIndex(idx);
+              }}
               onImageError={handlePreviewImageError}
             />
           </VStack>
@@ -374,9 +286,45 @@ export function ArchiveRollDetailScreen() {
         items={lightboxItems}
         initialIndex={lightboxIndex ?? 0}
         title={detailQuery.data?.filmStockName ?? 'Khung ảnh xem trước'}
-        onClose={() => setLightboxIndex(null)}
+        onClose={handleCloseLightbox}
         testIDPrefix="orders.archive-detail.lightbox"
+        feedbackBanner={
+          lightboxFeedback ? (
+            <Alert
+              testID="orders.archive-detail.lightbox.feedback"
+              tone={lightboxFeedback.tone}
+              message={lightboxFeedback.message}
+            />
+          ) : null
+        }
+        renderFooterActions={(_item, index) => (
+          <HStack gap="sm">
+            <Button
+              testID="orders.archive-detail.lightbox.save"
+              label={savingFrame ? 'Đang lưu...' : 'Lưu về máy'}
+              size="sm"
+              variant="outline"
+              className="flex-1"
+              loading={savingFrame}
+              disabled={savingFrame || sharingFrame}
+              icon={<Icon name="download-outline" size="xs" tone="default" />}
+              onPress={() => handleSaveFrame(index)}
+            />
+            <Button
+              testID="orders.archive-detail.lightbox.share-feed"
+              label={sharingFrame ? 'Đang tải...' : 'Đăng lên Cộng đồng'}
+              size="sm"
+              variant="primary"
+              className="flex-1"
+              loading={sharingFrame}
+              disabled={savingFrame || sharingFrame}
+              icon={<Icon name="share-social-outline" size="xs" tone="inverse" />}
+              onPress={() => handleShareFrameToFeed(index)}
+            />
+          </HStack>
+        )}
       />
+      <PermissionRationaleModal {...permissionModalProps} />
     </Screen>
   );
 }

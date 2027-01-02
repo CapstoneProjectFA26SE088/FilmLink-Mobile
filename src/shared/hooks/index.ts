@@ -27,6 +27,7 @@ export {
   useNotificationsInbox,
   useUnreadNotificationsCount,
 } from './useNotifications';
+export { type UseOnSignalOptions, useOnSignal } from './useOnSignal';
 export {
   cancelAllOptimisticBuffers,
   DEFAULT_TOGGLE_DEBOUNCE_MS,

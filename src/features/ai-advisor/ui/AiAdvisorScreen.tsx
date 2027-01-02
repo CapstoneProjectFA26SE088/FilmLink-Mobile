@@ -7,6 +7,7 @@ import { useChatSessionHistory, useDraftPersistence } from '@/shared/hooks';
 import { hasErrorCode, useStore } from '@/shared/lib';
 import { useTheme } from '@/shared/theme';
 import { Screen, SegmentedControl, type SegmentedOption, VStack } from '@/shared/ui';
+import { ArticleReaderModal } from '@/shared/widgets';
 import {
   buildDisplayMessages,
   buildLiveChatbotTurn,
@@ -80,6 +81,7 @@ export function AiAdvisorScreen({ mode = 'tab', tabSwitcher }: AiAdvisorScreenPr
   const [latestFallback, setLatestFallback] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [selectedCitationArticleId, setSelectedCitationArticleId] = useState<number | null>(null);
 
   const activeSessionId = draft.sessionId;
   const { messagesQuery, askMutation, invalidateSessionMessages } = useAiAdvisorQueries({
@@ -243,6 +245,7 @@ export function AiAdvisorScreen({ mode = 'tab', tabSwitcher }: AiAdvisorScreenPr
             }}
             onResetSession={handleResetSession}
             onSelectPrompt={(suggestion) => void handleSend(suggestion)}
+            onSelectCitation={setSelectedCitationArticleId}
             onOpenServices={handleOpenServices}
           />
 
@@ -257,6 +260,11 @@ export function AiAdvisorScreen({ mode = 'tab', tabSwitcher }: AiAdvisorScreenPr
           />
         </>
       )}
+      <ArticleReaderModal
+        visible={selectedCitationArticleId !== null}
+        articleId={selectedCitationArticleId}
+        onClose={() => setSelectedCitationArticleId(null)}
+      />
     </Screen>
   );
 }

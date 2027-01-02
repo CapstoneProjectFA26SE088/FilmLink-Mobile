@@ -18,6 +18,7 @@ export const TokenResponseSchema = z.object({
   refreshToken: z.string().min(1),
   tokenType: z.literal('Bearer').optional(),
   expiresIn: z.number().int().positive(),
+  mustChangePassword: z.boolean().optional(),
 });
 export type TokenResponse = z.infer<typeof TokenResponseSchema>;
 
@@ -28,6 +29,7 @@ export const AuthSessionSchema = z.object({
   email: z.string(),
   role: z.enum(SUPPORTED_MOBILE_ROLES),
   accessTokenExpiresAt: z.string(),
+  mustChangePassword: z.boolean().optional(),
 });
 export type AuthSession = z.infer<typeof AuthSessionSchema>;
 
@@ -102,6 +104,9 @@ export function sessionFromTokenResponse(
     email: claims.email,
     role: claims.role,
     accessTokenExpiresAt: new Date(expiresAtMs).toISOString(),
+    ...(tokens.mustChangePassword !== undefined
+      ? { mustChangePassword: tokens.mustChangePassword }
+      : {}),
   };
 }
 

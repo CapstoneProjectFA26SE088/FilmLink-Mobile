@@ -4,13 +4,14 @@ import {
   type PublicServicePackage,
   SubmitServiceOrderRequestSchema,
 } from '@/shared/api';
-import { authStore, ServiceTier } from '@/shared/domain';
-import { useDraftPersistence } from '@/shared/hooks';
+import { authStore, consumePendingReorderSeed, ServiceTier } from '@/shared/domain';
+import { useDraftPersistence, useOnSignal } from '@/shared/hooks';
 import { formatVnd, useStore } from '@/shared/lib';
 import { Alert, Badge, Button, Card, DraftRecoveryBanner, Text, VStack } from '@/shared/ui';
 import {
   addBookingPrintLine,
   addBookingRoll,
+  applyReorderSeedToBookingDraft,
   buildLiveOrderPayload,
   buildSubmitOrderPayload,
   duplicateBookingRoll,
@@ -43,6 +44,8 @@ import { ScanPrintProfileModalSection } from './ScanPrintProfileModalSection';
 export type BookingWizardSectionProps = {
   readonly selectedLab: PublicFilmLabResponse | null;
   readonly selectedPackage: PublicServicePackage | null;
+  readonly reorderOrderId?: number | null;
+  readonly onApplyReorderPackage?: (pkg: PublicServicePackage) => void;
   readonly onChooseLab: () => void;
   readonly onOrderCreated: () => void;
 };
@@ -50,6 +53,8 @@ export type BookingWizardSectionProps = {
 export function BookingWizardSection({
   selectedLab,
   selectedPackage,
+  reorderOrderId = null,
+  onApplyReorderPackage,
   onChooseLab,
   onOrderCreated,
 }: BookingWizardSectionProps) {
@@ -58,6 +63,7 @@ export function BookingWizardSection({
   const [activeRollIndex, setActiveRollIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [expressFull, setExpressFull] = useState(false);
+  const [reorderNotice, setReorderNotice] = useState<string | null>(null);
 
   const {
     draft,
@@ -79,6 +85,32 @@ export function BookingWizardSection({
   });
 
   const { stocksQuery, quoteMutation, submitMutation } = useBookingWizardQueries(stockSearch);
+
+  useOnSignal(
+    reorderOrderId,
+    (orderId) => {
+      if (!selectedLab || !selectedPackage) {
+        return;
+      }
+      const seed = consumePendingReorderSeed(orderId);
+      if (!seed || seed.labId !== selectedLab.id) {
+        return;
+      }
+      const applied = applyReorderSeedToBookingDraft(
+        seed,
+        selectedLab,
+        selectedPackage,
+        INITIAL_LIVE_BOOKING_DRAFT,
+      );
+      setError(null);
+      setExpressFull(false);
+      setActiveRollIndex(0);
+      setReorderNotice(applied.notice);
+      updateDraft(applied.draft);
+      onApplyReorderPackage?.(applied.primaryPackage);
+    },
+    { ready: Boolean(selectedLab && selectedPackage) },
+  );
 
   if (!selectedLab || !selectedPackage) {
     return (
@@ -171,6 +203,10 @@ export function BookingWizardSection({
         onRestore={restoreDraft}
         onDiscard={() => void clearDraft()}
       />
+
+      {reorderNotice ? (
+        <Alert testID="services.booking.reorder-notice" tone="warning" message={reorderNotice} />
+      ) : null}
 
       {error ? (
         <VStack gap="xs">

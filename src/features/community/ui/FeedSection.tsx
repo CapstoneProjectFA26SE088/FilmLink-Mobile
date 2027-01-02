@@ -7,8 +7,14 @@ import {
   filmLinkQueryKeys,
   SIGNED_URL_STALE_TIME_MS,
 } from '@/shared/api';
-import { authStore, type ReportableContentType } from '@/shared/domain';
-import { useStore } from '@/shared/lib';
+import {
+  authStore,
+  consumePendingFeedComposerSeed,
+  type FeedComposerSeed,
+  type ReportableContentType,
+} from '@/shared/domain';
+import { useOnSignal } from '@/shared/hooks';
+import { removeDraftMediaFile, useStore } from '@/shared/lib';
 import {
   Alert,
   Button,
@@ -172,7 +178,7 @@ function FeedErrorBanner({
   );
 }
 
-export function FeedSection() {
+export function FeedSection({ composeSignal = null }: { readonly composeSignal?: string | null }) {
   const queryClient = useQueryClient();
   const isAuthenticated = useStore(authStore, (state) => state.isAuthenticated);
 
@@ -182,9 +188,23 @@ export function FeedSection() {
   const [composerState, setComposerState] = useState<{
     readonly visible: boolean;
     readonly editingPost: FeedPostResponse | null;
-  }>({ visible: false, editingPost: null });
+    readonly initialSeed: FeedComposerSeed | null;
+  }>({ visible: false, editingPost: null, initialSeed: null });
   const [detailTarget, setDetailTarget] = useState<FeedPostResponse | null>(null);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
+
+  useOnSignal(composeSignal, () => {
+    const seed = consumePendingFeedComposerSeed();
+    if (!seed) {
+      return;
+    }
+    if (!isAuthenticated) {
+      removeDraftMediaFile(seed.asset.uri);
+      router.push('/(auth)/login');
+      return;
+    }
+    setComposerState({ visible: true, editingPost: null, initialSeed: seed });
+  });
 
   const { activeFilter, isMineMode, typeParam } = resolveFeedQueryMode(filter, isAuthenticated);
 
@@ -237,7 +257,7 @@ export function FeedSection() {
       router.push('/(auth)/login');
       return;
     }
-    setComposerState({ visible: true, editingPost: null });
+    setComposerState({ visible: true, editingPost: null, initialSeed: null });
   };
 
   return (
@@ -288,7 +308,9 @@ export function FeedSection() {
         onOpenCreate={handleOpenCreate}
         onToggleLike={handleToggleLike}
         onOpenComments={setDetailTarget}
-        onEdit={(target) => setComposerState({ visible: true, editingPost: target })}
+        onEdit={(target) =>
+          setComposerState({ visible: true, editingPost: target, initialSeed: null })
+        }
         onDelete={(target) => deleteMutation.mutate(target.id)}
         onReport={(target) =>
           setReportTarget({
@@ -305,7 +327,8 @@ export function FeedSection() {
         <FeedPostComposerModal
           visible
           editingPost={composerState.editingPost}
-          onClose={() => setComposerState({ visible: false, editingPost: null })}
+          initialSeed={composerState.initialSeed}
+          onClose={() => setComposerState({ visible: false, editingPost: null, initialSeed: null })}
         />
       ) : null}
 

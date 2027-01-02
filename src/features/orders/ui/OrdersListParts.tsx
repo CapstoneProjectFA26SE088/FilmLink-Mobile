@@ -6,6 +6,7 @@ import {
   HorizontalScroll,
   HStack,
   Icon,
+  Input,
   SegmentedControl,
   SkeletonListPlaceholder,
   Text,
@@ -98,6 +99,8 @@ export function OrdersListHeader({
   counts,
   archiveCount,
   filterTab,
+  archiveSearch,
+  onChangeArchiveSearch,
   onChangeTab,
   onOpenMyReviews,
   onOpenMyComplaints,
@@ -110,6 +113,8 @@ export function OrdersListHeader({
   readonly counts: { readonly active: number; readonly archive: number; readonly all: number };
   readonly archiveCount?: number;
   readonly filterTab: OrderFilterTab;
+  readonly archiveSearch: string;
+  readonly onChangeArchiveSearch: (next: string) => void;
   readonly onChangeTab: (tab: OrderFilterTab) => void;
   readonly onOpenMyReviews: () => void;
   readonly onOpenMyComplaints: () => void;
@@ -170,6 +175,16 @@ export function OrdersListHeader({
         onChange={onChangeTab}
       />
 
+      {isArchiveTab ? (
+        <Input
+          testID="orders.archive.search"
+          placeholder="Tìm theo dòng phim, Phòng Lab, mã đơn hoặc khổ phim..."
+          value={archiveSearch}
+          onChangeText={onChangeArchiveSearch}
+          icon={<Icon name="search-outline" size="sm" tone="secondary" />}
+        />
+      ) : null}
+
       <OrdersTabStatus
         isArchiveTab={isArchiveTab}
         isLoading={isLoading}
@@ -182,10 +197,12 @@ export function OrdersListHeader({
 
 export function OrdersListEmpty({
   isArchiveTab,
+  hasArchiveSearch = false,
   isLoading,
   hasError,
 }: {
   readonly isArchiveTab: boolean;
+  readonly hasArchiveSearch?: boolean;
   readonly isLoading: boolean;
   readonly hasError: boolean;
 }) {
@@ -193,6 +210,16 @@ export function OrdersListEmpty({
     return null;
   }
   if (isArchiveTab) {
+    if (hasArchiveSearch) {
+      return (
+        <EmptyState
+          testID="orders.archive.empty"
+          title="Không tìm thấy cuộn phim phù hợp"
+          description="Thử từ khóa khác theo tên dòng phim, Phòng Lab, mã đơn hoặc khổ phim."
+          icon={<Icon name="search-outline" size="xl" tone="muted" />}
+        />
+      );
+    }
     return (
       <EmptyState
         testID="orders.archive.empty"

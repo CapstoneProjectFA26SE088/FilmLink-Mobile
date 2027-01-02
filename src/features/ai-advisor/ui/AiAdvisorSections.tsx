@@ -21,7 +21,13 @@ import type { ChatbotDisplayMessage } from '../model/ai-advisor';
 
 export type AiAdvisorMode = 'tab' | 'modal';
 
-export function MessageBubbleCard({ message }: { readonly message: ChatbotDisplayMessage }) {
+export function MessageBubbleCard({
+  message,
+  onSelectCitation,
+}: {
+  readonly message: ChatbotDisplayMessage;
+  readonly onSelectCitation: (articleId: number) => void;
+}) {
   const isAssistant = message.sender === 'ASSISTANT';
   return (
     <Card tone={isAssistant ? 'brand' : 'default'}>
@@ -37,10 +43,14 @@ export function MessageBubbleCard({ message }: { readonly message: ChatbotDispla
         {message.citations.length > 0 ? (
           <HStack gap="xs" className="flex-wrap">
             {message.citations.map((citation) => (
-              <Badge
+              <Button
                 key={citation.articleId}
+                testID={`ai.chat.citation.${citation.articleId}`}
                 label={`Cẩm nang #${citation.articleId}: ${citation.title}`}
-                tone="info"
+                size="sm"
+                variant="outline"
+                icon={<Icon name="book-outline" size="xs" tone="brand" />}
+                onPress={() => onSelectCitation(citation.articleId)}
               />
             ))}
           </HStack>
@@ -295,6 +305,7 @@ export function AiAdvisorScrollBody({
   onRestoreDraft,
   onResetSession,
   onSelectPrompt,
+  onSelectCitation,
   onOpenServices,
 }: {
   readonly scrollRef: RefObject<ComponentRef<typeof ScrollView> | null>;
@@ -313,6 +324,7 @@ export function AiAdvisorScrollBody({
   readonly onRestoreDraft: () => void;
   readonly onResetSession: () => void;
   readonly onSelectPrompt: (prompt: string) => void;
+  readonly onSelectCitation: (articleId: number) => void;
   readonly onOpenServices: () => void;
 }) {
   return (
@@ -349,7 +361,7 @@ export function AiAdvisorScrollBody({
         ) : null}
 
         {displayMessages.map((msg) => (
-          <MessageBubbleCard key={msg.id} message={msg} />
+          <MessageBubbleCard key={msg.id} message={msg} onSelectCitation={onSelectCitation} />
         ))}
 
         {showEmptySuggestions ? (

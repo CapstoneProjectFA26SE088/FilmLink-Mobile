@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ORDER_STALE_TIME_MS } from '@/shared/api';
 import {
@@ -6,12 +6,14 @@ import {
   type OrderActionDraft,
   OrderActionDraftSchema,
   ServiceOrderStatus,
+  setPendingReorderSeed,
 } from '@/shared/domain';
 import { useDraftPersistence, useRefreshOnFocus, useScreenIsFocused } from '@/shared/hooks';
 import { firstRouteParam, type RawRouteParam, useStore } from '@/shared/lib';
 import { DraftRecoveryBanner, Screen, VStack } from '@/shared/ui';
 import { MyComplaintsModal } from '@/shared/widgets';
 import { parseOrderIdParam } from '../model/orders';
+import { buildReorderSeedFromOrderDetail, canReorderServiceOrder } from '../model/reorder';
 import { useOrderDetailQuery } from '../queries/useOrderActionMutations';
 import { OrderComplaintModal } from './OrderComplaintModal';
 import { OrderDetailContent } from './OrderDetailContent';
@@ -98,6 +100,25 @@ export function OrderDetailScreen() {
     ? { id: detail.id, orderCode: detail.orderCode, labName: detail.lab?.labName ?? null }
     : null;
 
+  const handleReorder = () => {
+    if (!detail) {
+      return;
+    }
+    const seed = buildReorderSeedFromOrderDetail(detail);
+    if (!seed) {
+      return;
+    }
+    setPendingReorderSeed(seed);
+    router.push({
+      pathname: '/(tabs)/services',
+      params: {
+        tab: 'booking',
+        labId: String(seed.labId),
+        reorder: String(detail.id),
+      },
+    });
+  };
+
   return (
     <>
       <Screen
@@ -158,6 +179,8 @@ export function OrderDetailScreen() {
                 }}
                 onCancelSuccess={closeCancelAndClearDraft}
                 onOpenComplaint={() => setComplaintModalOpen(true)}
+                canReorder={canReorderServiceOrder(detail)}
+                onReorder={handleReorder}
               />
               <OrderDetailContent
                 orderId={detail.id}

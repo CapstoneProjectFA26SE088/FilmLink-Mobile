@@ -13,6 +13,7 @@ export { isSignedUrlExpiredError };
 
 import {
   ErrorCode,
+  normalizeSearchText,
   OrderProgressState,
   OrderProgressStepCode,
   PROCESSING_STAGE_LABELS,
@@ -46,6 +47,38 @@ export {
 } from '@/shared/domain';
 
 export type OrderFilterTab = 'active' | 'archive' | 'all';
+
+export function parseOrderTabParam(raw: string | undefined): OrderFilterTab | null {
+  if (raw === 'active' || raw === 'archive' || raw === 'all') {
+    return raw;
+  }
+  return null;
+}
+
+export function filterArchiveRolls<
+  T extends {
+    readonly filmStockName: string | null;
+    readonly labName: string;
+    readonly orderCode: string;
+    readonly filmFormatName: string | null;
+  },
+>(rolls: readonly T[], query: string): readonly T[] {
+  const normalized = normalizeSearchText(query);
+  if (!normalized) {
+    return rolls;
+  }
+  return rolls.filter((roll) => {
+    const haystack = [
+      roll.filmStockName ?? '',
+      roll.labName,
+      roll.orderCode,
+      roll.filmFormatName ?? '',
+    ]
+      .map(normalizeSearchText)
+      .join(' ');
+    return haystack.includes(normalized);
+  });
+}
 
 export type OrderStageTimelineItem = {
   readonly stage: ProcessingStage;

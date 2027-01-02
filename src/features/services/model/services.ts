@@ -29,6 +29,7 @@ import {
   PaymentMethod,
   PROFILE_SOURCE_LABELS,
   ProfileSource,
+  type ReorderBookingSeed,
   ServiceTier,
 } from '@/shared/domain';
 import {
@@ -683,4 +684,118 @@ export function mapServiceApiError(error: unknown): string {
   }
   const detail = getErrorMessage(error);
   return detail || 'Không thể xử lý yêu cầu dịch vụ Phòng Lab. Vui lòng thử lại.';
+}
+
+export function normalizeProcessCode(raw: string): string {
+  return raw.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+}
+
+export function matchCatalogProcessIdByCode(
+  processes: ReadonlyArray<{
+    readonly id: number;
+    readonly code: string;
+    readonly displayName: string;
+  }>,
+  rawCode: string,
+): number | null {
+  const target = normalizeProcessCode(rawCode);
+  if (!target) {
+    return null;
+  }
+  const matched = processes.find(
+    (item) =>
+      normalizeProcessCode(item.code) === target ||
+      normalizeProcessCode(item.displayName) === target,
+  );
+  return matched ? matched.id : null;
+}
+
+export type ReorderDraftApplicationResult = {
+  readonly draft: LiveBookingDraft;
+  readonly primaryPackage: PublicServicePackage;
+  readonly replacedRollCount: number;
+  readonly expressDowngraded: boolean;
+  readonly notice: string | null;
+};
+
+export function applyReorderSeedToBookingDraft(
+  seed: ReorderBookingSeed,
+  lab: PublicFilmLabResponse,
+  fallbackPackage: PublicServicePackage,
+  baseDraft: LiveBookingDraft,
+): ReorderDraftApplicationResult {
+  const packagesById = new Map(lab.packages.map((pkg) => [pkg.id, pkg]));
+  let replacedRollCount = 0;
+
+  const rolls: LiveBookingRollDraft[] = seed.rolls.slice(0, MAX_ROLL_COUNT).map((item) => {
+    const matched = packagesById.get(item.servicePackageId);
+    const activePkg = matched ?? fallbackPackage;
+    if (!matched) {
+      replacedRollCount += 1;
+    }
+    const scanOptionId = resolveScanOptionId(activePkg, item.scanOptionId);
+    return {
+      id: nextRollDraftId(),
+      filmStockId: item.filmStockId,
+      filmStockNameText: item.filmStockId ? '' : item.filmStockNameText,
+      servicePackageId: activePkg.id,
+      scanOptionId,
+      exposureCount: clampExposureCount(item.exposureCount, 0),
+      shootingIso: clampShootingIso(item.shootingIso),
+      pushPullStops: activePkg.pushPullAvailable ? clampPushPullStops(item.pushPullStops, 0) : 0,
+      crossProcessConfirmed: false,
+    };
+  });
+
+  const safeRolls = rolls.length > 0 ? rolls : baseDraft.rolls;
+  const primaryPackage =
+    (safeRolls[0]?.servicePackageId
+      ? packagesById.get(safeRolls[0].servicePackageId)
+      : undefined) ?? fallbackPackage;
+
+  const wantsExpress = seed.serviceTier === ServiceTier.EXPRESS;
+  const expressDowngraded = wantsExpress && !lab.expressAvailable;
+  const serviceTier = expressDowngraded ? ServiceTier.STANDARD : seed.serviceTier;
+  const handoverFallback = seed.handoverMethod === HandoverMethod.PARCEL_SHIPPING;
+  const handoverMethod =
+    seed.handoverMethod === HandoverMethod.PICKUP
+      ? HandoverMethod.PICKUP
+      : HandoverMethod.SELF_DROP_OFF;
+
+  const noticeParts: string[] = [];
+  if (replacedRollCount > 0) {
+    noticeParts.push(
+      `${replacedRollCount} cuộn phim sử dụng gói cũ đã ngừng cung cấp và được chuyển sang "${fallbackPackage.packageName}".`,
+    );
+  }
+  if (expressDowngraded) {
+    noticeParts.push(
+      'Phòng Lab hiện không hỗ trợ gói Ưu tiên (Express) nên đơn đã được chuyển về gói Tiêu chuẩn.',
+    );
+  }
+  if (handoverFallback) {
+    noticeParts.push('Phương thức gửi bưu kiện cũ được chuyển sang Tự mang đến Lab.');
+  }
+
+  return {
+    draft: {
+      ...baseDraft,
+      serviceTier,
+      handoverMethod,
+      specialRequest: seed.customerNote ?? '',
+      customerAddressLine: seed.pickupAddress ?? '',
+      customerDistrict: seed.pickupDistrict ?? '',
+      customerProvince: seed.pickupProvince ?? '',
+      customerPhone: seed.pickupPhone ?? '',
+      pickupWindowStartAt: '',
+      pickupWindowEndAt: '',
+      rolls: safeRolls,
+      printLines: [],
+      confirmedProfile: null,
+    },
+    primaryPackage,
+    replacedRollCount,
+    expressDowngraded,
+    notice: noticeParts.length > 0 ? noticeParts.join(' ') : null,
+  };
 }

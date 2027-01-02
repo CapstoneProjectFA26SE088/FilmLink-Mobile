@@ -204,6 +204,8 @@ export function OrderDetailActionsCard({
   onChangeCancelReason,
   onCancelSuccess,
   onOpenComplaint,
+  canReorder,
+  onReorder,
 }: {
   readonly detail: ServiceOrderDetailResponse;
   readonly isCancelOpen: boolean;
@@ -220,6 +222,8 @@ export function OrderDetailActionsCard({
   readonly onChangeCancelReason: (reason: string) => void;
   readonly onCancelSuccess: () => void;
   readonly onOpenComplaint: () => void;
+  readonly canReorder: boolean;
+  readonly onReorder: () => void;
 }) {
   const displayAmount = detail.finalTotalVnd ?? detail.estimatedTotalVnd;
   const payableAmount = resolvePayableAmountVnd(displayAmount, detail.status, detail);
@@ -261,6 +265,17 @@ export function OrderDetailActionsCard({
           onClose={onCloseCancel}
           onChangeReason={onChangeCancelReason}
           onSuccess={onCancelSuccess}
+        />
+      ) : null}
+
+      {canReorder ? (
+        <Button
+          testID="orders.detail.reorder"
+          label="Đặt lại đơn này"
+          size="sm"
+          variant="secondary"
+          icon={<Icon name="repeat-outline" size="xs" tone="brand" />}
+          onPress={onReorder}
         />
       ) : null}
 
