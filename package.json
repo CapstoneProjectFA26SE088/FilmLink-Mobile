@@ -21,7 +21,6 @@
     "check:arch": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify/architecture.ts",
     "check:features": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify/feature-map.ts",
     "check:security": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify/security.ts",
-    "check:skills": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify/skills.ts",
     "check:vault": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify/vault.ts",
     "audit:prod": "pnpm audit --prod --audit-level=high",
     "check:deps": "expo install --check",
